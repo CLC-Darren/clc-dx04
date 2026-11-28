@@ -20,6 +20,18 @@
   function badge(icon) {
     if (!icon || icon.querySelector('.dk-entry-badge')) return;
     icon.classList.add('dk-entry-icon');
+    // 下拉箭頭放在圖示方形的右下角、約三分之一露在外面：squircle 外框（mask）改由內層 .dk-entry-face 負責，
+    // 外層不裁切，箭頭才不會被切掉。
+    if (!icon.querySelector(':scope > .dk-entry-face')) {
+      const cs = getComputedStyle(icon), face = document.createElement('span');
+      face.className = 'dk-entry-face';
+      face.style.backgroundColor = cs.backgroundColor;
+      face.style.backgroundImage = cs.backgroundImage;
+      face.append(...icon.childNodes);
+      icon.append(face);
+      ['background', 'mask', '-webkit-mask'].forEach(p => icon.style.setProperty(p, p === 'background' ? 'transparent' : 'none', 'important'));
+      icon.style.setProperty('overflow', 'visible', 'important');
+    }
     const arrow = document.createElement('span');
     arrow.className = 'dk-entry-badge';
     arrow.setAttribute('aria-hidden', 'true');
