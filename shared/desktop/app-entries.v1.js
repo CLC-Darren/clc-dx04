@@ -17,6 +17,24 @@
       { translate: '0 0', scale: '1', offset: 1 }
     ], { duration: repeat ? 840 : 360, iterations: repeat ? Infinity : 1 });
   }
+  // 共用圖示庫（shared/icons/）：網址或名稱含關鍵字就用庫裡的圖示。圖示欄留空（自動抓取）時優先使用。
+  // 新增圖示：把方形 SVG 放進 shared/icons/，再在這裡加一行。上面的先比對。
+  const ICON_BASE = 'https://clc-dx04.pages.dev/shared/icons/';
+  const ICON_LIBRARY = [
+    ['hymns.svg', ['hymn-lyrics', '詩歌', '歌詞']],
+    ['newcomers.svg', ['新朋友', 'intakes', 'join']],
+    ['contacts.svg', ['通訊錄', 'members', 'contacts']],
+    ['headcount.svg', ['人數', 'form_embed', 'headcount']],
+    ['saturday.svg', ['週六小組', '場地', 'venue']],
+    ['serve.svg', ['服事表', 'sr-serve']],
+    ['car.svg', ['福音車']],
+    ['groups.svg', ['牧區', 'smallgroup', 'groups']]
+  ];
+  function libraryIcon(url, name) {
+    const text = (String(name || '') + ' ' + String(url || '')).toLowerCase();
+    const hit = ICON_LIBRARY.find(([, keys]) => keys.some(k => text.includes(k.toLowerCase())));
+    return hit ? ICON_BASE + hit[0] : '';
+  }
   function badge(icon) {
     if (!icon || icon.querySelector('.dk-entry-badge')) return;
     icon.classList.add('dk-entry-icon');
@@ -369,5 +387,5 @@
     dialog.showModal();
   }
 
-  window.clcAppEntries = { entries, mount, edit, pulse, badge, manage, closeManagement, modeField, modeValue, resolveLink, applyLink };
+  window.clcAppEntries = { libraryIcon, entries, mount, edit, pulse, badge, manage, closeManagement, modeField, modeValue, resolveLink, applyLink };
 })();
