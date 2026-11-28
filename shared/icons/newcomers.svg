@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" fill="#6E9A78"/>
-  <g transform="translate(512, 560)">
-    <!-- Stem -->
-    <rect x="-18" y="-160" width="36" height="300" rx="18" fill="#FFFFFF"/>
-    <!-- Left leaf -->
-    <path d="M-18,-40 
-             C-50,-120 -150,-140 -170,-50 
-             C-160,20 -80,30 -18,50 
-             Z" fill="#FFFFFF"/>
-    <!-- Right leaf -->
-    <path d="M18,-40 
-             C50,-120 150,-140 170,-50 
-             C160,20 80,30 18,50 
-             Z" fill="#FFFFFF"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#6E9A78"/><g fill="#fff"><path d="M50 56C33 56 23 45 23 29C40 29 50 39 50 56Z"/><path d="M50 49C50 32 60 22 77 22C77 39 67 49 50 49Z"/></g><path d="M50 48V78" stroke="#fff" stroke-width="6" stroke-linecap="round"/></svg>
