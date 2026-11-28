@@ -216,8 +216,11 @@
             { translate: '0 1px', offset: .72 }, { translate: '0 0' }
           ], { duration: lp.touch ? 620 : 230, iterations: lp.touch ? Infinity : 1, easing: 'ease-in-out' });
         }
-      } else if (card) {
-        var c = card.getBoundingClientRect(), g = 8;
+      } else if (card && lp.touch) {
+        // 手機長按：貼著卡片正下方、左邊切齊（量看得到的卡片框 .grid-stack-item-content，不含格子間距，才不會凸出約 10px）
+        // 電腦右鍵不走這裡：選單出現在滑鼠位置（x, y 原值）
+        var vis = card.querySelector('.grid-stack-item-content') || card;
+        var c = vis.getBoundingClientRect(), g = 8;
         if (c.bottom + g + r.height <= innerHeight - g) top = c.bottom + g;
         else if (c.top - g - r.height >= g) top = c.top - g - r.height;
         else if (c.height + g + r.height <= innerHeight - 2 * g) {
@@ -225,7 +228,7 @@
           var sp = root.parentElement, dy = c.bottom + g + r.height - (innerHeight - g);
           while (sp && sp !== document.body && !(sp.scrollHeight > sp.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(sp).overflowY))) sp = sp.parentElement;
           if (sp && sp !== document.body) sp.scrollTop += dy; else scrollBy(0, dy);
-          c = card.getBoundingClientRect(); top = c.bottom + g;
+          c = vis.getBoundingClientRect(); top = c.bottom + g;
         }
         x = c.left; // 像 Android：選單跟卡片左邊切齊
         menuEl.style.transformOrigin = (top < c.top ? 'bottom ' : 'top ') + 'left';
