@@ -1,1 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3F7FB5"/><rect x="33" y="20" width="40" height="60" rx="6" fill="#fff"/><g fill="#fff" stroke="#3F7FB5" stroke-width="3"><rect x="25" y="30" width="14" height="7" rx="3.5"/><rect x="25" y="46.5" width="14" height="7" rx="3.5"/><rect x="25" y="63" width="14" height="7" rx="3.5"/></g><g fill="#3F7FB5"><circle cx="55" cy="42" r="7.5"/><path d="M42 66Q42 53 55 53Q68 53 68 66Z"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-contacts" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#5B96BF"/>
+      <stop offset="50%" stop-color="#4882A9"/>
+      <stop offset="100%" stop-color="#33688C"/>
+    </linearGradient>
+    <filter id="shadow-contacts" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#1A3C54" flood-opacity="0.32"/>
+    </filter>
+  </defs>
+  <rect x="0" y="0" width="100" height="100" fill="url(#bg-contacts)"/>
+  <g filter="url(#shadow-contacts)" transform="translate(3.25, 0)">
+    <!-- Left spine strip -->
+    <path d="M 27.5,22 H 31.5 V 78 H 27.5 A 3.5,3.5 0 0 1 24,74.5 V 25.5 A 3.5,3.5 0 0 1 27.5,22 Z" fill="#FFFFFF"/>
+    <!-- Spiral binding rings -->
+    <rect x="20.5" y="29.5" width="6.5" height="3.2" rx="1.6" fill="#FFFFFF"/>
+    <rect x="20.5" y="38.8" width="6.5" height="3.2" rx="1.6" fill="#FFFFFF"/>
+    <rect x="20.5" y="48.2" width="6.5" height="3.2" rx="1.6" fill="#FFFFFF"/>
+    <rect x="20.5" y="57.5" width="6.5" height="3.2" rx="1.6" fill="#FFFFFF"/>
+    <rect x="20.5" y="66.8" width="6.5" height="3.2" rx="1.6" fill="#FFFFFF"/>
+    <!-- Main book cover with person silhouette cutout (no right tabs) -->
+    <path fill-rule="evenodd" d="M 34.5,22 H 67.5 A 5.5,5.5 0 0 1 73,27.5 V 72.5 A 5.5,5.5 0 0 1 67.5,78 H 34.5 Z M 53.5,36.5 A 6.2,6.2 0 1 0 53.5,48.9 A 6.2,6.2 0 1 0 53.5,36.5 Z M 42.2,61.2 C 42.2,55.2 47.2,52.0 53.5,52.0 C 59.8,52.0 64.8,55.2 64.8,61.2 C 64.8,62.3 63.9,63.0 62.8,63.0 H 44.2 C 43.1,63.0 42.2,62.3 42.2,61.2 Z" fill="#FFFFFF"/>
+  </g>
+</svg>

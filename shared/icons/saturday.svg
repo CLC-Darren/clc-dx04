@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#47627E"/><g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="27" width="52" height="51" rx="7"/><path d="M24 39H76M37 21V31M63 21V31"/></g><path d="M49.5 45L51 48.5M37 53H63M45 59L39 70M55 59L61 70" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-saturday" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#587083"/>
+      <stop offset="50%" stop-color="#435B6E"/>
+      <stop offset="100%" stop-color="#2C4451"/>
+    </linearGradient>
+    <filter id="shadow-saturday" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#14232B" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+  <rect x="0" y="0" width="100" height="100" fill="url(#bg-saturday)"/>
+  <g filter="url(#shadow-saturday)">
+    <rect x="34.5" y="21.5" width="4.8" height="10.5" rx="2.4" fill="#FFFFFF"/>
+    <rect x="60.7" y="21.5" width="4.8" height="10.5" rx="2.4" fill="#FFFFFF"/>
+    <path fill-rule="evenodd" d="M 31.5,26.5 H 32.5 V 31.0 A 4.4,4.4 0 0 0 41.3,31.0 V 26.5 H 58.7 V 31.0 A 4.4,4.4 0 0 0 67.5,31.0 V 26.5 H 68.5 A 6.5,6.5 0 0 1 75,33.0 V 69.5 A 6.5,6.5 0 0 1 68.5,76.0 H 31.5 A 6.5,6.5 0 0 1 25,69.5 V 33.0 A 6.5,6.5 0 0 1 31.5,26.5 Z M 29.2,40.0 V 69.0 A 2.8,2.8 0 0 0 32.0,71.8 H 68.0 A 2.8,2.8 0 0 0 70.8,69.0 V 40.0 Z" fill="#FFFFFF"/>
+    <path d="M 48.2,43.8 L 51.8,43.8 L 52.8,48.5 L 49.2,48.5 Z" fill="#FFFFFF"/>
+    <rect x="37.5" y="50.2" width="25.0" height="3.2" rx="1.4" fill="#FFFFFF"/>
+    <path d="M 45.2,56.5 C 43.8,60.8 41.0,64.8 37.8,67.5 L 40.3,69.6 C 43.8,66.5 46.8,62.2 48.4,57.5 Z" fill="#FFFFFF"/>
+    <path d="M 52.2,57.5 C 54.6,61.2 57.6,65.5 60.2,69.4 L 62.9,67.4 C 60.0,63.4 57.0,59.4 54.6,56.0 Z" fill="#FFFFFF"/>
+  </g>
+</svg>

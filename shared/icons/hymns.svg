@@ -1,1 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#8E2A3B"/><path d="M33 20H58L71 33V76Q71 80 67 80H33Q29 80 29 76V24Q29 20 33 20Z" fill="#fff"/><path d="M58 21V30Q58 33 61 33H70" fill="none" stroke="#8E2A3B" stroke-width="3" stroke-linejoin="round"/><g fill="#8E2A3B"><ellipse cx="47" cy="63" rx="6.5" ry="5.5"/><path d="M51.5 63V41L62 45V51L55 48.5V63Z"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">
+  <defs>
+    <linearGradient id="bg-hymns" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#9A3B50"/>
+      <stop offset="50%" stop-color="#832E41"/>
+      <stop offset="100%" stop-color="#651B2F"/>
+    </linearGradient>
+    <linearGradient id="fold-hymns" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#D8C2C7"/>
+      <stop offset="100%" stop-color="#B899A0"/>
+    </linearGradient>
+    <filter id="shadow-hymns" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#3A0B17" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+  <rect x="0" y="0" width="100" height="100" fill="url(#bg-hymns)"/>
+  <g filter="url(#shadow-hymns)">
+    <path d="M 30,20.5 H 70 A 4,4 0 0 1 74,24.5 V 67.5 L 61.5,80 H 30 A 4,4 0 0 1 26,76 V 24.5 A 4,4 0 0 1 30,20.5 Z" fill="#FFFFFF"/>
+    <path d="M 61.5,80 V 71 A 3.5,3.5 0 0 1 65,67.5 H 74 Z" fill="url(#fold-hymns)"/>
+    <path d="M 43.5,37.8 L 59.5,34.2 C 60.6,34.0 61.5,34.8 61.5,35.9 V 55.5 C 61.5,58.5 58.9,60.8 55.8,60.8 C 52.9,60.8 50.8,59.0 50.8,56.6 C 50.8,54.1 53.1,52.2 56.0,52.2 C 56.9,52.2 57.7,52.4 58.3,52.7 V 41.3 L 45.2,44.2 V 59.2 C 45.2,62.2 42.6,64.5 39.5,64.5 C 36.6,64.5 34.5,62.7 34.5,60.3 C 34.5,57.8 36.8,55.9 39.7,55.9 C 40.6,55.9 41.4,56.1 42.0,56.4 V 39.6 C 42.0,38.7 42.6,38.0 43.5,37.8 Z" fill="#7D293C"/>
+  </g>
+</svg>
