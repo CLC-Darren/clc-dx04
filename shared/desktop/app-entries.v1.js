@@ -28,7 +28,8 @@
     ['saturday.svg', ['週六小組', '場地', 'venue']],
     ['serve.svg', ['服事表', 'sr-serve']],
     ['car.svg', ['福音車']],
-    ['groups.svg', ['牧區', 'smallgroup', 'groups']]
+    ['groups.svg', ['牧區', 'smallgroup', 'groups']],
+    ['safety.svg', ['安總']]    
   ];
   function libraryIcon(url, name) {
     const text = (String(name || '') + ' ' + String(url || '')).toLowerCase();
