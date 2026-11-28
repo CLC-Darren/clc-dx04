@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#7E86C9"/>
+  <g transform="translate(512,530)">
+    <!-- Cabin / roof -->
+    <path d="M-150,-90 
+             C-150,-190 -70,-230 0,-230 
+             C70,-230 150,-190 150,-90 
+             Z" fill="#FFFFFF"/>
+    <!-- Main body -->
+    <rect x="-230" y="-90" width="460" height="150" rx="35" fill="#FFFFFF"/>
+    <!-- Windshield cutout -->
+    <path d="M-115,-85 
+             C-115,-160 -55,-185 0,-185 
+             C55,-185 115,-160 115,-85 
+             Z" fill="#7E86C9"/>
+    <!-- Headlights -->
+    <circle cx="-155" cy="20" r="30" fill="#7E86C9"/>
+    <circle cx="155" cy="20" r="30" fill="#7E86C9"/>
+    <!-- Wheels -->
+    <circle cx="-130" cy="130" r="60" fill="#FFFFFF"/>
+    <circle cx="130" cy="130" r="60" fill="#FFFFFF"/>
+  </g>
+</svg>

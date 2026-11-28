@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#8E2A3B"/>
+  <g transform="translate(512,512)">
+    <!-- Paper with dog-ear fold -->
+    <path d="M-205,-265 L150,-265 L220,-195 L220,265 L-205,265 Z" fill="#FFFFFF"/>
+    <path d="M150,-265 L220,-195 L150,-195 Z" fill="#8E2A3B"/>
+    <!-- Music note (cutout in background color) -->
+    <g transform="translate(5,5)">
+      <!-- Note head -->
+      <ellipse cx="-45" cy="55" rx="58" ry="44" fill="#8E2A3B" transform="rotate(-22 -45 55)"/>
+      <!-- Stem -->
+      <rect x="0" y="-165" width="28" height="205" rx="12" fill="#8E2A3B" transform="rotate(-5 14 -62)"/>
+      <!-- Flag -->
+      <path d="M28,-165 
+               C105,-145 115,-55 100,-15 
+               C85,-65 55,-100 28,-115 
+               Z" fill="#8E2A3B"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#E3A630"/>
+  <g transform="translate(512,530)">
+    <!-- Left person -->
+    <g transform="translate(-155,15)">
+      <circle cx="0" cy="-95" r="50" fill="#FFFFFF"/>
+      <path d="M-72,5 C-72,-50 -30,-55 0,-55 C30,-55 72,-50 72,5 L72,115 L-72,115 Z" fill="#FFFFFF"/>
+    </g>
+    <!-- Right person -->
+    <g transform="translate(155,15)">
+      <circle cx="0" cy="-95" r="50" fill="#FFFFFF"/>
+      <path d="M-72,5 C-72,-50 -30,-55 0,-55 C30,-55 72,-50 72,5 L72,115 L-72,115 Z" fill="#FFFFFF"/>
+    </g>
+    <!-- Center person (larger) -->
+    <g>
+      <circle cx="0" cy="-115" r="65" fill="#FFFFFF"/>
+      <path d="M-95,15 C-95,-55 -40,-60 0,-60 C40,-60 95,-55 95,15 L95,145 L-95,145 Z" fill="#FFFFFF"/>
+    </g>
+  </g>
+</svg>
