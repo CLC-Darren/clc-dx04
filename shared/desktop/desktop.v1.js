@@ -370,6 +370,7 @@
       mode = phoneMq.matches ? 'phone' : 'desktop'; relayout();
     });
     // 拉視窗：每一格當下就重算欄數（不等停手），拉的時候關動畫，App 不會先變形再彈回
+    addEventListener('pagehide', flushSave); // 拖完馬上點 App 離開：把排隊中的存檔立刻送出
     var rF = 0, rT = 0;
     addEventListener('resize', function () {
       if (!grid || rF) return;
