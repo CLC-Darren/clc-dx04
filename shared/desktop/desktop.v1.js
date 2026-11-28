@@ -117,11 +117,12 @@
     // 依目前裝置的排列重排全部
     function relayout() {
       if (!grid) return;
+      flushSave(); // 先把還沒存的排列存掉，再清空重排（原本在 removeAll 之後才存，會把「空白桌面」存進雲端）
       var m = currentMap(), ord = m.__order;
       derived = fromBy; // 照最接近欄數自動排的先不存；先設好：重排時的 change 不要存
       grid.batchUpdate();
       grid.removeAll(false);
-      flushSave(); curCols = calcCols(); colCss(curCols); temp = {};
+      curCols = calcCols(); colCss(curCols); temp = {};
       grid.column(cols(), 'none');
       var ids = order.slice();
       if (ord) ids.sort(function (a, b) { var i = ord.indexOf(a), j = ord.indexOf(b); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); });
@@ -150,6 +151,7 @@
       saveT = null;
       {
         var m = merged();
+        if (order.length && !Object.keys(m).length) return; // 保險：桌面上明明有東西卻抓到空白排列，不存
         if (CELL[mode]) { var old = layouts[mode] || {}, by = Object.assign({}, old.__byCols || (mode === 'phone' && Object.keys(old).length ? { 4: old } : null)); by[curCols] = m; m = Object.assign({}, m, { __byCols: by }); }
         layouts[mode] = m;
         if (opts.saveLayout) Promise.resolve(opts.saveLayout(mode, m)).catch(function (e) { console.warn('排列儲存失敗', e); opts.error && opts.error(e); });
@@ -406,6 +408,7 @@
         map = map && typeof map === 'object' ? map : null;
         var first = !loaded[m]; loaded[m] = true;
         if (!first && norm(layouts[m]) === norm(map)) return;
+        if (m === mode && saveT) { clearTimeout(saveT); saveT = null; } // 雲端／本機排列進來：以它為準，取消重排時排隊中的自動存檔
         layouts[m] = map;
         if (m === mode || (mode === 'phone' && !layouts.phone)) relayout();
       },
