@@ -257,7 +257,7 @@
     root.addEventListener('contextmenu', function (e) {
       if (e.target.closest('input,textarea,[contenteditable="true"]')) return;
       e.preventDefault();
-      if (lp.touch || !canEdit()) return; // 觸控長按由下面處理
+      if (lp.touch || e.pointerType === 'touch' || Date.now() - (lp.at || 0) < 1500 || !canEdit()) return; // 觸控長按由下面處理（Android 長按另外送 contextmenu，不能當成滑鼠右鍵）
       var id = hitId(e.target); openMenu(e.clientX, e.clientY, id, id ? null : cellAt(e.clientX, e.clientY));
     });
     // 拖完放手不要觸發點擊（開 App）
@@ -288,7 +288,7 @@
       return 'blank';
     }
     root.addEventListener('touchstart', function (e) {
-      lp.touch = true;
+      lp.touch = true; lp.at = Date.now();
       if (e.touches.length !== 1 || !canEdit()) return;
       var z = zoneOf(e.target);
       if (z === 'resize') { clearTimeout(lp.timer); lp.armed = false; return; } // 交給 gridstack，不算長按
