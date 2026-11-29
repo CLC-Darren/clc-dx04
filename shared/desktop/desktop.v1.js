@@ -74,18 +74,12 @@
       var c = cols(); return { w: Math.min(c, Math.max(minW(o), o.opt.w || 4)), h: Math.max(minH(o), o.opt.h || 3) };
     }
     // 手機第一次：用電腦版的順序（上到下、左到右）
-    // 電腦版：每個欄數（視窗放得下幾格）各記一份 __byCols[欄數]；這個欄數沒調整過 → 用欄數最接近的那份照順序排（不自動存）
-    function byOrder(src) { return { __order: Object.keys(src).filter(function (k) { return k.slice(0, 2) !== '__'; }).sort(function (a, b) { return (src[a].y - src[b].y) || (src[a].x - src[b].x); }) }; }
+    // 每種裝置（電腦／手機）只存一份排列（〈03〉做法 A）：視窗窄放不下的格子暫時往下補、不存，回到寬視窗恢復。
+    // 以前「每種欄數各存一份 __byCols」會讓視窗寬度一變就換成另一份排列（看起來像沒記住），已停用；舊資料的 __byCols 讀取時忽略。
     var fromBy = false;
     function currentMap() {
       var m = layouts[mode]; fromBy = false;
-      // 手機也固定格寬後：舊的手機排列都是 4 欄排的，當成 4 欄那份
-      var by = m && CELL[mode] ? (m.__byCols || (mode === 'phone' ? { 4: m } : null)) : null;
-      if (by) {
-        var c = calcCols(), keys = Object.keys(by);
-        if (by[c]) return by[c];
-        if (keys.length) { fromBy = true; return byOrder(by[keys.sort(function (a, b) { return Math.abs(a - c) - Math.abs(b - c); })[0]]); }
-      }
+      if (m && m.__byCols) { m = Object.assign({}, m); delete m.__byCols; }
       if (m) return m;
       if (mode === 'phone' && layouts.desktop) {
         var src = layouts.desktop, ids = Object.keys(src).filter(function (k) { return k.slice(0, 2) !== '__'; }).sort(function (a, b) { return (src[a].y - src[b].y) || (src[a].x - src[b].x); });
@@ -152,7 +146,6 @@
       {
         var m = merged();
         if (order.length && !Object.keys(m).length) return; // 保險：桌面上明明有東西卻抓到空白排列，不存
-        if (CELL[mode]) { var old = layouts[mode] || {}, by = Object.assign({}, old.__byCols || (mode === 'phone' && Object.keys(old).length ? { 4: old } : null)); by[curCols] = m; m = Object.assign({}, m, { __byCols: by }); }
         layouts[mode] = m;
         if (opts.saveLayout) Promise.resolve(opts.saveLayout(mode, m)).catch(function (e) { console.warn('排列儲存失敗', e); opts.error && opts.error(e); });
       }
