@@ -186,13 +186,19 @@
     return url?.origin === location.origin ? 'inside' : 'external';
   }
 
+  function otherSitePage(url) {
+    const lf = p => /^\/lf(?:\/|$)/.test(p);
+    return location.hostname === 'clc-dx04.pages.dev' && lf(url.pathname) && !lf(location.pathname);
+  }
+
   function resolveLink(entry, href, fallback, inside) {
     const url = webURL(href);
     if (!url) return fallback;
     if (entry.openMode === 'external') return { href:url.href,newTab:true };
     if (entry.openMode !== 'inside') return fallback;
     if (inside) return inside(url.href);
-    if (url.origin === location.origin) return { href:url.href,newTab:false };
+    // 同網域但屬於別站、沒有本站 Header 的頁面（例如 DX 網域下的 /lf/QT/、/lf/sg-discussion/）也開在 Header 底下。
+    if (url.origin === location.origin && !otherSitePage(url)) return { href:url.href,newTab:false };
     return { href:url.href,newTab:false,embed:true };
   }
 
