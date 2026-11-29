@@ -1,7 +1,7 @@
 /*!
  * CLC 共用權限模組 v1 — clc-dx04/shared/auth/roles.v1.js
- * 規格：〈02 DX 架構子站開發準則〉第 5 節。第一版只做：階梯、門檻檢查、isAdmin。
- * （待審核 canApprove、邀請連結、computeScope 之後再加，不改現有函式的用法）
+ * 規格：〈02 DX 架構子站開發準則〉第 5 節。階梯、門檻檢查、isAdmin、canApprove。
+ * （computeScope 之後再加，不改現有函式的用法）
  *
  * 用法：
  *   <script src="https://clc-dx04.pages.dev/shared/auth/roles.v1.js"></script>
@@ -10,6 +10,8 @@
  *   CLCRoles.atLeast(me, 'member')  // App 門檻（minRole）檢查
  *   CLCRoles.isAdmin(me)          // Admin 或 Superuser
  *   CLCRoles.label(me)            // 畫面顯示：訪客／會員／小組長／區長／區長・小組長／Admin／Superuser
+ *   CLCRoles.canApprove(me, req)  // 能不能審核這筆加入申請（access_requests/{email}：{group, district, ...}）
+ *                                 // 目前只有 Admin／Superuser；以後開給該組小組長、區長只改這裡（規則也要一起改）
  * 只讀資料、不寫資料庫。
  */
 (function (root) {
@@ -41,6 +43,15 @@
   function isAdmin(u) { return atLeast(u, 'admin'); }
   function isSuperuser(u) { return level(u) === 'superuser'; }
 
+  // 保留通道：opts.leaders === true 時，該組小組長、該區區長也能審（現在各站都不開）
+  function canApprove(u, req, opts) {
+    if (isAdmin(u)) return true;
+    if (!opts || opts.leaders !== true || !req) return false;
+    var lv = level(u);
+    if (lv === 'district' && req.district && list(u.leadDistricts).indexOf(req.district) >= 0) return true;
+    return (lv === 'district' || lv === 'group') && !!req.group && list(u.leadGroups).indexOf(req.group) >= 0;
+  }
+
   function label(u) {
     var lv = level(u);
     if (lv === 'district' && list(u.leadGroups).length) return '區長・小組長';
@@ -48,7 +59,7 @@
   }
 
   root.CLCRoles = {
-    version: 1, LADDER: LADDER.slice(), NAMES: NAMES, SUPERUSERS: SUPERUSERS.slice(),
-    level: level, rank: rank, atLeast: atLeast, isAdmin: isAdmin, isSuperuser: isSuperuser, label: label
+    version: 1.1, LADDER: LADDER.slice(), NAMES: NAMES, SUPERUSERS: SUPERUSERS.slice(),
+    level: level, rank: rank, atLeast: atLeast, isAdmin: isAdmin, isSuperuser: isSuperuser, label: label, canApprove: canApprove
   };
 })(typeof window !== 'undefined' ? window : this);

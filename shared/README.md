@@ -9,7 +9,8 @@
 | `desktop/desk-cards.v1.js` `.css` | 桌面卡片（待辦區域、時鐘與天氣）：選單、刪除提示、新增／刪除／改名／存檔，資料位置用參數傳（用法寫在 js 檔頭） | v1（LF、DX 首頁） |
 | `toolbar/toolbar.v1.js` `.css` | 頂部工具列：分頁＋放大鏡＋加號＋搜尋列 | v1（LF、DX 首頁） |
 | `widgets/todo/` | 今日待辦共用 widget | 第三階段 |
-| `auth/roles.v1.js` | 權限階梯（訪客＜會員＜小組長＜區長＜Admin＜Superuser）、門檻檢查 `atLeast`、`isAdmin`、`label` | v1 |
+| `auth/roles.v1.js` | 權限階梯（訪客＜會員＜小組長＜區長＜Admin＜Superuser）、門檻檢查 `atLeast`、`isAdmin`、`label`、審核 `canApprove` | v1.1 |
+| `auth/app-gate.v1.js` | App 櫃 `minRole`：`visible(app, me)` 決定格子顯示、`run({db, me})` 在 App 頁門口擋（需先載 roles） | v1（SR） |
 | `auth/split-store.v1.js` | 一份資料拆成「主檔＋各項目一份」存，讀時合回；讓規則能照負責人把關（像 Sheets 鎖欄位） | v1（SR Serve） |
 | `auth/assign-editors.v1.js` | 「誰在什麼時間能改哪幾項」設定視窗＋`itemsFor`／`inWindow`；檔頭有 Firestore 規則範本 | v1（SR Serve） |
 
