@@ -7,13 +7,15 @@
   <script src="/login-gate.js?v=20261119-verse-wait"></script>
   <link rel="stylesheet" href="/js/dashboard-widgets.css?v=12">
   <link rel="stylesheet" href="/shared/desktop/desktop.v1.css?v=20">
+  <link rel="stylesheet" href="/shared/desktop/desk-cards.v1.css?v=1">
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=1">
   <script src="/shared/desktop/desktop.v1.js?v=30"></script>
   <script src="/shared/desktop/app-entries.v1.js?v=7"></script>
   <script src="/shared/toolbar/toolbar.v1.js?v=1"></script>
   <script src="/reorder.js?v=shared-todo-4"></script>
-  <link rel="stylesheet" href="https://linfamily.pages.dev/css/dashboard-todos.v1.css?v=20261128b">
-  <script src="https://linfamily.pages.dev/js/dashboard-todos.js?v=20261128b"></script>
+  <link rel="stylesheet" href="https://linfamily.pages.dev/css/dashboard-todos.v1.css?v=20261129a">
+  <script src="https://linfamily.pages.dev/js/dashboard-todos.js?v=20261129a"></script>
+  <script src="/shared/desktop/desk-cards.v1.js?v=1"></script>
   <script src="/js/clc-icon-upload.js?v=20261125-app-crop-pine"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -153,87 +155,6 @@
     .dx-name { font-size:12.5px; font-weight:700; line-height:1.25; text-align:center; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } /* 名稱一行，太長顯示「…」（同 iPhone、Android） */
     @media (min-width:640px) { .dx-name { font-size:13.5px; } }
     .dk-root .dk-card > .grid-stack-item-content { overflow:hidden; }
-    .dx-card { position:relative; height:100%; box-sizing:border-box; display:flex; flex-direction:column; gap:12px; padding:18px 18px 14px; border-radius:18px;
-      background:#fff; border:1px solid #e2e8f0; overflow:hidden; }
-    .dark .dx-card { background:#161924; border-color:rgba(255,255,255,.1); }
-    .dx-card .todo-scroll { flex:1 1 0; min-height:0; }
-    .dx-grip { position:absolute; top:0; left:50%; width:56px; height:16px; transform:translateX(-50%); cursor:grab; z-index:2; }
-    .dx-grip::after { content:""; position:absolute; top:6px; left:12px; right:12px; height:4px; border-radius:4px; background:rgba(148,163,184,.45); }
-    .dx-grip:hover::after { background:rgba(148,163,184,.8); }
-    @media (hover:none), (pointer:coarse) { .dx-grip { display:none; } }
-    .dx-card h2.dk-handle, .dx-card .clock-main.dk-handle { cursor:grab; }
-    /* 時鐘卡片寬 3～5 格、高 1～2 格，字和圖示跟著卡片大小縮放。3×2、4×2 上下排列，1 格高和 5×2 左右排列。 */
-    .dx-clock { overflow:hidden; container-type:size; }
-    #dxDesk .dx-clock-inner { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); align-content:center; justify-items:center; text-align:center; gap:min(4cqh,14px); }
-    #dxDesk .dx-clock .clock-main { min-width:0; }
-    #dxDesk .dx-clock .clock-main > p:first-child { justify-content:center; }
-    #dxDesk .dx-clock [data-widget-field="clockTime"] { font-size:clamp(28px, min(22cqw, 34cqh), 110px); line-height:1; }
-    #dxDesk .dx-clock [data-widget-field="clockSec"] { font-size:clamp(12px, min(6.5cqw, 10cqh), 36px); }
-    #dxDesk .dx-clock [data-widget-field="clockDate"] { font-size:clamp(11px, min(4.5cqw, 7cqh), 20px); line-height:1.4; margin-top:.3em; }
-    #dxDesk .dx-clock .clock-weather { min-width:0; border:0; padding:0; justify-content:center; gap:min(3cqw,12px); }
-    #dxDesk .dx-clock .clock-weather > div:last-child { flex:0 1 auto; text-align:left; }
-    #dxDesk .dx-clock .clock-weather > div:last-child > p:first-child { flex-wrap:nowrap; white-space:nowrap; gap:.3em; }
-    #dxDesk .dx-clock [data-widget-field="wxIcon"] { width:clamp(24px, min(14cqw, 20cqh), 80px); height:clamp(24px, min(14cqw, 20cqh), 80px); }
-    #dxDesk .dx-clock [data-widget-field="wxTemp"] { font-size:clamp(20px, min(11cqw, 17cqh), 56px); line-height:1.05; }
-    #dxDesk .dx-clock [data-widget-field="wxDesc"] { font-size:clamp(12px, min(5cqw, 8cqh), 22px); }
-    #dxDesk .dx-clock [data-widget-field="wxMeta"] { display:block; font-size:clamp(11px, min(3.4cqw, 5.5cqh), 15px); }
-    @container (max-height:150px) {
-      #dxDesk .dx-clock-inner { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; gap:0; }
-      #dxDesk .dx-clock .clock-weather { justify-self:stretch; align-self:stretch; border-left:1px solid rgba(148,163,184,.25); }
-      #dxDesk .dx-clock :is([data-widget-field="clockDate"], [data-widget-field="wxMeta"], [data-widget-field="wxDesc"]) { display:none; }
-      #dxDesk .dx-clock [data-widget-field="clockTime"] { font-size:clamp(24px, min(calc(11cqw + 14px), 56cqh), 80px); } 
-      #dxDesk .dx-clock [data-widget-field="clockSec"] { font-size:clamp(11px, min(4.5cqw, 17cqh), 28px); }
-      #dxDesk .dx-clock [data-widget-field="wxIcon"] { width:clamp(22px, min(11cqw, 44cqh), 64px); height:clamp(22px, min(11cqw, 44cqh), 64px); }
-      #dxDesk .dx-clock [data-widget-field="wxTemp"] { font-size:clamp(20px, min(11cqw, 44cqh), 60px); }
-    }
-    @container (max-height:150px) {
-      #dxDesk .grid-stack-item[gs-w="3"] .dx-clock [data-widget-field="clockTime"] { font-size:clamp(22px, min(14cqw, 48cqh), 52px); }
-    }
-    /* 5×1：多放日期和「陰」，天氣放大（4 格寬內容約 360～400px、5 格約 460～520px，用 430px 分開） */
-    @container (max-height:150px) and (min-width:430px) {
-      #dxDesk .dx-clock [data-widget-field="clockDate"] { display:block; font-size:clamp(11px, 10cqh, 15px); }
-      #dxDesk .dx-clock [data-widget-field="wxDesc"] { display:inline; font-size:clamp(12px, 12cqh, 18px); }
-      #dxDesk .dx-clock [data-widget-field="clockTime"] { font-size:clamp(24px, 40cqh, 60px); }
-      #dxDesk .dx-clock [data-widget-field="wxIcon"] { width:clamp(26px, 42cqh, 60px); height:clamp(26px, 42cqh, 60px); }
-      #dxDesk .dx-clock [data-widget-field="wxTemp"] { font-size:clamp(22px, 40cqh, 56px); }
-    }
-    /* 5×2：左右兩半、中間一條直線；左邊時間＋日期，右邊完整天氣。字和圖示盡量放大，填滿版面 */
-    @container (min-height:151px) and (min-width:430px) {
-      #dxDesk .dx-clock-inner { grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr); align-items:center; gap:0; }
-      #dxDesk .dx-clock .clock-main { padding-right:3%; }
-      #dxDesk .dx-clock .clock-main > p:first-child { gap:.06em; }
-      #dxDesk .dx-clock .clock-weather { justify-self:stretch; align-self:stretch; flex-direction:column; align-items:flex-start; justify-content:center; gap:min(2cqh,8px); border-left:1px solid rgba(148,163,184,.25); padding-left:6%; }
-      #dxDesk .dx-clock .clock-weather > div:last-child > p:first-child { flex-wrap:wrap; }
-      #dxDesk .dx-clock [data-widget-field="clockTime"] { font-size:clamp(32px, min(17.5cqw, 50cqh), 140px); }
-      #dxDesk .dx-clock [data-widget-field="clockSec"] { font-size:clamp(12px, min(5cqw, 14cqh), 40px); }
-      #dxDesk .dx-clock [data-widget-field="clockDate"] { font-size:clamp(12px, min(3.6cqw, 10cqh), 26px); margin-top:.5em; }
-      #dxDesk .dx-clock [data-widget-field="wxIcon"] { width:clamp(28px, min(11cqw, 26cqh), 96px); height:clamp(28px, min(11cqw, 26cqh), 96px); margin-left:-.15em; }
-      #dxDesk .dx-clock [data-widget-field="wxTemp"] { font-size:clamp(22px, min(11cqw, 30cqh), 84px); }
-      #dxDesk .dx-clock [data-widget-field="wxDesc"] { font-size:clamp(12px, min(4.2cqw, 12cqh), 30px); }
-      #dxDesk .dx-clock [data-widget-field="wxMeta"] { font-size:clamp(11px, min(2.8cqw, 8cqh), 20px); white-space:normal; margin-top:.4em; }
-    }
-    /* 最大時鐘卡片專用：SVG 弧形機殼、斜側邊、內凹面板及半透明深淺色。 */
-    #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock { isolation:isolate; padding:26px 22px 53px; background:transparent; border-color:transparent; box-shadow:none; border-radius:0; --clock-shell:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20500%20244%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22body%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23f5f7fa%22%20stop-opacity%3D%22.94%22%2F%3E%3Cstop%20offset%3D%22.12%22%20stop-color%3D%22%23f1f5f9%22%20stop-opacity%3D%22.94%22%2F%3E%3Cstop%20offset%3D%22.72%22%20stop-color%3D%22%23f1f5f9%22%20stop-opacity%3D%22.94%22%2F%3E%3Cstop%20offset%3D%22.83%22%20stop-color%3D%22%23eef2f6%22%20stop-opacity%3D%22.94%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23e9edf2%22%20stop-opacity%3D%22.94%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22rim%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%22.38%22%2F%3E%3Cstop%20offset%3D%22.22%22%20stop-color%3D%22%23c2c9d3%22%20stop-opacity%3D%22.34%22%2F%3E%3Cstop%20offset%3D%22.85%22%20stop-color%3D%22%23ffffff%22%20stop-opacity%3D%22.20%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c2c9d3%22%20stop-opacity%3D%22.4%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M42%203%20H458%20Q498%203%20498%2036%20L498%20161%20C500%20193%20488%20217%20472%20233%20Q465%20241%20447%20241%20H53%20Q35%20241%2028%20233%20C12%20217%200%20193%202%20161%20L2%2036%20Q2%203%2042%203Z%22%20fill%3D%22url(%23body)%22%20stroke%3D%22url(%23rim)%22%20stroke-width%3D%221.2%22%2F%3E%3Cpath%20d%3D%22M43%2012%20H457%20Q488%2012%20488%2037%20L488%20160%20Q490%20194%20461%20201%20H39%20Q10%20194%2012%20160%20L12%2037%20Q12%2012%2043%2012Z%22%20fill%3D%22%23bfc6d0%22%20fill-opacity%3D%22.56%22%20stroke%3D%22url(%23rim)%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M45%2018%20H455%20Q481%2018%20481%2039%20L481%20160%20Q483%20190%20458%20193%20H42%20Q17%20190%2019%20160%20L19%2039%20Q19%2018%2045%2018Z%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%22.15%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M39%20202%20H461%20Q477%20201%20486%20187%22%20fill%3D%22none%22%20stroke%3D%22%23ffffff%22%20stroke-opacity%3D%22.12%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E"); }
-    .dark #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock { background:transparent; border-color:transparent; --clock-shell:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20500%20244%22%20preserveAspectRatio%3D%22none%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22body%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23272a35%22%20stop-opacity%3D%22.94%22%2F%3E%3Cstop%20offset%3D%22.12%22%20stop-color%3D%22%23222530%22%20stop-opacity%3D%22.94%22%2F%3E%3Cstop%20offset%3D%22.72%22%20stop-color%3D%22%23222530%22%20stop-opacity%3D%22.94%22%2F%3E%3Cstop%20offset%3D%22.83%22%20stop-color%3D%22%2321242f%22%20stop-opacity%3D%22.94%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%231d202b%22%20stop-opacity%3D%22.94%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22rim%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23a6aebe%22%20stop-opacity%3D%22.38%22%2F%3E%3Cstop%20offset%3D%22.22%22%20stop-color%3D%22%23252d3a%22%20stop-opacity%3D%22.34%22%2F%3E%3Cstop%20offset%3D%22.85%22%20stop-color%3D%22%23a6aebe%22%20stop-opacity%3D%22.20%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23252d3a%22%20stop-opacity%3D%22.4%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Cpath%20d%3D%22M42%203%20H458%20Q498%203%20498%2036%20L498%20161%20C500%20193%20488%20217%20472%20233%20Q465%20241%20447%20241%20H53%20Q35%20241%2028%20233%20C12%20217%200%20193%202%20161%20L2%2036%20Q2%203%2042%203Z%22%20fill%3D%22url(%23body)%22%20stroke%3D%22url(%23rim)%22%20stroke-width%3D%221.2%22%2F%3E%3Cpath%20d%3D%22M43%2012%20H457%20Q488%2012%20488%2037%20L488%20160%20Q490%20194%20461%20201%20H39%20Q10%20194%2012%20160%20L12%2037%20Q12%2012%2043%2012Z%22%20fill%3D%22%2310151f%22%20fill-opacity%3D%22.56%22%20stroke%3D%22url(%23rim)%22%20stroke-width%3D%221.3%22%2F%3E%3Cpath%20d%3D%22M45%2018%20H455%20Q481%2018%20481%2039%20L481%20160%20Q483%20190%20458%20193%20H42%20Q17%20190%2019%20160%20L19%2039%20Q19%2018%2045%2018Z%22%20fill%3D%22%23161924%22%20stroke%3D%22%23a6aebe%22%20stroke-opacity%3D%22.15%22%20stroke-width%3D%22.8%22%2F%3E%3Cpath%20d%3D%22M39%20202%20H461%20Q477%20201%20486%20187%22%20fill%3D%22none%22%20stroke%3D%22%23a6aebe%22%20stroke-opacity%3D%22.12%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E"); }
-    #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock::before { content:""; position:absolute; inset:0; background:var(--clock-shell) center / 100% 100% no-repeat; pointer-events:none; z-index:-1; }
-    #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock .dx-grip { top:18px; }
-    /* 最大時鐘卡片：圖示、溫度與天氣同列，詳細資料固定分兩行。 */
-    @container (min-height:151px) and (min-width:430px) {
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock .dx-clock-inner { grid-template-columns:minmax(0,1.14fr) minmax(0,.86fr); align-items:end; transform:translateY(-7px); }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock .clock-main { align-self:end; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock [data-widget-field="clockDate"] { margin-bottom:0; line-height:1.4; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock .clock-weather:has([data-widget-field="wxRefresh"]:not([hidden])) { align-content:center; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock .clock-weather { display:grid; grid-template-columns:auto auto; align-content:end; align-self:stretch; align-items:center; justify-content:center; column-gap:min(1.5cqw,7px); row-gap:min(1.5cqh,5px); padding-left:8%; padding-bottom:0; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock .clock-weather > div:last-child { display:contents; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock .clock-weather > div:last-child > p:first-child { flex-wrap:nowrap; gap:.2em; min-width:0; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock [data-widget-field="wxIcon"] { width:clamp(30px, 10.5cqw, 80px); height:clamp(30px, 10.5cqw, 80px); margin-left:0; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock [data-widget-field="wxTemp"] { font-size:clamp(22px, 9.5cqw, 76px); }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock [data-widget-field="wxDesc"] { font-size:clamp(11px, 3.6cqw, 26px); white-space:normal; overflow-wrap:anywhere; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock [data-widget-field="wxMeta"] { grid-column:1 / -1; font-size:clamp(11px, 3.05cqw, 20px); line-height:1.4; margin-top:0; margin-bottom:0; text-align:center; justify-self:stretch; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock .clock-weather-detail:last-child:not(:first-child):nth-child(5) { display:block; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock .clock-weather-separator:nth-child(4) { display:none; }
-      #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dx-clock [data-widget-field="wxRefresh"] { grid-column:1 / -1; justify-self:start; }
-    }
     .todo-area-drop { outline:2px solid #00a3b4 !important; outline-offset:2px; }
     .todo-drop-before { box-shadow: inset 0 2px #00a3b4; }
     .todo-drop-after { box-shadow: inset 0 -2px #00a3b4; }
@@ -902,23 +823,6 @@
     </section>
     <!-- Utility：先空白 -->
     <section id="dxUtility" aria-label="Utility" hidden></section>
-
-    <template id="dxClockTpl">
-      <div class="dx-clock-inner">
-        <div class="clock-main">
-          <p class="flex items-baseline gap-1 font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white"><span id="clockTime" class="text-5xl sm:text-6xl">--:--</span><span id="clockSec" class="text-2xl sm:text-3xl text-slate-400 dark:text-brand-muted">:--</span></p>
-          <p id="clockDate" class="mt-1 text-base text-slate-500 dark:text-brand-muted">&nbsp;</p>
-        </div>
-        <div class="clock-weather border-t border-slate-100 dark:border-white/[0.06] pt-5 flex items-center gap-4">
-          <div id="wxIcon" class="w-14 h-14 shrink-0 text-[#007E8A] dark:text-[#00A3B4]"></div>
-          <div class="min-w-0 flex-1">
-            <p class="flex items-baseline gap-2"><span id="wxTemp" class="text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">--°</span><span id="wxDesc" class="text-base text-slate-600 dark:text-slate-300">讀取天氣中…</span></p>
-            <p id="wxMeta" class="mt-1 text-sm text-slate-500 dark:text-brand-muted">板橋</p>
-            <button id="wxRefresh" type="button" hidden class="mt-2 rounded-lg border border-slate-300 dark:border-white/20 px-3 py-2 text-sm font-bold text-[#007E8A] dark:text-[#00A3B4] disabled:opacity-50" aria-label="重新讀取天氣">↻ 重新整理</button>
-          </div>
-        </div>
-      </div>
-    </template>
   </main>
 
   <!-- 新增／修改 App（同 LinFamily）：網址 → 名稱 → 圖示（僅 Superuser） -->
@@ -951,205 +855,59 @@
     <p>© 2026 CLC. Powered by Cloudflare &amp; GitHub.</p>
   </footer>
 
-  <script type="text/plain" data-dx-private>
-
-    // 時鐘與日期（台北時間）：以 Cloudflare 伺服器時間校正，不受本機時鐘誤差影響
-    (function () {
-      const clocks = [];
-      function paintTime(clock, now) {
-        const parts = Object.fromEntries(fmtTime.formatToParts(now).map(p => [p.type, p.value]));
-        clock.clockTime.textContent = parts.hour + ':' + parts.minute;
-        clock.clockSec.textContent = ':' + parts.second;
-        clock.clockDate.textContent = fmtDate.format(now);
-      }
-      const tz = 'Asia/Taipei';
-      const fmtTime = new Intl.DateTimeFormat('zh-TW', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-      const fmtDate = new Intl.DateTimeFormat('zh-TW', { timeZone: tz, year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
-      let offset = 0; // 伺服器時間 − 本機時間（毫秒）
-      async function syncTime() {
-        try {
-          const t0 = Date.now();
-          const res = await fetch('/favicon.svg?t=' + t0, { method: 'HEAD', cache: 'no-store' });
-          const t1 = Date.now();
-          const server = Date.parse(res.headers.get('date'));
-          if (!isNaN(server)) offset = server + 500 - (t0 + t1) / 2; // Date 只到秒，補半秒
-        } catch (_) { /* 連不到時沿用本機時間 */ }
-      }
-      function tick() {
-        const now = new Date(Date.now() + offset);
-        for (const clock of clocks) paintTime(clock, now);
-        setTimeout(tick, 1000 - (now.getTime() % 1000) + 5);
-      }
-
-      // 天氣：Open-Meteo（免金鑰），位置為板橋，每 30 分鐘更新。
-      const LAT = 25.0143, LON = 121.4672, PLACE = '板橋';
-      const icons = {
-        sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-        partly: '<path d="M8 3v1.5M3.5 8H2M4.8 4.8l1 1M12.5 5.5A4 4 0 0 0 5 8.5"/><path d="M8 20h9a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 8 20z"/>',
-        cloud: '<path d="M7 19h10a4.5 4.5 0 0 0 .6-9 6 6 0 0 0-11.6 1.7A3.7 3.7 0 0 0 7 19z"/>',
-        fog: '<path d="M7 14h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 14zM4 18h16M7 21h10"/>',
-        rain: '<path d="M7 15h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 15zM8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
-        storm: '<path d="M7 14h10a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.6 1.5A3.3 3.3 0 0 0 7 14zM12 15l-2 4h4l-2 4"/>'
-      };
-      function describe(code) {
-        if (code === 0) return ['晴', 'sun'];
-        if (code <= 2) return ['晴時多雲', 'partly'];
-        if (code === 3) return ['陰', 'cloud'];
-        if (code <= 48) return ['有霧', 'fog'];
-        if (code <= 57) return ['毛毛雨', 'rain'];
-        if (code <= 67) return ['雨', 'rain'];
-        if (code <= 77) return ['雪', 'cloud'];
-        if (code <= 82) return ['陣雨', 'rain'];
-        return ['雷雨', 'storm'];
-      }
-      let loading = false, retryTimer = null;
-      let weather = { description: '讀取天氣中…', temperature: '--°', failed: false };
-      function paintWeather(clock) {
-        const { wxIcon, wxTemp, wxDesc, wxMeta, wxRefresh } = clock;
-        if (weather.icon) wxIcon.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="w-full h-full" aria-hidden="true">' + icons[weather.icon] + '</svg>';
-        wxTemp.textContent = weather.temperature;
-        wxDesc.textContent = weather.description;
-        wxMeta.textContent = '';
-        const lines = [PLACE, weather.range, weather.details].filter(Boolean);
-        for (const [index, text] of lines.entries()) {
-          const line = document.createElement('span');
-          line.className = 'clock-weather-detail';
-          line.textContent = text;
-          if (index) {
-            const separator = document.createElement('span');
-            separator.className = 'clock-weather-separator';
-            separator.textContent = ' · ';
-            wxMeta.append(separator);
-          }
-          wxMeta.append(line);
-        }
-        wxRefresh.hidden = !weather.failed;
-        wxRefresh.disabled = loading;
-        wxRefresh.textContent = loading ? '讀取中…' : '↻ 重新整理';
-      }
-      async function load() {
-        if (loading) return;
-        loading = true;
-        clearTimeout(retryTimer);
-        clocks.forEach(paintWeather);
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 15000);
-        const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + LAT + '&longitude=' + LON +
-          '&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m' +
-          '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=Asia%2FTaipei';
-        try {
-          const res = await fetch(url, { signal: controller.signal });
-          if (!res.ok) throw new Error(res.status);
-          const d = await res.json();
-          const c = d.current, day = d.daily;
-          const [text, icon] = describe(c.weather_code);
-          weather = {
-            icon, description: text, failed: false, temperature: Math.round(c.temperature_2m) + '°',
-            range: '高 ' + Math.round(day.temperature_2m_max[0]) + '°　低 ' + Math.round(day.temperature_2m_min[0]) + '°',
-            details: '降雨 ' + (day.precipitation_probability_max[0] ?? 0) + '% · 濕度 ' + c.relative_humidity_2m + '%'
-          };
-        } catch (err) {
-          console.warn('天氣讀取失敗', err);
-          weather = { ...weather, icon: 'cloud', description: '天氣暫時無法讀取', failed: true };
-          retryTimer = setTimeout(load, 2 * 60 * 1000);
-        } finally {
-          clearTimeout(timeout);
-          loading = false;
-          clocks.forEach(paintWeather);
-        }
-      }
-      // 桌面上的時鐘天氣卡片（可放好幾張）；回傳移除函式
-      window.dxMountClock = widget => {
-        const fields = ['clockTime', 'clockSec', 'clockDate', 'wxIcon', 'wxTemp', 'wxDesc', 'wxMeta', 'wxRefresh'];
-        const clock = Object.fromEntries(fields.map(id => [id, widget.querySelector('[data-widget-field="' + id + '"]')]));
-        clocks.push(clock);
-        clock.wxRefresh.addEventListener('click', load);
-        paintTime(clock, new Date(Date.now() + offset));
-        paintWeather(clock);
-        return () => { const i = clocks.indexOf(clock); if (i >= 0) clocks.splice(i, 1); };
-      };
-      tick();
-      syncTime();
-      load();
-      setInterval(syncTime, 10 * 60 * 1000);
-      setInterval(load, 30 * 60 * 1000);
-    })();
-
-  </script>
   <script src="clc-sso.js?v=20261122-swipe"></script>
   <script src="header.js?v=20261129-z50"></script>
   <script type="text/plain" data-dx-private>
   (() => {
     // ---------- 共用桌面（shared/desktop）＋工具列（shared/toolbar） ----------
     // App 每個一格（清單仍在 dx04_settings/apps，所有人共用）；時鐘天氣、待辦是可調大小的卡片（最小 2×2）。
-    // 每人一份：users/{uid}/desktop/home（有哪些卡片）、desktop / phone（排列，手機電腦各一份）。
-    // 第一次打開會把舊的 DX 區塊（瀏覽器 localStorage）轉成新桌面，轉換前先備份到 users/{uid}/desktop_backups。
     const $id = id => document.getElementById(id);
     const deskRoot = $id('dxDesk');
     const isAdmin = () => !!window.isSuperuser;
-    const CARD_TYPES = {
-      clock: { label: '時鐘與天氣', w: 4, h: 2, minW: 3, minH: 1, maxW: 5, maxH: 2 },
-      todo: { label: '代辦事項', w: 4, h: 4, minW: 3, minH: 2 }
-    };
-    const LEGACY_KEY = 'clc_dx04_dashboard_widgets_v1';
-    let uid = '', cards = [], cardsLoaded = false, migrating = false, pendingAreas = [];
-    const mounted = new Map(); // 卡片 id → { el, dispose }
-    const appApi = {}; // App 區塊（下面）提供：name、openAdd、openEdit、remove
+    // DX 整站＝一個使用者：兩個 Superuser 帳號共用同一份卡片清單、排列、待辦（dx04_desktop/{home|desktop|phone}、dx04_todos）。
+    // 卡片（待辦區域、時鐘與天氣）的選單、刪除、改名、存檔都在共用 shared/desktop/desk-cards.v1.js（LF 也用同一份）。
+    let uid = '', tb = null;
+    const appApi = {}; // App 區塊（下面）提供：name、openAdd、openEdit、openEntries、remove
     const ts = () => firebase.firestore.FieldValue.serverTimestamp();
-    const userDoc = () => window.db.collection('users').doc(uid);
-    const deskRef = name => userDoc().collection('desktop').doc(name);
-    function notice(msg) { const p = $id('dxNotice'); p.textContent = msg || ''; p.hidden = !msg; }
-    function errText(err) {
-      return err && err.code === 'permission-denied'
-        ? '權限不足：請到 Firebase Console 發布最新的 firestore.rules（含 users/{uid}）。' : '請稍後再試。';
+    const deskRef = name => window.db.collection('dx04_desktop').doc(name);
+    const layoutKey = mode => 'dx_layout_' + mode;
+    // 第一次建立共用桌面：沿用這個帳號原本的卡片和排列（舊位置 users/{uid}/desktop/…）
+    async function seedFromAccount() {
+      const old = window.db.collection('users').doc(uid).collection('desktop');
+      const [h, d, p] = await Promise.all(['home', 'desktop', 'phone'].map(n => old.doc(n).get().catch(() => null)));
+      const batch = window.db.batch();
+      [['desktop', d], ['phone', p]].forEach(([m, s]) => { if (s && s.exists && s.data().layout) batch.set(deskRef(m), { layout: s.data().layout, updatedAt: ts() }); });
+      await batch.commit();
+      return h && h.exists && Array.isArray(h.data().cards) ? h.data().cards : null;
     }
-
-    const cardOf = id => cards.find(c => c.id === id);
-    const cardName = c => (c && (c.title || (c.id === 'todo' ? '代辦事項' : CARD_TYPES[c.type]?.label))) || '這張卡片';
-    function addItems(cell) {
-      if (!isAdmin()) return [];
-      const list = [
-        { label: '新增 APP', run: () => appApi.openAdd(cell) },
-        { label: '新增代辦事項區域', run: () => addCard('todo', cell) },
-        { label: '新增時鐘與天氣', run: () => addCard('clock', cell) }
-      ];
-      cards.filter(c => c.hidden && c.type !== 'todo' && CARD_TYPES[c.type]).forEach(c => list.push({ label: '復原「' + cardName(c) + '」', run: () => showCard(c.id, cell) }));
-      return list;
-    }
-    const desk = window.clcDesktop(deskRoot, {
-      cols: { desktop: 16, phone: 4 }, cell: { desktop: 104, phone: 88 }, ratio: 1.3, margin: { desktop: 11, phone: 8 },
-      waitLayout: true,
+    const kit = window.clcDeskCards(deskRoot, {
+      desk: { cols: { desktop: 16, phone: 4 }, cell: { desktop: 104, phone: 88 }, ratio: 1.3, margin: { desktop: 11, phone: 8 }, waitLayout: true },
       canEdit: isAdmin,
-      label: id => appApi.name?.(id) || cardName(cardOf(id)),
-      appMenu: id => appApi.name?.(id),
-      menu: ({ id, type }) => {
-        if (!isAdmin()) return [];
-        if (type === 'app') return [
-          { label: '編輯 App', run: () => appApi.openEdit(id) },
-          { label: '新增選項', run: () => appApi.openEntries(id) }
-        ];
-        if (type === 'card' && cardOf(id)?.type === 'todo') return [{ label: '重新命名', run: () => renameCard(id) }];
-        return id ? [] : [{ label: '往上整理', run: () => desk.compact() }];
-      },
-      deleteMessage: id => cardOf(id)?.type === 'todo'
-        ? '確認刪除「' + cardName(cardOf(id)) + '」？這會一併刪除區域內的所有待辦事項。'
-        : '',
-      onDelete: (id, type) => type === 'card' ? deleteCard(id) : appApi.remove(id),
+      home: () => deskRef('home'),
+      todos: { collection: () => window.db.collection('dx04_todos'), db: () => window.db },
+      defaultCards: [{ id: 'clock', type: 'clock', title: '' }, { id: 'todo', type: 'todo', title: '' }],
+      seed: seedFromAccount,
+      noticeEl: $id('dxNotice'),
       saveLayout: (mode, map) => {
         if (!uid) return;
         try { localStorage.setItem(layoutKey(mode), JSON.stringify(map)); } catch (_) {}
         return deskRef(mode).set({ layout: map, updatedAt: ts() });
       },
-      error: err => notice('桌面排列儲存失敗：' + errText(err))
+      apps: {
+        add: cell => appApi.openAdd(cell),
+        menu: id => [{ label: '編輯 App', run: () => appApi.openEdit(id) }, { label: '新增選項', run: () => appApi.openEntries(id) }],
+        label: id => appApi.name?.(id),
+        remove: id => appApi.remove(id)
+      },
+      onChange: () => tb?.refresh()
     });
+    const desk = kit.desk;
     window.dxDesk = desk;
-    const layoutKey = mode => 'dx_layout_' + mode + '_' + uid;
-    // 開頁面時（還沒登入完成）先用上次登入者存在這台裝置的排列，loading 畫面就是最新排列，不會進去再跳一下
-    try { const u = localStorage.getItem('dx_last_uid'); if (u) ['desktop', 'phone'].forEach(m => { const c = JSON.parse(localStorage.getItem('dx_layout_' + m + '_' + u) || 'null'); if (c) desk.setLayout(m, c); }); } catch (_) {}
+    // 開頁面時（還沒登入完成）先用這台裝置上次的排列，loading 畫面就是最新排列
+    try { ['desktop', 'phone'].forEach(m => { const c = JSON.parse(localStorage.getItem(layoutKey(m)) || 'null'); if (c) desk.setLayout(m, c); }); } catch (_) {}
 
     // 工具列：Home / Utility（Utility 先空白）
-    const tb = window.clcToolbar($id('dxToolbar'), {
+    tb = window.clcToolbar($id('dxToolbar'), {
       tabs: [{ id: 'home', label: 'Home' }, { id: 'utility', label: 'Utility' }],
       active: 'home', placeholder: '搜尋 App 或卡片內容…', searchHost: $id('dxSearchHost'),
       onTab: t => {
@@ -1157,10 +915,10 @@
         $id('dxUtility').hidden = t !== 'utility';
         if (t === 'home') requestAnimationFrame(() => desk.relayout());
       },
-      addItems: t => t === 'home' ? addItems(null) : [],
+      addItems: t => t === 'home' ? kit.addItems(null) : [],
       onSearch: () => runSearch(),
       onEnter: () => {
-        const id = runSearch().find(x => !cardOf(x));
+        const id = runSearch().find(x => !kit.isCard(x));
         const a = id && desk.element(id)?.querySelector('a[href]');
         if (a) a.click();
       }
@@ -1175,226 +933,14 @@
     window.dxRefreshSearch = () => { if (tb.value()) runSearch(); };
     window.addEventListener('clc-admin-changed', () => tb.refresh());
 
-    // ---------- 卡片：時鐘天氣、今日待辦（沿用 DX 原本的待辦程式，第三階段才換共用 widget） ----------
-    let mountTodo = null;
-    window.clcMountTodos({
-      find: (widget, id) => widget.querySelector('[data-todo-field="' + id + '"]') || widget.querySelector('#' + id),
-      register: (_, init) => { mountTodo = init; },
-      // 雲端有待辦、但桌面上還沒有那個待辦區域 → 補上（同舊版）
-      discoverTodoAreas: discover
-    });
-    function discover(ids) {
-      if (!cardsLoaded) { pendingAreas.push(...ids); return; }
-      const add = ids.filter(id => !cardOf(id));
-      if (!add.length) return;
-      cards = cards.concat(add.map(id => ({ id, type: 'todo', title: '代辦事項' })));
-      syncCards(); saveCards();
-    }
-    function cardEl(c) {
-      const el = document.createElement('section');
-      el.className = 'dx-card dash-widget';
-      el.dataset.widget = c.type;
-      el.dataset.widgetId = c.id;
-      const grip = document.createElement('div'); // 電腦版上方小橫槓：按住可移動（手機不顯示，手機用長按）
-      grip.className = 'dx-grip dk-handle';
-      grip.title = '拖曳移動';
-      el.append(grip);
-      if (c.type === 'clock') {
-        el.classList.add('dx-clock');
-        el.setAttribute('aria-label', '時間與天氣');
-        const body = $id('dxClockTpl').content.cloneNode(true);
-        body.querySelectorAll('[id]').forEach(n => { n.dataset.widgetField = n.id; n.removeAttribute('id'); });
-        el.append(body);
-        el.querySelector('.clock-main').classList.add('dk-handle');
-      } else {
-        el.append(window.clcBuildTodoFields(c.id === 'todo' ? undefined : c.id));
-        const h = el.querySelector('h2');
-        h.textContent = cardName(c);
-        h.classList.add('dk-handle');
-        window.clcTodoTitleEdit(h, { canEdit: isAdmin, save: t => setCardTitle(c.id, t) });
-        el.setAttribute('aria-labelledby', h.id);
-      }
-      return el;
-    }
-    function syncCards() {
-      for (const [id, m] of mounted) {
-        if (cards.some(c => c.id === id && !c.hidden)) continue;
-        try { m.dispose?.(); } catch (_) {}
-        desk.drop(id); mounted.delete(id);
-      }
-      for (const c of cards) {
-        if (c.hidden || !CARD_TYPES[c.type]) continue;
-        const m = mounted.get(c.id);
-        if (m) { const h = m.el.querySelector('h2'); if (c.type === 'todo' && !h.isContentEditable) h.textContent = cardName(c); continue; }
-        const el = cardEl(c), t = CARD_TYPES[c.type];
-        desk.put(c.id, el, { type: 'card', w: t.w, h: t.h, minW: t.minW, minH: t.minH, maxW: t.maxW, maxH: t.maxH,
-          searchText: () => el.textContent + ' ' + Array.from(el.querySelectorAll('textarea,input'), x => x.value).join(' ') });
-        const dispose = c.type === 'clock' ? window.dxMountClock(el) : mountTodo?.(el, c.id);
-        mounted.set(c.id, { el, dispose });
-      }
-      tb.refresh();
-    }
-    function saveCards() {
-      if (!uid || !cardsLoaded) return;
-      deskRef('home').set({ cards, updatedAt: ts() }, { merge: true }).catch(err => notice('卡片儲存失敗：' + errText(err)));
-    }
-    function addCard(type, cell) {
-      const id = type === 'todo' ? 'area-' + crypto.randomUUID() : 'clock-' + crypto.randomUUID();
-      if (cell) desk.placeNext(cell);
-      cards = cards.concat({ id, type, title: type === 'todo' ? '代辦事項' : '' });
-      syncCards(); saveCards();
-      if (type === 'todo') requestAnimationFrame(() => mounted.get(id)?.el.querySelector('textarea')?.focus({ preventScroll: true }));
-    }
-    let deletingTodoArea = false;
-    async function deleteCard(id) {
-      const card = cardOf(id);
-      if (!card || !uid || !cardsLoaded || !isAdmin()) return;
-      if (card.type !== 'todo') {
-        cards = cards.map(c => c.id === id ? { ...c, hidden: true } : c);
-        syncCards(); saveCards();
-        return;
-      }
-      if (deletingTodoArea) return;
-      deletingTodoArea = true;
-      const db = window.db;
-      const home = deskRef('home');
-      const account = uid;
-      const byId = db.collection('dx04_todos').orderBy(firebase.firestore.FieldPath.documentId());
-      const prefix = '~' + id + '~';
-      const area = id === 'todo' ? byId.endBefore('~') : byId.startAt(prefix).endBefore(prefix + '\uf8ff');
-      const batchSize = 400;
-      try {
-        while (uid === account) {
-          const snapshot = await area.limit(batchSize).get({ source: 'server' });
-          if (uid !== account) return;
-          if (snapshot.size === batchSize) {
-            const batch = db.batch();
-            snapshot.docs.forEach(todo => batch.delete(todo.ref));
-            await batch.commit();
-            continue;
-          }
-          await db.runTransaction(async tx => {
-            const current = await tx.get(home);
-            if (!current.exists) throw new Error('找不到目前的桌面設定');
-            const saved = current.data().cards || [];
-            snapshot.docs.forEach(todo => tx.delete(todo.ref));
-            // 保留隱藏的區域 ID，避免分頁收到舊待辦快照時自動重建卡片。
-            tx.update(home, {
-              cards: saved.map(c => c.id === id ? { ...c, hidden: true } : c),
-              updatedAt: ts()
-            });
-          });
-          return;
-        }
-      } catch (error) {
-        if (uid === account) notice('待辦區域刪除未完成，可再試一次：' + errText(error));
-      } finally {
-        deletingTodoArea = false;
-      }
-    }
-    function showCard(id, cell) { if (cell) desk.placeNext(cell); cards = cards.map(c => c.id === id ? { ...c, hidden: false } : c); syncCards(); saveCards(); }
-    function renameCard(id) {
-      const c = cardOf(id); if (!c) return;
-      const t = prompt('區域名稱', cardName(c));
-      if (t === null || !t.trim()) return;
-      setCardTitle(id, t);
-    }
-    function setCardTitle(id, t) {
-      cards = cards.map(x => x.id === id ? { ...x, title: t.trim().slice(0, 30) } : x);
-      syncCards(); saveCards();
-    }
-
-    // ---------- 舊 DX 區塊 → 新桌面（轉換前先備份到 Firebase） ----------
-    function legacyData() { try { return JSON.parse(localStorage.getItem(LEGACY_KEY) || 'null'); } catch (_) { return null; } }
-    function legacyCards(w) {
-      const list = Array.isArray(w?.widgets) ? w.widgets : [{ id: 'clock', type: 'clock' }, { id: 'todo', type: 'todo' }];
-      const out = list.filter(x => x && x.id && CARD_TYPES[x.type])
-        .map(x => ({ id: String(x.id), type: x.type, title: String(x.title || '').slice(0, 30), hidden: !!x.hidden }));
-      if (!out.some(c => c.type === 'clock')) out.unshift({ id: 'clock', type: 'clock', title: '' });
-      if (!out.some(c => c.id === 'todo')) out.push({ id: 'todo', type: 'todo', title: '' });
-      return out;
-    }
-    // 卡片依舊版電腦排列的順序（上到下、左到右）放在上面；App 自動補進其他空格
-    function legacyLayout(list, w) {
-      const old = w?.layout?.desktop || {}, cols = Math.max(6, Math.floor((deskRoot.clientWidth || 1040) / 104));
-      const at = (id, k) => old[id]?.[k] ?? 99;
-      const map = {}; let x = 0, y = 0, rowH = 0;
-      list.filter(c => !c.hidden).sort((a, b) => (at(a.id, 'y') - at(b.id, 'y')) || (at(a.id, 'x') - at(b.id, 'x'))).forEach(c => {
-        const t = CARD_TYPES[c.type];
-        if (x + t.w > cols) { x = 0; y += rowH; rowH = 0; }
-        map[c.id] = { x, y, w: t.w, h: t.h }; x += t.w; rowH = Math.max(rowH, t.h);
-      });
-      return map;
-    }
-    async function backupLegacy(w, note) {
-      let apps = [];
-      try { const s = await window.db.collection('dx04_settings').doc('apps').get(); apps = s.exists ? s.data().items || [] : []; } catch (_) {}
-      if (JSON.stringify(apps).length > 700000) apps = apps.map(a => /^data:/.test(a.icon || '') ? { ...a, icon: '' } : a); // 避免超過 Firestore 1MB
-      const ref = await userDoc().collection('desktop_backups').add({
-        source: 'dx-dashboard-v1', note, device: navigator.userAgent.slice(0, 200),
-        widgets: w ? JSON.stringify(w) : '',
-        legacyDesktop: localStorage.getItem('clc_dx04_widget_desktop_slots_v1') || '',
-        legacyMobile: localStorage.getItem('clc_dx04_widget_order') || '',
-        apps, createdAt: ts()
-      });
-      try { localStorage.setItem('dx_desk_backup_' + uid, ref.id); } catch (_) {}
-      return ref.id;
-    }
-    async function migrate() {
-      if (migrating) return;
-      migrating = true;
-      try {
-        if ((await deskRef('home').get({ source: 'server' })).exists) return; // 另一台裝置已轉換過
-        const w = legacyData(), list = legacyCards(w);
-        const backupId = await backupLegacy(w, '轉換前自動備份');
-        const batch = window.db.batch();
-        if (!(await deskRef('desktop').get()).exists) batch.set(deskRef('desktop'), { layout: legacyLayout(list, w), updatedAt: ts() });
-        batch.set(deskRef('home'), { cards: list, migratedAt: ts(), backupId, updatedAt: ts() });
-        await batch.commit();
-      } catch (err) {
-        console.warn('DX 桌面轉換失敗', err);
-        notice('舊卡片轉換失敗（尚未改動任何資料）：' + errText(err));
-        useCards(legacyCards(legacyData()), false); // 先照舊卡片顯示，不存
-      } finally { migrating = false; }
-    }
-    // 其他裝置第一次打開時，也把那台瀏覽器的舊區塊備份一份（不改動桌面）
-    function backupThisDevice() {
-      const w = legacyData();
-      try { if (!w || localStorage.getItem('dx_desk_backup_' + uid)) return; } catch (_) { return; }
-      backupLegacy(w, '其他裝置的舊區塊備份').catch(err => console.warn('舊區塊備份失敗', err));
-    }
-    // 還原：把最新（或指定）備份寫回這台瀏覽器的舊區塊資料，再重新轉換一次（在主控台執行 dxDesktopRestore()）
-    window.dxDesktopRestore = async backupId => {
-      if (!uid) return '尚未登入';
-      const col = userDoc().collection('desktop_backups');
-      const snap = backupId ? await col.doc(backupId).get() : (await col.orderBy('createdAt', 'desc').limit(1).get()).docs[0];
-      if (!snap || !snap.exists) return '找不到備份';
-      if (!confirm('要用 ' + (snap.data().createdAt?.toDate?.().toLocaleString('zh-TW') || '') + ' 的備份重新建立 DX 桌面嗎？目前的卡片與排列會被取代。')) return '已取消';
-      const d = snap.data();
-      try {
-        if (d.widgets) localStorage.setItem(LEGACY_KEY, d.widgets);
-        ['desktop', 'phone'].forEach(m => localStorage.removeItem(layoutKey(m)));
-      } catch (_) {}
-      const batch = window.db.batch();
-      ['home', 'desktop', 'phone'].forEach(n => batch.delete(deskRef(n)));
-      await batch.commit();
-      location.reload();
-      return '已還原';
-    };
-    function useCards(list, loaded) {
-      cards = list; cardsLoaded = loaded;
-      if (loaded && pendingAreas.length) { const ids = pendingAreas; pendingAreas = []; discover(ids); }
-      syncCards();
-    }
-
     // ---------- 讀取（登入後） ----------
     let unsubs = [];
     function start(user) {
       const next = user ? user.uid : '';
       if (next === uid) return;
       unsubs.forEach(f => f()); unsubs = []; uid = next;
+      kit.start(uid && window.db ? 'dx' : '');
       if (!uid || !window.db) return;
-      try { localStorage.setItem('dx_last_uid', uid); } catch (_) {}
       ['desktop', 'phone'].forEach(mode => {
         let cached = null; try { cached = JSON.parse(localStorage.getItem(layoutKey(mode)) || 'null'); } catch (_) {}
         if (cached) desk.setLayout(mode, cached);
@@ -1405,18 +951,6 @@
           desk.setLayout(mode, map);
         }, err => { console.warn('桌面排列讀取失敗（沿用這台裝置的排列）', err); if (!cached) desk.setLayout(mode, null); }));
       });
-      unsubs.push(deskRef('home').onSnapshot(snap => {
-        if (snap.metadata.hasPendingWrites) return;
-        if (!snap.exists) return snap.metadata.fromCache ? undefined : migrate(); // 只有伺服器確認沒有才轉換
-        notice('');
-        const list = (Array.isArray(snap.data().cards) ? snap.data().cards : []).filter(c => c && c.id && CARD_TYPES[c.type]);
-        useCards(list, true);
-        backupThisDevice();
-      }, err => {
-        console.warn('桌面卡片讀取失敗', err);
-        notice('桌面資料讀不到：' + errText(err));
-        useCards(legacyCards(legacyData()), false);
-      }));
     }
 
     {

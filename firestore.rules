@@ -94,6 +94,11 @@ service cloud.firestore {
         && request.resource.data.done is bool;
     }
 
+    // DX 共用桌面（整站＝一個使用者，兩個 Superuser 共用）：dx04_desktop/{home|desktop|phone}。
+    match /dx04_desktop/{docId} {
+      allow read, write: if bootstrapAdmin() && docId in ['home', 'desktop', 'phone'];
+    }
+
     // 個人桌面（LF/DX 統一桌面）：users/{uid}/desktop/{home|desktop|phone}、desktop_backups（舊卡片轉換前備份）。只有本人可讀寫。
     match /users/{uid}/{document=**} {
       allow read, write: if signedIn() && request.auth.uid == uid;

@@ -6,6 +6,7 @@
 | 檔案 | 用途 | 版本 |
 |---|---|---|
 | `desktop/desktop.v1.js` `.css` | 桌面格子引擎（gridstack 10.3.1，從 jsDelivr 自動載入）、長按/右鍵選單、刪除確認框 | v1（LF、DX 首頁） |
+| `desktop/desk-cards.v1.js` `.css` | 桌面卡片（待辦區域、時鐘與天氣）：選單、刪除提示、新增／刪除／改名／存檔，資料位置用參數傳（用法寫在 js 檔頭） | v1（LF、DX 首頁） |
 | `toolbar/toolbar.v1.js` `.css` | 頂部工具列：分頁＋放大鏡＋加號＋搜尋列 | v1（LF、DX 首頁） |
 | `widgets/todo/` | 今日待辦共用 widget | 第三階段 |
 
