@@ -227,9 +227,17 @@
     L.on(function () { if (!sheet.hidden) render(); });
     L.load().then(function () { nowInfo(); if (items().length) cue(0, false); });
 
+    // 面板打開時，點面板以外的任何地方就縮回去（點的東西照常有作用）
+    document.addEventListener('pointerdown', function (e) {
+      if (!panel.classList.contains('mp-open')) return;
+      var t = e.target;
+      if (panel.contains(t) || tab.contains(t) || (t.closest && t.closest('.mp-dlg'))) return;
+      close();
+    }, true);
+
     // 各站用：hideTab(true) 把把手藏起來（例如在別站的頁面、沒在播時）
     function hideTab(v) { tab.classList.toggle('mp-gone', !!v); if (v) close(); }
-    inst = { open: open, close: close, hideTab: hideTab, playing: function () { return isPlaying; }, el: panel };
+    inst = { open: open, close: close, hideTab: hideTab, refresh: function () { if (dock.refresh) dock.refresh(); }, playing: function () { return isPlaying; }, el: panel };
     return inst;
   }
   root.CLCMusicPlayer = { version: 1, mount: mount };

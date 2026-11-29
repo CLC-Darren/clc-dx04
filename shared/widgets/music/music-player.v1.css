@@ -10,27 +10,28 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-tab, .mp-tab * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .mp-tab.mp-gone { display: none; }
 .mp-tab, .mp-panel, .mp-dlg { font-family: "CLC Arial", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif; color: var(--mp-fg); }
-.mp-tab, .mp-panel { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--mp-glass); border: 1px solid var(--mp-line);
+.mp-panel { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--mp-glass); border: 1px solid var(--mp-line);
   -webkit-user-select: none; user-select: none; box-sizing: border-box; }
 
-/* 把手：貼邊、縮進 18px、半透明 */
-.mp-tab { position: fixed; z-index: 2147483000; right: 0; width: 52px; height: 52px; padding-left: 9px; display: flex; align-items: center;
-  border-right: 0; border-radius: var(--mp-r) 0 0 var(--mp-r); box-shadow: -2px 4px 14px rgba(0,0,0,.16); color: var(--mp-accent);
-  cursor: pointer; touch-action: none; transform: translateX(18px); opacity: .55; transition: transform .25s, opacity .25s; }
-@media (hover: hover) { .mp-tab:hover { opacity: .95; } }
-.mp-tab.mp-on { opacity: .95; }
-.mp-tab.mp-left { right: auto; left: 0; flex-direction: row-reverse; padding: 0 9px 0 0; border-right: 1px solid var(--mp-line); border-left: 0;
-  border-radius: 0 var(--mp-r) var(--mp-r) 0; transform: translateX(-18px); }
-/* 拖曳中：外觀不變（不加底色、外框、陰影），只是整個跟著手指走 */
-.mp-tab.mp-lift { transition: none; cursor: grabbing; }
-.mp-tab.mp-float { transform: none; opacity: .8; border: 1px solid var(--mp-line); border-radius: var(--mp-r); padding: 0; justify-content: center; }
+/* 把手：和 LF 的 🏠 一模一樣（半圓貼邊、音符只露出一半），只是底色不同。
+   滑鼠移上去／手指按住時吐出來成圓頭長方形；點一下才打開卡片。 */
+.mp-tab { position: fixed; z-index: 2147483000; right: 0; width: 22px; height: 44px; box-sizing: border-box; display: grid; place-items: center;
+  border-radius: 22px 0 0 22px; background: var(--mp-handle, rgba(0,126,138,.6)); color: #fff; opacity: .28; overflow: hidden;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,.15);
+  cursor: pointer; touch-action: none; transition: opacity .2s, width .2s ease, border-radius .2s ease; }
+.mp-tab svg { width: 22px; height: 22px; display: block; flex: none; pointer-events: none; transform: translateX(11px); transition: transform .2s; }
+.mp-tab.mp-left { right: auto; left: 0; border-radius: 0 22px 22px 0; }
+.mp-tab.mp-left svg { transform: translateX(-11px); }
+@media (hover: none), (pointer: coarse) { .mp-tab { width: 34px; } .mp-tab svg { transform: translateX(2px); } .mp-tab.mp-left svg { transform: translateX(-2px); } }
+.mp-tab.mp-on { opacity: .5; }
+.mp-tab.mp-press, .mp-tab:focus-visible { opacity: .9; width: 50px; }
+.mp-tab.mp-press svg, .mp-tab:focus-visible svg { transform: none; }
+@media (hover: hover) { .mp-tab:hover { opacity: .9; width: 50px; } .mp-tab:hover svg { transform: none; } }
+.mp-tab.mp-float, .mp-tab.mp-lift { width: 44px; border-radius: 22px; }
+.mp-tab.mp-float svg, .mp-tab.mp-lift svg { transform: none; }
+.mp-tab.mp-lift { transition: opacity .2s; opacity: .9; cursor: grabbing; }
 .mp-tab.mp-hide { opacity: 0; pointer-events: none; }
-.mp-tab svg { width: 20px; height: 20px; flex: none; }
-.mp-eq { display: none; gap: 2px; align-items: flex-end; height: 12px; margin: 0 3px; }
-.mp-on .mp-eq { display: flex; }
-.mp-eq i { width: 3px; background: currentColor; border-radius: 1px; animation: mp-eq 1s infinite ease-in-out; }
-.mp-eq i:nth-child(2) { animation-delay: .2s; } .mp-eq i:nth-child(3) { animation-delay: .4s; }
-@keyframes mp-eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
+.mp-eq { display: none; }
 
 /* 面板：貼邊時從那一邊長出來（貼螢幕那側是平的）；浮動時從把手放大出來。
    關著時移到畫面外（不 display:none，播放才不會斷） */
@@ -94,4 +95,4 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-dlg-btns button { min-height: 40px; padding: 0 16px; }
 
 @media (hover: hover) and (pointer: fine) { .mp-tab:focus-visible, .mp-panel button:focus-visible { outline: 2px solid var(--mp-accent); outline-offset: 2px; } }
-@media (prefers-reduced-motion: reduce) { .mp-eq i { animation: none; height: 8px; } .mp-tab, .mp-panel { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mp-tab, .mp-panel, .mp-tab svg { transition: none; } }
