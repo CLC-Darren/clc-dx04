@@ -48,7 +48,7 @@
   // 共用經文等待（verse-wait.js）：一進來就先在蓋板上放同一段經文（頁面還沒長出 body 時也看得到），
   // 等頁面自己的經文等待出現（和頁面共用同一個，不會疊兩層）就拿掉蓋板上這張。
   let doneWait = null, card = null;
-  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=3');
+  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=4');
   vw.then(() => {
     if (card || !cover.isConnected || !window.clcVerseWait || !window.clcVerseWait.build || document.getElementById('clc-sso-busy')) return;
     card = window.clcVerseWait.build(info.verse);
@@ -59,14 +59,22 @@
     vw.then(() => { if (cover.isConnected && window.clcVerseWait) doneWait = window.clcVerseWait({ timeout: 0, delay: 0, index: info.verse }); }, () => {});
   }
 
-  // 畫面穩定＝頁面載完、沒有登入鎖、畫面上的圖片都載好、0.4 秒內沒有新增或改變內容。最多等 6 秒。
+  // 畫面穩定＝頁面載完、沒有登入鎖、畫面上的圖片和影片（含 YouTube 等內嵌）都載好、頁面自己的經文等待已結束、0.6 秒內沒有新增或改變內容。最多等 8 秒。
   const start = Date.now();
   let last = start, mo = null;
-  const imgsDone = () => Array.from(document.images).every(img => {
-    if (img.complete || img.loading === 'lazy') return true;
-    const r = img.getBoundingClientRect();
-    return r.bottom < 0 || r.top > innerHeight || (!r.width && !r.height);
-  });
+  const framesLoaded = new WeakSet();
+  document.addEventListener('load', e => { if (e.target && e.target.tagName === 'IFRAME') framesLoaded.add(e.target); }, true);
+  const onScreen = el => {
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
+  };
+  // 頁面自己用經文等待在讀資料（例如登入、讀 App 清單）時，等它結束；只剩換站這一個才算好
+  const pageWaitDone = () => !window.clcVerseWait || !window.clcVerseWait.pending || window.clcVerseWait.pending() <= (doneWait ? 1 : 0);
+  const imgsDone = () => Array.from(document.images).every(img => img.complete || img.loading === 'lazy' || !onScreen(img));
+  const videosDone = () => Array.from(document.querySelectorAll('video')).every(v =>
+    v.readyState >= 2 || v.error || (v.preload === 'none' && !v.autoplay) || !onScreen(v));
+  const framesDone = () => Array.from(document.querySelectorAll('iframe')).every(f =>
+    framesLoaded.has(f) || f.closest('#clc-site-enter') || f.loading === 'lazy' || !onScreen(f));
   function finish() {
     if (mo) mo.disconnect();
     if (doneWait) doneWait();
@@ -78,8 +86,8 @@
   function tick() {
     const now = Date.now();
     if (card && document.getElementById('clc-sso-busy')) { card.remove(); card = null; }
-    const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 400 && imgsDone();
-    if (ok || now - start > 6000) finish(); else setTimeout(tick, 100);
+    const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 600 && pageWaitDone() && imgsDone() && videosDone() && framesDone();
+    if (ok || now - start > 8000) finish(); else setTimeout(tick, 100);
   }
   function begin() {
     mo = new MutationObserver(() => { last = Date.now(); });

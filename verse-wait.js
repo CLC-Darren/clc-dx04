@@ -95,4 +95,5 @@
   };
   window.clcVerseWait.build = build;
   window.clcVerseWait.count = VERSES.length;
+  window.clcVerseWait.pending = () => pending; // 目前有幾個地方還在等（換站時用來判斷頁面自己的載入是否結束）
 })();
