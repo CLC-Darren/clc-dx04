@@ -5,7 +5,9 @@
 html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --mp-muted: #9db0b4; --mp-line: rgba(255,255,255,.12);
   --mp-glass: rgba(26,36,39,.82); --mp-hover: rgba(255,255,255,.06); }
 
-.mp-tab, .mp-panel, .mp-panel *, .mp-dlg * { -webkit-tap-highlight-color: transparent; }
+.mp-tab, .mp-tab *, .mp-panel, .mp-panel *, .mp-dlg * { -webkit-tap-highlight-color: transparent; }
+/* 長按把手時不要被選取（Android 會蓋一層半透明選取色） */
+.mp-tab, .mp-tab * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .mp-tab.mp-gone { display: none; }
 .mp-tab, .mp-panel, .mp-dlg { font-family: "CLC Arial", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif; color: var(--mp-fg); }
 .mp-tab, .mp-panel { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--mp-glass); border: 1px solid var(--mp-line);
@@ -15,10 +17,12 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-tab { position: fixed; z-index: 2147483000; right: 0; width: 52px; height: 52px; padding-left: 9px; display: flex; align-items: center;
   border-right: 0; border-radius: var(--mp-r) 0 0 var(--mp-r); box-shadow: -2px 4px 14px rgba(0,0,0,.16); color: var(--mp-accent);
   cursor: pointer; touch-action: none; transform: translateX(18px); opacity: .55; transition: transform .25s, opacity .25s; }
-.mp-tab:hover, .mp-tab:active, .mp-tab:focus-visible, .mp-tab.mp-on { opacity: .95; }
+@media (hover: hover) { .mp-tab:hover { opacity: .95; } }
+.mp-tab.mp-on { opacity: .95; }
 .mp-tab.mp-left { right: auto; left: 0; flex-direction: row-reverse; padding: 0 9px 0 0; border-right: 1px solid var(--mp-line); border-left: 0;
   border-radius: 0 var(--mp-r) var(--mp-r) 0; transform: translateX(-18px); }
-.mp-tab.mp-lift { transform: none; opacity: .95; transition: none; border: 1px solid var(--mp-line); border-radius: var(--mp-r); box-shadow: 0 6px 18px rgba(0,0,0,.18); cursor: grabbing; }
+/* 拖曳中：外觀不變（不加底色、外框、陰影），只是整個跟著手指走 */
+.mp-tab.mp-lift { transition: none; cursor: grabbing; }
 .mp-tab.mp-float { transform: none; opacity: .8; border: 1px solid var(--mp-line); border-radius: var(--mp-r); padding: 0; justify-content: center; }
 .mp-tab.mp-hide { opacity: 0; pointer-events: none; }
 .mp-tab svg { width: 20px; height: 20px; flex: none; }
