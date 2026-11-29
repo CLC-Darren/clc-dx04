@@ -9,6 +9,7 @@
 | `desktop/desk-cards.v1.js` `.css` | 桌面卡片（待辦區域、時鐘與天氣）：選單、刪除提示、新增／刪除／改名／存檔，資料位置用參數傳（用法寫在 js 檔頭） | v1（LF、DX 首頁） |
 | `toolbar/toolbar.v1.js` `.css` | 頂部工具列：分頁＋放大鏡＋加號＋搜尋列 | v1（LF、DX 首頁） |
 | `search/fuzzy-search.v1.js` | 模糊搜尋（完全／開頭／包含／打錯字／同音字／台灣口音／部分字），規則同 YA 歌詞搜尋；瀏覽器、Worker、Node 都能用（用法寫在 js 檔頭） | v1（音樂播放器、之後桌面搜尋列） |
+| `widgets/music/` | YouTube 音樂播放器：吸附把手（`music-dock`）、清單資料（`music-lists`，存哪裡由各站傳入）、播放器畫面（`music-player` `.css`）；`test.html` 是測試頁（用法寫在 js 檔頭） | v1（LF） |
 | `widgets/todo/` | 今日待辦共用 widget | 第三階段 |
 | `auth/roles.v1.js` | 權限階梯（訪客＜會員＜小組長＜區長＜Admin＜Superuser）、門檻檢查 `atLeast`、`isAdmin`、`label`、審核 `canApprove` | v1.1 |
 | `auth/app-gate.v1.js` | App 櫃 `minRole`：`visible(app, me)` 決定格子顯示、`run({db, me})` 在 App 頁門口擋（需先載 roles） | v1（SR） |

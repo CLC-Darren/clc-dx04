@@ -1,0 +1,202 @@
+/*!
+ * CLC 共用：音樂播放器 v1 — clc-dx04/shared/widgets/music/music-player.v1.js
+ * 需要先載：music-lists.v1.js、music-dock.v1.js、music-player.v1.css；可選 shared/search/fuzzy-search.v1.js。
+ *
+ *   const lists = CLCMusicLists.create({ load, save });       // 各站自己存（LF＝users/{uid}/…）
+ *   const mp = CLCMusicPlayer.mount({
+ *     lists,
+ *     key: 'linfamily_music_dock',          // 把手位置存在這台裝置（加站名前綴）
+ *     avoid: { right: 100, left: 74 },      // 右／左邊距離底部要讓開的 px（Messenger、🏠）
+ *     fuzzy: CLCFuzzy.create({ pinyinMap }),// 可省略：清單內搜尋改用一般「包含」比對
+ *     searchYouTube: q => Promise<[{ id, title }]>,  // 可省略：沒有就不顯示「搜 YouTube」
+ *     onPlayingChange: playing => {}        // 各站用來決定要不要開外殼模式
+ *   });
+ *   mp.playing()  mp.open()  mp.close()
+ * 同一頁只會有一個播放器（重複 mount 會回傳同一個）。YouTube 規定播放器要看得到，所以面板打開時顯示影片。
+ */
+(function (root) {
+  'use strict';
+  var inst = null, ytReady = null;
+  function loadYT() {
+    if (ytReady) return ytReady;
+    ytReady = new Promise(function (res) {
+      if (root.YT && root.YT.Player) return res(root.YT);
+      var prev = root.onYouTubeIframeAPIReady;
+      root.onYouTubeIframeAPIReady = function () { if (prev) prev(); res(root.YT); };
+      var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
+    });
+    return ytReady;
+  }
+  function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
+
+  function mount(o) {
+    if (inst) return inst;
+    var L = o.lists, player = null, ready = false, pending = null, idx = -1, isPlaying = false;
+    var tab = h('div', 'mp-tab', NOTE + '<span class="mp-eq"><i></i><i></i><i></i></span>');
+    tab.setAttribute('role', 'button'); tab.tabIndex = 0; tab.setAttribute('aria-label', '展開音樂播放器');
+    var panel = h('div', 'mp-panel');
+    panel.innerHTML =
+      '<div class="mp-video"><div id="mp-yt"></div><div class="mp-empty">貼上 YouTube 網址加第一首歌</div></div>' +
+      '<div class="mp-now"><div class="mp-meta"><b class="mp-title">還沒有歌</b><small class="mp-sub"></small></div>' +
+      '<button class="mp-x" data-a="close" aria-label="縮回去">⌄</button></div>' +
+      '<div class="mp-ctl"><button data-a="prev" aria-label="上一首">⏮</button><button class="mp-main" data-a="play" aria-label="播放">▶</button>' +
+      '<button data-a="next" aria-label="下一首">⏭</button><button data-a="sheet" aria-label="清單" aria-expanded="false">☰</button></div>' +
+      '<div class="mp-sheet" hidden>' +
+      '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select>' +
+      '<button data-a="newlist" aria-label="新增清單">＋</button><button data-a="rename" aria-label="改清單名稱">✎</button><button data-a="dellist" aria-label="刪除清單">🗑</button></div>' +
+      '<input class="mp-in" type="search" autocomplete="off" placeholder="貼上 YouTube 網址，或搜尋清單裡的歌">' +
+      '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>';
+    document.body.appendChild(tab); document.body.appendChild(panel);
+    var $ = function (s) { return panel.querySelector(s); };
+    var input = $('.mp-in'), msg = $('.mp-msg'), sheet = $('.mp-sheet');
+
+    var dock = CLCMusicDock.create(tab, { key: o.key || 'clc_music_dock', avoid: o.avoid, onOpen: open,
+      onMove: function (side) { panel.classList.toggle('mp-left', side === 'left'); } });
+
+    function open() {
+      var r = dock.rect(); panel.classList.add('mp-open'); tab.classList.add('mp-hide');
+      var top = Math.min(Math.max(12, r.bottom - panel.offsetHeight), innerHeight - panel.offsetHeight - 12);
+      panel.style.top = top + 'px';
+      ensurePlayer();
+    }
+    function close() { panel.classList.remove('mp-open'); tab.classList.remove('mp-hide'); showSheet(false); }
+    function showSheet(v) { sheet.hidden = !v; $('[data-a="sheet"]').setAttribute('aria-expanded', v); if (v) render(); open(); }
+    function say(t) { msg.textContent = t || ''; }
+
+    function items() { return L.current().items; }
+    function ensurePlayer() {
+      if (player || !items().length) return Promise.resolve(player);
+      return loadYT().then(function (YT) {
+        if (player) return player;
+        player = new YT.Player('mp-yt', { width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+          events: { onStateChange: onState, onReady: function () {
+            ready = true; var p = pending; pending = null;
+            if (p) run(p); else if (items().length) cue(Math.max(idx, 0), false);
+          } } });
+        return player;
+      });
+    }
+    function cue(i, play) {
+      var it = items(); if (!it.length) return;
+      idx = (i + it.length) % it.length;
+      var job = { id: it[idx].id, play: play }; nowInfo();
+      if (!player && !play && !panel.classList.contains('mp-open')) return;   // 沒打開也沒按播放時不載 YouTube
+      ensurePlayer().then(function () { if (ready) run(job); else pending = job; });
+    }
+    function run(job) { if (job.play) player.loadVideoById(job.id); else player.cueVideoById(job.id); }
+    function onState(e) {
+      var S = root.YT.PlayerState, was = isPlaying;
+      isPlaying = e.data === S.PLAYING || e.data === S.BUFFERING;
+      $('[data-a="play"]').textContent = isPlaying ? '⏸' : '▶';
+      $('[data-a="play"]').setAttribute('aria-label', isPlaying ? '暫停' : '播放');
+      tab.classList.toggle('mp-on', isPlaying);
+      if (e.data === S.PLAYING && player.getVideoData) { var d = player.getVideoData(); if (d && d.title) { L.setTitle(d.video_id, d.title); nowInfo(); } }
+      if (e.data === S.ENDED) cue(idx + 1, true);
+      if (was !== isPlaying && o.onPlayingChange) o.onPlayingChange(isPlaying);
+    }
+    function nowInfo() {
+      var it = items(), v = it[idx], l = L.current();
+      $('.mp-title').textContent = v ? v.title : '還沒有歌';
+      $('.mp-sub').textContent = l.name + (it.length ? '・' + (idx + 1) + '／' + it.length : '');
+      panel.classList.toggle('mp-none', !it.length);
+    }
+
+    function render() {
+      var d = L.data(), sel = $('.mp-sel');
+      sel.innerHTML = d.lists.map(function (l) { return '<option value="' + l.id + '"' + (l.id === d.current ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('');
+      var q = input.value.trim(), it = items(), rows = it.map(function (v, i) { return { v: v, i: i }; });
+      if (q && !L.parseUrl(q).videoId && !L.parseUrl(q).listId) {
+        rows = o.fuzzy ? o.fuzzy.search(q, rows, { names: function (r) { return [r.v.title]; } }).map(function (r) { return r.item; })
+          : rows.filter(function (r) { return r.v.title.toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+      }
+      $('.mp-items').innerHTML = rows.map(function (r) {
+        return '<li data-i="' + r.i + '"' + (r.i === idx ? ' class="mp-cur"' : '') + '><img src="' + r.v.thumb + '" alt="" loading="lazy"><span>' + esc(r.v.title) + '</span>' +
+          (q ? '' : '<button data-a="up" aria-label="往上">↑</button>') + '<button data-a="del" aria-label="移除">✕</button></li>';
+      }).join('') + (q && o.searchYouTube && !L.parseUrl(q).videoId ? '<li class="mp-yt-search"><button data-a="ytsearch">在 YouTube 搜尋「' + esc(q) + '」</button></li>' : '');
+    }
+
+    function addFromInput() {
+      var q = input.value.trim(), p = L.parseUrl(q); if (!q) return;
+      if (p.listId) return importList(p.listId);
+      if (p.videoId) {
+        L.addVideo(p.videoId).then(function (it) { say(it ? '已加入' : '這首已經在清單裡'); input.value = ''; render(); nowInfo(); if (idx < 0) cue(0, false); });
+        return;
+      }
+      if (o.searchYouTube) ytSearch(q);
+    }
+    function importList(listId) {
+      say('匯入中…');
+      loadYT().then(function (YT) {
+        var box = h('div', 'mp-hidden'); box.id = 'mp-import'; document.body.appendChild(box);
+        var tmp = new YT.Player('mp-import', { height: '200', width: '200', events: {
+          onReady: function () { tmp.cuePlaylist({ listType: 'playlist', list: listId }); },
+          onStateChange: function (e) {
+            if (e.data !== YT.PlayerState.CUED) return;
+            var ids = tmp.getPlaylist() || []; tmp.destroy(); var el = document.getElementById('mp-import'); if (el) el.remove();
+            if (!ids.length) return say('這個播放清單匯入不了（可能是私人清單）');
+            Promise.all(ids.slice(0, 200).map(function (id) { return L.addVideo(id); })).then(function (r) {
+              say('已匯入 ' + r.filter(Boolean).length + ' 首'); input.value = ''; render(); nowInfo(); if (idx < 0) cue(0, false);
+            });
+          } } });
+      });
+    }
+    function ytSearch(q) {
+      say('搜尋中…');
+      o.searchYouTube(q).then(function (list) {
+        say(list.length ? '' : '找不到');
+        $('.mp-items').innerHTML = list.map(function (v) {
+          return '<li data-yt="' + esc(v.id) + '" data-title="' + esc(v.title) + '"><img src="' + CLCMusicLists.thumb(v.id) + '" alt=""><span>' + esc(v.title) + '</span><button data-a="add" aria-label="加入">＋</button></li>';
+        }).join('');
+      }).catch(function () { say('搜尋暫時不能用，請改貼網址'); });
+    }
+
+    panel.addEventListener('click', function (e) {
+      var b = e.target.closest('button'), li = e.target.closest('li'), a = b && b.dataset.a;
+      if (a === 'close') return close();
+      if (a === 'sheet') return showSheet(sheet.hidden);
+      if (a === 'play') { if (!ready) return cue(Math.max(idx, 0), true); return isPlaying ? player.pauseVideo() : (idx < 0 ? cue(0, true) : player.playVideo()); }
+      if (a === 'prev') return cue(idx - 1, true);
+      if (a === 'next') return cue(idx + 1, true);
+      if (a === 'newlist') return ask('新增清單', '').then(function (n) { if (n != null) { L.addList(n.trim()); idx = -1; render(); nowInfo(); } });
+      if (a === 'rename') return ask('清單名稱', L.current().name).then(function (n) { if (n) { L.renameList(L.current().id, n.trim()); render(); nowInfo(); } });
+      if (a === 'dellist') return ask('刪除「' + L.current().name + '」？', null).then(function (ok) { if (ok) { L.removeList(L.current().id); idx = -1; cue(0, false); render(); } });
+      if (a === 'ytsearch') return ytSearch(input.value.trim());
+      if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title).then(function (it) { say(it ? '已加入' : '這首已經在清單裡'); nowInfo(); }); return; }
+      if (li && li.dataset.i != null) {
+        var i = +li.dataset.i;
+        if (a === 'del') { L.removeVideo(items()[i].id); if (i < idx) idx--; else if (i === idx) idx = Math.min(idx, items().length - 1); render(); nowInfo(); return; }
+        if (a === 'up') { L.move(i, i - 1); if (idx === i) idx--; else if (idx === i - 1) idx++; render(); return; }
+        cue(i, true); render();
+      }
+    });
+    $('.mp-sel').addEventListener('change', function (e) { L.select(e.target.value); idx = -1; cue(0, false); render(); nowInfo(); });
+    input.addEventListener('input', render);
+    input.addEventListener('paste', function () { setTimeout(function () { if (L.parseUrl(input.value).videoId || L.parseUrl(input.value).listId) addFromInput(); }, 0); });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addFromInput(); } });
+    panel.addEventListener('contextmenu', function (e) { e.stopPropagation(); });
+
+    // 輸入名稱／確認刪除用 <dialog>（value 為 null＝確認框）。回傳 Promise：取消→null；確認框按確定→true。
+    function ask(title, value) {
+      return new Promise(function (res) {
+        var d = h('dialog', 'mp-dlg'), isConfirm = value === null;
+        d.innerHTML = '<form method="dialog"><b>' + esc(title) + '</b>' + (isConfirm ? '' : '<input class="mp-in" value="' + esc(value) + '">') +
+          '<div class="mp-dlg-btns"><button value="">取消</button><button value="ok" class="mp-main">' + (isConfirm ? '刪除' : '完成') + '</button></div></form>';
+        document.body.appendChild(d);
+        d.addEventListener('close', function () {
+          var ok = d.returnValue === 'ok', inp = d.querySelector('input'); d.remove();
+          res(!ok ? null : isConfirm ? true : inp.value);
+        });
+        d.showModal(); var inp = d.querySelector('input'); if (inp) inp.select();
+      });
+    }
+
+    L.on(function () { if (!sheet.hidden) render(); });
+    L.load().then(function () { nowInfo(); if (items().length) cue(0, false); });
+
+    inst = { open: open, close: close, playing: function () { return isPlaying; }, el: panel };
+    return inst;
+  }
+  root.CLCMusicPlayer = { version: 1, mount: mount };
+})(typeof window !== 'undefined' ? window : this);

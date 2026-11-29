@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>音樂播放器測試</title>
+<link rel="stylesheet" href="music-player.v1.css?v=20261130a">
+<style>
+  body { margin: 0; padding: 16px; font-family: "CLC Arial", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif; background: #eef2f3; color: #17262a; min-height: 150vh; }
+  html.dark body { background: #0f1719; color: #e6eef0; }
+  .msgr { position: fixed; right: 24px; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); width: 60px; height: 60px; border-radius: 50%; background: linear-gradient(135deg, #0a7cff, #a033ff); }
+  button.theme { font: inherit; min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #ccc; background: transparent; color: inherit; }
+</style>
+</head>
+<body>
+<h1 style="font-size:18px">音樂播放器測試頁</h1>
+<p>清單只存在這台裝置（測試用）。正式在 LF 會存到 Firebase。</p>
+<button class="theme" onclick="document.documentElement.classList.toggle('dark')">切換深淺色</button>
+<div class="msgr" title="Messenger（模擬）"></div>
+
+<script src="../../search/fuzzy-search.v1.js?v=20261130a"></script>
+<script src="music-lists.v1.js?v=20261130a"></script>
+<script src="music-dock.v1.js?v=20261130a"></script>
+<script src="music-player.v1.js?v=20261130a"></script>
+<script>
+  const KEY = 'clc_music_test';
+  const lists = CLCMusicLists.create({
+    load: () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { return null; } },
+    save: d => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (_) {} }
+  });
+  CLCFuzzy.load('https://clc-ya-portal.pages.dev/lyrics-db/pinyin-map.json').then(fuzzy => {
+    CLCMusicPlayer.mount({ lists, fuzzy, key: 'clc_music_test_dock', avoid: { right: 100, left: 74 },
+      onPlayingChange: p => console.log('[music] playing', p) });
+  });
+</script>
+</body>
+</html>
