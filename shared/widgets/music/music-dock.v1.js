@@ -3,13 +3,13 @@
  * 把手貼在左／右邊緣、半縮進去；點一下打開面板。手機按住約 0.3 秒、電腦直接拖，可拖到左右任一邊任何高度，
  * 放開時離左右邊緣 48px 內就吸到那一邊；拖到中間放開就變浮動（不吸附）。位置記在這台裝置。不做「從邊緣拉出來」，避免跟 iOS／Android 返回手勢搶。
  *   CLCMusicDock.create(tab, { key, avoid: { right, left }, onOpen, onMove(pos) })   pos＝{ side, top, float, left }
- *   avoid：右／左兩邊距離底部要讓開多少 px（例如 Messenger 圖示、🏠 鈕）
+ *   avoid：右／左兩邊距離底部要讓開多少 px（例如 Messenger 圖示、🏠 鈕）。預設就停在 avoid 的高度。
  */
 (function (root) {
   'use strict';
   function create(tab, o) {
     o = o || {};
-    var avoid = Object.assign({ right: 100, left: 74 }, o.avoid);
+    var avoid = Object.assign({ right: 82, left: 140 }, o.avoid);
     var pos = { side: 'right', top: null, float: false, left: 0 };
     try { var s = JSON.parse(localStorage.getItem(o.key) || 'null'); if (s && (s.side === 'left' || s.side === 'right')) pos = Object.assign(pos, s); } catch (_) {}
 
@@ -25,7 +25,10 @@
         tab.style.bottom = 'auto';
         tab.style.left = Math.max(8, Math.min(pos.left, innerWidth - tab.offsetWidth - 8)) + 'px';
         tab.style.top = Math.max(8, Math.min(pos.top, innerHeight - tab.offsetHeight - 8)) + 'px';
-      } else if (pos.top == null) { tab.style.top = ''; tab.style.bottom = (avoid[pos.side]) + 'px'; }
+      } else if (pos.top == null) {
+        // 預設：底邊離畫面底部 avoid px（右邊＝剛好在 Messenger 圓圈上方留一點間隙）；🏠 的預設高度和這裡對齊
+        tab.style.top = ''; tab.style.bottom = avoid[pos.side] + 'px';
+      }
       else { tab.style.bottom = 'auto'; tab.style.top = clamp(pos.top) + 'px'; }
       if (o.onMove) o.onMove(pos);
     }

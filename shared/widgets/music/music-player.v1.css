@@ -5,6 +5,10 @@
 html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --mp-muted: #9db0b4; --mp-line: rgba(255,255,255,.12);
   --mp-glass: rgba(26,36,39,.82); --mp-hover: rgba(255,255,255,.06); }
 
+.mp-tab, .mp-tab *, .mp-panel, .mp-panel *, .mp-dlg * { -webkit-tap-highlight-color: transparent; }
+/* 長按把手時不要被選取（Android 會蓋一層半透明選取色） */
+.mp-tab, .mp-tab * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.mp-tab.mp-gone { display: none; }
 .mp-tab, .mp-panel, .mp-dlg { font-family: "CLC Arial", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif; color: var(--mp-fg); }
 .mp-tab, .mp-panel { -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); background: var(--mp-glass); border: 1px solid var(--mp-line);
   -webkit-user-select: none; user-select: none; box-sizing: border-box; }
@@ -13,10 +17,12 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-tab { position: fixed; z-index: 2147483000; right: 0; width: 52px; height: 52px; padding-left: 9px; display: flex; align-items: center;
   border-right: 0; border-radius: var(--mp-r) 0 0 var(--mp-r); box-shadow: -2px 4px 14px rgba(0,0,0,.16); color: var(--mp-accent);
   cursor: pointer; touch-action: none; transform: translateX(18px); opacity: .55; transition: transform .25s, opacity .25s; }
-.mp-tab:hover, .mp-tab:active, .mp-tab:focus-visible, .mp-tab.mp-on { opacity: .95; }
+@media (hover: hover) { .mp-tab:hover { opacity: .95; } }
+.mp-tab.mp-on { opacity: .95; }
 .mp-tab.mp-left { right: auto; left: 0; flex-direction: row-reverse; padding: 0 9px 0 0; border-right: 1px solid var(--mp-line); border-left: 0;
   border-radius: 0 var(--mp-r) var(--mp-r) 0; transform: translateX(-18px); }
-.mp-tab.mp-lift { transform: none; opacity: .95; transition: none; border: 1px solid var(--mp-line); border-radius: var(--mp-r); box-shadow: 0 10px 26px rgba(0,0,0,.3); cursor: grabbing; }
+/* 拖曳中：外觀不變（不加底色、外框、陰影），只是整個跟著手指走 */
+.mp-tab.mp-lift { transition: none; cursor: grabbing; }
 .mp-tab.mp-float { transform: none; opacity: .8; border: 1px solid var(--mp-line); border-radius: var(--mp-r); padding: 0; justify-content: center; }
 .mp-tab.mp-hide { opacity: 0; pointer-events: none; }
 .mp-tab svg { width: 20px; height: 20px; flex: none; }
@@ -51,8 +57,15 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-x { width: 44px; height: 44px; font-size: 20px; color: var(--mp-muted) !important; flex: none; }
 .mp-ctl { display: flex; justify-content: space-between; margin-top: 6px; }
 .mp-ctl button { width: 44px; height: 44px; font-size: 19px; }
-.mp-panel button:hover { background: var(--mp-hover); }
-.mp-panel .mp-main, .mp-dlg .mp-main { background: var(--mp-accent) !important; color: var(--mp-accent-fg); }
+@media (hover: hover) { .mp-panel button:hover { background: var(--mp-hover); } }
+.mp-panel .mp-main { color: var(--mp-accent); }
+.mp-dlg .mp-main { background: var(--mp-accent) !important; color: var(--mp-accent-fg); }
+.mp-panel button svg, .mp-dlg button svg { width: 22px; height: 22px; display: block; margin: auto; pointer-events: none; }
+.mp-ctl .mp-main svg { width: 30px; height: 30px; }
+.mp-items li button svg, .mp-lists button svg { width: 18px; height: 18px; }
+/* 手指按下去時不要出現外框、陰影或底色（只有鍵盤操作才顯示外框） */
+.mp-panel button, .mp-tab { outline: none; box-shadow: none; -webkit-appearance: none; appearance: none; }
+.mp-panel button:active { background: transparent; opacity: .6; }
 
 /* 清單 */
 .mp-sheet { margin-top: 8px; border-top: 1px solid var(--mp-line); padding-top: 10px; display: grid; gap: 8px; }
@@ -66,7 +79,7 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-msg:empty { display: none; }
 .mp-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 40vh; overflow: auto; }
 .mp-items li { display: flex; align-items: center; gap: 8px; padding: 4px; border-radius: 10px; cursor: pointer; min-height: 44px; }
-.mp-items li:hover { background: var(--mp-hover); }
+@media (hover: hover) { .mp-items li:hover { background: var(--mp-hover); } }
 .mp-items li.mp-cur { color: var(--mp-accent); font-weight: 700; }
 .mp-items img { width: 56px; height: 32px; object-fit: cover; border-radius: 6px; flex: none; }
 .mp-items span { flex: 1; min-width: 0; font-size: 14px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -80,5 +93,5 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-dlg-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .mp-dlg-btns button { min-height: 40px; padding: 0 16px; }
 
-.mp-tab:focus-visible, .mp-panel button:focus-visible { outline: 2px solid var(--mp-accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .mp-tab:focus-visible, .mp-panel button:focus-visible { outline: 2px solid var(--mp-accent); outline-offset: 2px; } }
 @media (prefers-reduced-motion: reduce) { .mp-eq i { animation: none; height: 8px; } .mp-tab, .mp-panel { transition: none; } }
