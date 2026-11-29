@@ -15,6 +15,8 @@
  *     config,                                    // 目前設定（可為空）
  *     onSave: async cfg => { ...存進資料庫... }   // cfg 的 start/end 是 Date|null，存檔前自己轉 Timestamp
  *   });
+ *   選用 actions: [{ label: '📥 匯入', onClick: close => {...} }]  // 主畫面「其他」區的按鈕；open() 回傳 { close, el }
+ *   外觀：共用後台 admin.v1.css（lfa-*，DX 顏色），電腦右側滑出、手機全螢幕；Enter＝完成／儲存，Esc＝返回／關閉。
  *   CLCAssign.itemsFor(config, email)   // → 這個人「現在」能改的項目（時間外＝[]）
  *   CLCAssign.inWindow(config)          // → 現在是否在可編輯時間內
  *
@@ -54,83 +56,170 @@
     return { leaders: leaders, access: access, start: start || null, end: end || null };
   }
 
-  var CSS = '.ca-dlg{border:1px solid var(--ca-border,#C5DEC8);border-radius:14px;padding:16px;width:min(560px,94vw);color:var(--ca-text,#1E3323);background:var(--ca-bg,#fff);font-family:Arial,"Microsoft JhengHei",sans-serif}' +
-    '.ca-dlg::backdrop{background:rgba(0,0,0,.35)}.ca-dlg h2{font-size:18px;font-weight:900;margin:0 0 4px}' +
-    '.ca-note,.ca-hint{font-size:12px;color:var(--ca-muted,#5B7A60);margin:0 0 10px}.ca-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;margin-bottom:10px}' +
-    '.ca-dlg input[type=text],.ca-dlg input[type=email],.ca-dlg input[type=datetime-local]{border:1px solid var(--ca-border,#C5DEC8);border-radius:6px;padding:4px 6px;font-size:14px;background:transparent;color:inherit}' +
-    '.ca-list{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto}.ca-item{border:1px solid var(--ca-border,#C5DEC8);border-radius:10px;padding:8px}' +
-    '.ca-top{display:flex;gap:6px;margin-bottom:6px}.ca-top [data-f=name]{width:96px}.ca-top [data-f=email]{flex:1;min-width:0}' +
-    '.ca-checks{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px}.ca-checks label{display:inline-flex;align-items:center;gap:4px}' +
-    '.ca-btn{border:1px solid var(--ca-border,#C5DEC8);border-radius:8px;padding:6px 12px;background:transparent;color:inherit;cursor:pointer;font-size:14px}' +
-    '.ca-btn.pri{background:var(--ca-accent,#3D7A47);border-color:var(--ca-accent,#3D7A47);color:#fff;font-weight:700}.ca-btn.link{border:0;color:var(--ca-accent,#3D7A47);font-weight:700;padding:4px}' +
-    '.ca-del{border:0;background:none;color:#C53030;font-weight:700;cursor:pointer;padding:0 8px}.ca-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}.ca-err{color:#C53030;font-size:13px;margin-right:auto;align-self:center}';
+  // 外觀用共用後台 admin.v1.css 的 lfa-*（借 DX 顏色）。這裡只補一點版面。
+  var CSS_URL = 'https://clc-dx04.pages.dev/lf/shared/admin/admin.v1.css?v=7';
+  var CSS = '.ca-root,.ca-root button,.ca-root input{font-family:var(--lfa-font)}.ca-root{color:var(--lfa-text)}' +
+    '.ca-root .lfa-backdrop{z-index:1000}.ca-root .lfa-drawer{width:520px;z-index:1001}.ca-root .lfa-modal{z-index:1002}.ca-sec{font-size:13px;font-weight:700;color:var(--lfa-muted);margin:0 0 -8px}' +
+    '.ca-root .lfa-card{margin:0}.ca-root .lfa-item .ca-chev{font-size:18px;color:var(--lfa-muted)}' +
+    '.ca-time{display:flex;gap:8px;align-items:center}.ca-time .lfa-input{flex:1;min-width:0}' +
+    '.ca-add{border:0;background:none;color:var(--lfa-primary);font-weight:700;font-size:14px;cursor:pointer;padding:4px 0;align-self:flex-start}' +
+    '.ca-backbtn{border:0;background:none;color:var(--lfa-primary);font-size:15px;font-weight:600;cursor:pointer;padding:4px 0}' +
+    '.ca-err{color:var(--lfa-danger);font-size:13px}.ca-acts{display:flex;flex-wrap:wrap;gap:8px}' +
+    '@media (max-width:767px){.ca-root .lfa-drawer{width:100vw}.ca-time{flex-direction:column;align-items:stretch}}';
 
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function localVal(t) {
     var v = ms(t); if (v == null) return '';
     var d = new Date(v), p = function (n) { return String(n).padStart(2, '0'); };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
-
-  function open(o) {
-    if (!document.getElementById('ca-style')) { var st = el('style'); st.id = 'ca-style'; st.textContent = CSS; document.head.appendChild(st); }
-    var c = o.config || {}, items = o.items || {};
-    var dlg = el('dialog', 'ca-dlg');
-    dlg.innerHTML = '<h2></h2><p class="ca-note"></p>' +
-      '<div class="ca-row"><b>可編輯時間</b><input type="datetime-local" data-f="start">～<input type="datetime-local" data-f="end"><span class="ca-hint" style="width:100%;margin:0">留空＝不限制</span></div>' +
-      '<div class="ca-row" style="justify-content:space-between;margin-bottom:6px"><b>負責人</b><button type="button" class="ca-btn link" data-a="add">＋ 新增負責人</button></div>' +
-      '<div class="ca-list"></div>' +
-      '<div class="ca-foot"><span class="ca-err"></span><button type="button" class="ca-btn" data-a="cancel">取消</button><button type="button" class="ca-btn pri" data-a="save">儲存</button></div>';
-    dlg.querySelector('h2').textContent = o.title || '指定負責人';
-    dlg.querySelector('.ca-note').textContent = o.note || 'Admin、Superuser 隨時可改。負責人只在可編輯時間內、只能改勾選的項目。';
-    dlg.querySelector('[data-f=start]').value = localVal(c.start);
-    dlg.querySelector('[data-f=end]').value = localVal(c.end);
-    var list = dlg.querySelector('.ca-list'), err = dlg.querySelector('.ca-err');
-
-    function addRow(l) {
-      l = l || {};
-      var row = el('div', 'ca-item');
-      row.innerHTML = '<div class="ca-top"><input type="text" data-f="name" placeholder="姓名"><input type="email" data-f="email" placeholder="Gmail"><button type="button" class="ca-del" title="刪除">✕</button></div><div class="ca-checks"></div>';
-      row.querySelector('[data-f=name]').value = l.name || '';
-      row.querySelector('[data-f=email]').value = l.email || '';
-      var box = row.querySelector('.ca-checks');
-      Object.keys(items).forEach(function (k) {
-        var lab = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.value = k;
-        cb.checked = (l.items || []).indexOf(k) >= 0;
-        lab.appendChild(cb); lab.appendChild(document.createTextNode(items[k])); box.appendChild(lab);
-      });
-      row.querySelector('.ca-del').onclick = function () { if (confirm('刪除這位負責人？')) row.remove(); };
-      list.appendChild(row);
-      return row;
+  function ensureCss() {
+    if (!document.querySelector('link[href*="shared/admin/admin.v1.css"]')) {
+      var l = el('link'); l.rel = 'stylesheet'; l.href = CSS_URL; document.head.appendChild(l);
     }
-    (c.leaders || []).forEach(addRow);
+    if (!document.getElementById('ca-style')) { var st = el('style'); st.id = 'ca-style'; st.textContent = CSS; document.head.appendChild(st); }
+  }
+  var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-    dlg.addEventListener('click', async function (e) {
-      var a = e.target.getAttribute && e.target.getAttribute('data-a');
-      if (a === 'add') addRow().querySelector('[data-f=name]').focus();
-      if (a === 'cancel') dlg.close();
-      if (a !== 'save') return;
-      var leaders = [].map.call(list.children, function (row) {
-        return {
-          name: row.querySelector('[data-f=name]').value.trim(),
-          email: row.querySelector('[data-f=email]').value.trim().toLowerCase(),
-          items: [].map.call(row.querySelectorAll('input[type=checkbox]:checked'), function (x) { return x.value; })
-        };
-      }).filter(function (l) { return l.email; });
-      var bad = leaders.find(function (l) { return !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(l.email); });
-      if (bad) { err.textContent = 'Email 格式不對：' + bad.email; return; }
-      var sv = dlg.querySelector('[data-f=start]').value, ev = dlg.querySelector('[data-f=end]').value;
-      var start = sv ? new Date(sv) : null, end = ev ? new Date(ev) : null;
-      if (start && end && start > end) { err.textContent = '結束時間要晚於開始時間'; return; }
-      e.target.disabled = true; err.textContent = '';
-      try { await o.onSave(toConfig(leaders, start, end)); dlg.close(); }
-      catch (x) { console.warn(x); err.textContent = '無法儲存，請再試一次'; }
-      finally { e.target.disabled = false; }
+  // o.actions（選用）：[{ label:'📥 匯入', onClick: close => {...} }] 放在主畫面「其他」區
+  function open(o) {
+    ensureCss();
+    var c = o.config || {}, items = o.items || {};
+    var leaders = (c.leaders || []).map(function (l) { return { name: l.name || '', email: l.email || '', items: (l.items || []).slice() }; });
+    var startV = localVal(c.start), endV = localVal(c.end), dirty = false, modal = null, editing = null; // null＝主畫面，-1＝新增，0..＝編輯第幾位
+
+    var root = el('div', 'ca-root lfa-vars'); root.setAttribute('data-brand', 'DX');
+    root.innerHTML = '<div class="lfa-backdrop"></div><div class="lfa-drawer" role="dialog" aria-modal="true">' +
+      '<div class="lfa-drawer-head"></div><div class="lfa-drawer-body"></div><div class="lfa-drawer-foot"></div></div>';
+    var bd = root.querySelector('.lfa-backdrop'), dr = root.querySelector('.lfa-drawer');
+    var head = dr.querySelector('.lfa-drawer-head'), body = dr.querySelector('.lfa-drawer-body'), foot = dr.querySelector('.lfa-drawer-foot');
+
+    function confirmBox(title, msg, okText, danger) {
+      return new Promise(function (res) {
+        if (modal) modal.remove();
+        modal = el('div', 'lfa-modal');
+        modal.innerHTML = '<div class="lfa-modal-box"><div class="lfa-modal-title">' + esc(title) + '</div><div class="lfa-modal-msg">' + esc(msg) + '</div>' +
+          '<div class="lfa-modal-actions"><button type="button" class="lfa-btn lfa-btn-secondary" data-m="0">取消</button>' +
+          '<button type="button" class="lfa-btn ' + (danger ? 'lfa-btn-danger' : 'lfa-btn-primary') + '" data-m="1">' + esc(okText) + '</button></div></div>';
+        var m = modal;
+        m.done = function (v) { if (modal === m) modal = null; m.remove(); res(v); };
+        m.addEventListener('click', function (e) { var v = e.target.getAttribute('data-m'); if (e.target === m) m.done(false); else if (v != null) m.done(v === '1'); });
+        root.appendChild(m); m.querySelector('[data-m="1"]').focus();
+      });
+    }
+    function close() { bd.classList.remove('lfa-open'); dr.classList.remove('lfa-open'); document.removeEventListener('keydown', onKey, true); setTimeout(function () { root.remove(); }, 300); }
+    async function tryClose() { if (!dirty || await confirmBox('放棄變更？', '還沒儲存的修改會不見。', '放棄', true)) close(); }
+
+    function labelsOf(l) { return l.items.map(function (k) { return items[k] || k; }).join('、') || '（還沒勾選項目）'; }
+
+    function renderMain() {
+      editing = null;
+      head.innerHTML = '<div class="lfa-drawer-title"></div><button type="button" class="lfa-x" data-a="x" aria-label="關閉">×</button>';
+      head.firstChild.textContent = o.title || '指定負責人';
+      var rows = leaders.length ? leaders.map(function (l, i) {
+        return '<div class="lfa-item" data-i="' + i + '"><div class="lfa-item-info"><div class="lfa-item-title">' + esc(l.name || l.email) + '</div>' +
+          '<div class="lfa-item-sub">' + esc(l.email) + '　' + esc(labelsOf(l)) + '</div></div><div class="lfa-item-right"><span class="ca-chev">›</span></div></div>';
+      }).join('') : '<div class="lfa-empty-row">還沒有負責人</div>';
+      body.innerHTML = '<div class="lfa-hint"></div>' +
+        '<div class="ca-sec">可編輯時間</div><div class="lfa-card" style="padding:14px 18px"><div class="ca-time">' +
+        '<input type="datetime-local" class="lfa-input" data-f="start"><span>～</span><input type="datetime-local" class="lfa-input" data-f="end"></div>' +
+        '<div class="lfa-hint" style="margin-top:6px">留空＝不限制</div></div>' +
+        '<div class="ca-sec">負責人</div><button type="button" class="ca-add" data-a="add">＋ 新增負責人</button><div class="lfa-card">' + rows + '</div>' +
+        (o.actions && o.actions.length ? '<div class="ca-sec">其他</div><div class="ca-acts"></div>' : '');
+      body.firstChild.textContent = o.note || 'Admin、Superuser 隨時可改。負責人只在可編輯時間內、只能改勾選的項目。';
+      body.querySelector('[data-f=start]').value = startV;
+      body.querySelector('[data-f=end]').value = endV;
+      var acts = body.querySelector('.ca-acts');
+      (o.actions || []).forEach(function (a) {
+        var b = el('button', 'lfa-btn lfa-btn-secondary'); b.type = 'button'; b.textContent = a.label;
+        b.onclick = function () { a.onClick(close); }; acts.appendChild(b);
+      });
+      foot.innerHTML = '<span class="ca-err"></span><div class="lfa-foot-right"><button type="button" class="lfa-btn lfa-btn-secondary" data-a="x">取消</button>' +
+        '<button type="button" class="lfa-btn lfa-btn-primary" data-a="save">儲存</button></div>';
+      body.scrollTop = 0;
+    }
+
+    function renderEdit(i) {
+      editing = i;
+      var l = i >= 0 ? leaders[i] : { name: '', email: '', items: [] };
+      head.innerHTML = '<button type="button" class="ca-backbtn" data-a="back">‹ 返回</button><div class="lfa-drawer-title"></div><span style="width:52px"></span>';
+      head.children[1].textContent = i >= 0 ? '編輯負責人' : '新增負責人';
+      body.innerHTML = '<div class="lfa-field"><label class="lfa-field-label">姓名</label><input type="text" class="lfa-input" data-f="name"></div>' +
+        '<div class="lfa-field"><label class="lfa-field-label">Gmail</label><input type="email" class="lfa-input" data-f="email" autocapitalize="off"></div>' +
+        '<div class="lfa-field"><label class="lfa-field-label">可以改的項目</label><div class="lfa-checks">' +
+        Object.keys(items).map(function (k) { return '<label class="lfa-check"><input type="checkbox" value="' + esc(k) + '"' + (l.items.indexOf(k) >= 0 ? ' checked' : '') + '>' + esc(items[k]) + '</label>'; }).join('') +
+        '</div></div>';
+      body.querySelector('[data-f=name]').value = l.name;
+      body.querySelector('[data-f=email]').value = l.email;
+      foot.innerHTML = (i >= 0 ? '<div class="lfa-foot-left"><button type="button" class="lfa-btn lfa-btn-danger" data-a="del">刪除</button></div>' : '') +
+        '<span class="ca-err"></span><div class="lfa-foot-right"><button type="button" class="lfa-btn lfa-btn-secondary" data-a="back">取消</button>' +
+        '<button type="button" class="lfa-btn lfa-btn-primary" data-a="done">完成</button></div>';
+      body.scrollTop = 0;
+      setTimeout(function () { body.querySelector('[data-f=name]').focus(); }, 30);
+    }
+
+    function err(t) { var e = foot.querySelector('.ca-err'); if (e) e.textContent = t; }
+
+    function done() {
+      var l = {
+        name: body.querySelector('[data-f=name]').value.trim(),
+        email: body.querySelector('[data-f=email]').value.trim().toLowerCase(),
+        items: [].map.call(body.querySelectorAll('input[type=checkbox]:checked'), function (x) { return x.value; })
+      };
+      if (!EMAIL.test(l.email)) return err('Email 格式不對');
+      if (leaders.some(function (x, k) { return k !== editing && x.email === l.email; })) return err('這個 Email 已經在名單裡');
+      if (editing >= 0) leaders[editing] = l; else leaders.push(l);
+      dirty = true; renderMain();
+    }
+
+    async function save(btn) {
+      var start = startV ? new Date(startV) : null, end = endV ? new Date(endV) : null;
+      if (start && end && start > end) return err('結束時間要晚於開始時間');
+      btn.disabled = true; err('');
+      try { await o.onSave(toConfig(leaders, start, end)); dirty = false; close(); }
+      catch (x) { console.warn(x); err('無法儲存，請再試一次'); }
+      finally { btn.disabled = false; }
+    }
+
+    dr.addEventListener('input', function (e) {
+      var f = e.target.getAttribute('data-f');
+      if (f === 'start') startV = e.target.value; else if (f === 'end') endV = e.target.value;
+      dirty = true;
     });
-    dlg.addEventListener('close', function () { dlg.remove(); });
-    document.body.appendChild(dlg);
-    dlg.showModal();
-    return dlg;
+    dr.addEventListener('click', async function (e) {
+      var t = e.target.closest('[data-a],.lfa-item[data-i]'); if (!t) return;
+      var a = t.getAttribute('data-a');
+      if (!a) return renderEdit(+t.getAttribute('data-i'));
+      if (a === 'x') tryClose();
+      else if (a === 'add') renderEdit(-1);
+      else if (a === 'back') renderMain();
+      else if (a === 'done') done();
+      else if (a === 'save') save(t);
+      else if (a === 'del' && await confirmBox('刪除負責人？', (leaders[editing].name || leaders[editing].email) + '（按「儲存」後才會生效）', '刪除', true)) {
+        leaders.splice(editing, 1); dirty = true; renderMain();
+      }
+    });
+    bd.addEventListener('click', tryClose);
+
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        if (modal) modal.done(false); else if (editing !== null) renderMain(); else tryClose();
+      } else if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+        if (modal) { e.preventDefault(); return modal.done(true); }
+        var t = e.target;
+        if (!t || t.tagName !== 'INPUT' || t.type === 'checkbox' || !dr.contains(t)) return;
+        e.preventDefault();
+        if (editing !== null) done(); else { var b = foot.querySelector('[data-a=save]'); if (b) save(b); }
+      }
+    }
+    document.addEventListener('keydown', onKey, true);
+
+    renderMain();
+    document.body.appendChild(root);
+    requestAnimationFrame(function () { bd.classList.add('lfa-open'); dr.classList.add('lfa-open'); });
+    return { close: close, el: root };
   }
 
   root.CLCAssign = { version: 1, open: open, itemsFor: itemsFor, inWindow: inWindow, toConfig: toConfig };
