@@ -12,6 +12,8 @@
  *     min: 150, limit: 20                                 // 分數門檻（預設 150）、最多幾筆
  *   });                                                   // → [{ item, score, name }]，分數高的在前
  *   fz.score(q, '奇異恩典');                              // 單筆分數 0–1000
+ *   fz.match(q, '奇異恩典');                              // → { score, kind }（kind 見 scoreName 上方註解；SR Serve 用來顯示比對原因）
+ *   CLCFuzzy.create({ pinyin: s => pinyinPro.pinyin(s, {toneType:'none', type:'array'}) }) // 人名用 pinyin-pro 查拼音（SR Serve）
  * 同一批 items 重複搜尋時，名稱會自動快取（items 換了陣列就重算）。
  */
 (function (root) {
@@ -19,7 +21,7 @@
 
   // 與 YA _worker.js / import_word_lyrics.py 的 VARIANTS 一致。
   var VARIANTS = { '祢': '你', '袮': '你', '妳': '你', '祂': '他', '她': '他', '牠': '他',
-    '臺': '台', '裏': '裡', '着': '著', '爲': '為' };
+    '臺': '台', '裏': '裡', '着': '著', '爲': '為', '峯': '峰', '綫': '線' };
   var VARIANT_RE = new RegExp('[' + Object.keys(VARIANTS).join('') + ']', 'g');
   var CJK_RE = /[㐀-鿿]/;
   var TOKEN_RE = /[㐀-鿿]|[a-z]+|[0-9]+/g;
@@ -86,35 +88,43 @@
   }
 
   // 與 YA scoreName() 相同的分數表。
-  function scoreName(query, name) {
-    var q = query.text, t = name.text, best = 0;
-    function take(n) { if (n > best) best = n; }
+  // 回傳分數；第三個參數有給時，會把得分最高那條規則寫進 out.kind
+  // kind：exact 完全相同｜prefix 開頭｜contains 包含｜sound 同音｜accent 口音｜similar 打錯字／部分字
+  function scoreName(query, name, out) {
+    var q = query.text, t = name.text, best = 0, kind = '';
+    function take(n, k) { if (n > best) { best = n; kind = k; } }
+    var res = scoreRules(query, name, q, t, take);
+    if (out) out.kind = kind;
+    return res === undefined ? best : res;
+  }
+  function scoreRules(query, name, q, t, take) {
+    var best = 0, take0 = take;
+    take = function (n, k) { if (n > best) best = n; take0(n, k); };
     var gap = Math.min(Math.abs(t.length - q.length), 50);
     if (q && t) {
-      if (t === q) take(1000);
-      else if (t.indexOf(q) === 0) take(900 - gap);
-      else if (t.indexOf(q) >= 0) take(800 - gap);
-      else if (q.length >= 3 && t.length >= 3 && q.indexOf(t) >= 0) take(650 - Math.min(q.length - t.length, 50));
-      if (q.length >= 2 && Array.from(q).length === q.length && isSubsequence(Array.from(q), Array.from(t))) take(600 - gap);
+      if (t === q) take(1000, 'exact');
+      else if (t.indexOf(q) === 0) take(900 - gap, 'prefix');
+      else if (t.indexOf(q) >= 0) take(800 - gap, 'contains');
+      else if (q.length >= 3 && t.length >= 3 && q.indexOf(t) >= 0) take(650 - Math.min(q.length - t.length, 50), 'similar');
+      if (q.length >= 2 && Array.from(q).length === q.length && isSubsequence(Array.from(q), Array.from(t))) take(600 - gap, 'similar');
     }
     var ex = syllableMatch(query.exact, name.exact);
-    if (ex) take({ whole: 850, prefix: 760, sub: 700, subseq: 560 }[ex] - gap);
+    if (ex) take({ whole: 850, prefix: 760, sub: 700, subseq: 560 }[ex] - gap, ex === 'subseq' ? 'similar' : 'sound');
     var fz = syllableMatch(query.fuzzy, name.fuzzy);
-    if (fz) take({ whole: 640, prefix: 580, sub: 540, subseq: 420 }[fz] - gap);
-    if (best >= 400 || q.length < 2) return best;
+    if (fz) take({ whole: 640, prefix: 580, sub: 540, subseq: 420 }[fz] - gap, fz === 'subseq' ? 'similar' : 'accent');
+    if (best >= 400 || q.length < 2) return;
 
     var qChars = uniq(Array.from(q)), tChars = new Set(Array.from(t));
     if (qChars.length >= 3) {
       var coverage = qChars.filter(function (c) { return tChars.has(c); }).length / qChars.length;
-      if (coverage >= 0.67) take(200 + 100 * coverage);
+      if (coverage >= 0.67) take(200 + 100 * coverage, 'similar');
     }
     var textDice = dice(bigrams(Array.from(q)), bigrams(Array.from(t)));
-    if (textDice >= 0.4) take(250 + 250 * textDice);
+    if (textDice >= 0.4) take(250 + 250 * textDice, 'similar');
     if (query.fuzzy.length >= 2 && name.fuzzy.length >= 2) {
       var sylDice = dice(bigrams(query.fuzzy.map(function (a) { return a[0]; })), bigrams(name.fuzzy));
-      if (sylDice >= 0.5) take(200 + 200 * sylDice);
+      if (sylDice >= 0.5) take(200 + 200 * sylDice, 'similar');
     }
-    return best;
   }
 
   function create(opts) {
@@ -124,16 +134,27 @@
     var valid = new Set();
     Object.keys(map).forEach(function (k) { String(map[k]).split(',').forEach(function (r) { valid.add(r); }); });
 
+    // opts.pinyin(text) → 每個中文字一個拼音（例如 pinyin-pro，依上下文讀音）；有給就不用 pinyinMap 查字
+    function cjkPinyin(toks) {
+      if (!opts.pinyin) return null;
+      var cjk = toks.filter(function (t) { return CJK_RE.test(t); });
+      var py = cjk.length ? (opts.pinyin(cjk.join('')) || []) : [];
+      var i = 0;
+      return toks.map(function (t) { return CJK_RE.test(t) ? String(py[i++] || t).toLowerCase() : null; });
+    }
     function prepareName(title) {
-      var exact = tokens(title).map(function (t) {
+      var toks = tokens(title), py = cjkPinyin(toks);
+      var exact = toks.map(function (t, i) {
+        if (py && py[i]) return py[i];
         return CJK_RE.test(t) && map[t] ? String(map[t]).split(',')[0] : t;
       });
       return { title: title, text: norm(title), exact: exact, fuzzy: exact.map(fuzzySyllable) };
     }
     function prepareQuery(q) {
-      var sets = [];
-      tokens(q).forEach(function (t) {
-        if (CJK_RE.test(t)) sets.push(map[t] ? String(map[t]).split(',') : [t]);
+      var sets = [], qt = tokens(q), py = cjkPinyin(qt);
+      qt.forEach(function (t, i) {
+        if (py && py[i]) sets.push([py[i]]);
+        else if (CJK_RE.test(t)) sets.push(map[t] ? String(map[t]).split(',') : [t]);
         else if (/^[a-z]+$/.test(t)) {
           var seg = valid.size ? segmentPinyin(t, valid) : null;
           if (seg) seg.forEach(function (s) { sets.push([s]); }); else sets.push([t]);
@@ -170,6 +191,7 @@
     return {
       search: search,
       score: function (q, title) { return Math.round(scoreName(prepareQuery(q), prepareName(title))); },
+      match: function (q, title) { var o = {}; var s = Math.round(scoreName(prepareQuery(q), prepareName(title), o)); return { score: s, kind: s > 0 ? o.kind : '' }; },
       prepareQuery: prepareQuery, prepareName: prepareName, scoreName: scoreName
     };
   }
