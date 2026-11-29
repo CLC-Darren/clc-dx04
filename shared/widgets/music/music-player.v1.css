@@ -54,7 +54,14 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-ctl { display: flex; justify-content: space-between; margin-top: 6px; }
 .mp-ctl button { width: 44px; height: 44px; font-size: 19px; }
 @media (hover: hover) { .mp-panel button:hover { background: var(--mp-hover); } }
-.mp-panel .mp-main, .mp-dlg .mp-main { background: var(--mp-accent) !important; color: var(--mp-accent-fg); }
+.mp-panel .mp-main { color: var(--mp-accent); }
+.mp-dlg .mp-main { background: var(--mp-accent) !important; color: var(--mp-accent-fg); }
+.mp-panel button svg, .mp-dlg button svg { width: 22px; height: 22px; display: block; margin: auto; pointer-events: none; }
+.mp-ctl .mp-main svg { width: 30px; height: 30px; }
+.mp-items li button svg, .mp-lists button svg { width: 18px; height: 18px; }
+/* 手指按下去時不要出現外框、陰影或底色（只有鍵盤操作才顯示外框） */
+.mp-panel button, .mp-tab { outline: none; box-shadow: none; -webkit-appearance: none; appearance: none; }
+.mp-panel button:active { background: transparent; opacity: .6; }
 
 /* 清單 */
 .mp-sheet { margin-top: 8px; border-top: 1px solid var(--mp-line); padding-top: 10px; display: grid; gap: 8px; }
@@ -82,5 +89,5 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-dlg-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .mp-dlg-btns button { min-height: 40px; padding: 0 16px; }
 
-.mp-tab:focus-visible, .mp-panel button:focus-visible { outline: 2px solid var(--mp-accent); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .mp-tab:focus-visible, .mp-panel button:focus-visible { outline: 2px solid var(--mp-accent); outline-offset: 2px; } }
 @media (prefers-reduced-motion: reduce) { .mp-eq i { animation: none; height: 8px; } .mp-tab, .mp-panel { transition: none; } }

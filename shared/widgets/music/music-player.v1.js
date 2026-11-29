@@ -29,6 +29,23 @@
   }
   function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  // 按鈕圖示一律用 SVG（iPhone 會把 ⏮ ⏸ ⏭ 這類字元畫成帶灰框的 emoji）
+  function ic(d, fill) { return '<svg viewBox="0 0 24 24" aria-hidden="true" ' + (fill ? 'fill="currentColor" stroke="none"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') + '>' + d + '</svg>'; }
+  var I = {
+    prev: ic('<path d="M6 5v14"/><path d="M19 5 9 12l10 7z" fill="currentColor"/>'),
+    next: ic('<path d="M18 5v14"/><path d="M5 5l10 7-10 7z" fill="currentColor"/>'),
+    play: ic('<path d="M7 4.5v15l13-7.5z"/>', true),
+    pause: ic('<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>', true),
+    video: ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z" fill="currentColor"/>'),
+    full: ic('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+    list: ic('<path d="M4 6h16M4 12h16M4 18h10"/>'),
+    down: ic('<path d="m6 9 6 6 6-6"/>'),
+    plus: ic('<path d="M12 5v14M5 12h14"/>'),
+    edit: ic('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+    trash: ic('<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>'),
+    up: ic('<path d="m6 15 6-6 6 6"/>'),
+    x: ic('<path d="M6 6l12 12M18 6 6 18"/>')
+  };
   var NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 
   function mount(o) {
@@ -40,13 +57,13 @@
     panel.innerHTML =
       '<div class="mp-video"><div id="mp-yt"></div><div class="mp-empty">貼上 YouTube 網址加第一首歌</div></div>' +
       '<div class="mp-now"><div class="mp-meta"><b class="mp-title">還沒有歌</b><small class="mp-sub"></small></div>' +
-      '<button class="mp-x" data-a="close" aria-label="縮回去">⌄</button></div>' +
-      '<div class="mp-ctl"><button data-a="prev" aria-label="上一首">⏮</button><button class="mp-main" data-a="play" aria-label="播放">▶</button>' +
-      '<button data-a="next" aria-label="下一首">⏭</button><button data-a="video" aria-label="顯示畫面" aria-pressed="false">▭</button>' +
-      '<button data-a="full" aria-label="全螢幕">⛶</button><button data-a="sheet" aria-label="清單" aria-expanded="false">☰</button></div>' +
+      '<button class="mp-x" data-a="close" aria-label="縮回去">' + I.down + '</button></div>' +
+      '<div class="mp-ctl"><button data-a="prev" aria-label="上一首">' + I.prev + '</button><button class="mp-main" data-a="play" aria-label="播放">' + I.play + '</button>' +
+      '<button data-a="next" aria-label="下一首">' + I.next + '</button><button data-a="video" aria-label="顯示畫面" aria-pressed="false">' + I.video + '</button>' +
+      '<button data-a="full" aria-label="全螢幕">' + I.full + '</button><button data-a="sheet" aria-label="清單" aria-expanded="false">' + I.list + '</button></div>' +
       '<div class="mp-sheet" hidden>' +
       '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select>' +
-      '<button data-a="newlist" aria-label="新增清單">＋</button><button data-a="rename" aria-label="改清單名稱">✎</button><button data-a="dellist" aria-label="刪除清單">🗑</button></div>' +
+      '<button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
       '<input class="mp-in" type="search" autocomplete="off" placeholder="貼上 YouTube 網址，或搜尋清單裡的歌">' +
       '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>';
     document.body.appendChild(tab); document.body.appendChild(panel);
@@ -66,7 +83,7 @@
     }
     function close() { panel.classList.remove('mp-open'); tab.classList.remove('mp-hide'); showSheet(false); }
     function showSheet(v) { sheet.hidden = !v; $('[data-a="sheet"]').setAttribute('aria-expanded', v); if (v) { render(); open(); } }
-    // 預設只放聲音；按 ▭ 才顯示畫面。全螢幕：能用就讓播放器全螢幕（電腦、Android），
+    // 預設只放聲音；按「顯示畫面」才顯示畫面。全螢幕：能用就讓播放器全螢幕（電腦、Android），
     // iPhone 不支援網頁全螢幕，改成顯示畫面，再用 YouTube 播放器自己的全螢幕鈕。
     function showVideo(v) { panel.classList.toggle('mp-novideo', !v); $('[data-a="video"]').setAttribute('aria-pressed', v); open(); }
     function full() {
@@ -102,7 +119,7 @@
     function onState(e) {
       var S = root.YT.PlayerState, was = isPlaying;
       isPlaying = e.data === S.PLAYING || e.data === S.BUFFERING;
-      $('[data-a="play"]').textContent = isPlaying ? '⏸' : '▶';
+      $('[data-a="play"]').innerHTML = isPlaying ? I.pause : I.play;
       $('[data-a="play"]').setAttribute('aria-label', isPlaying ? '暫停' : '播放');
       tab.classList.toggle('mp-on', isPlaying);
       if (e.data === S.PLAYING && player.getVideoData) { var d = player.getVideoData(); if (d && d.title) { L.setTitle(d.video_id, d.title); nowInfo(); } }
@@ -126,7 +143,7 @@
       }
       $('.mp-items').innerHTML = rows.map(function (r) {
         return '<li data-i="' + r.i + '"' + (r.i === idx ? ' class="mp-cur"' : '') + '><img src="' + r.v.thumb + '" alt="" loading="lazy"><span>' + esc(r.v.title) + '</span>' +
-          (q ? '' : '<button data-a="up" aria-label="往上">↑</button>') + '<button data-a="del" aria-label="移除">✕</button></li>';
+          (q ? '' : '<button data-a="up" aria-label="往上">' + I.up + '</button>') + '<button data-a="del" aria-label="移除">' + I.x + '</button></li>';
       }).join('') + (q && o.searchYouTube && !L.parseUrl(q).videoId ? '<li class="mp-yt-search"><button data-a="ytsearch">在 YouTube 搜尋「' + esc(q) + '」</button></li>' : '');
     }
 
@@ -160,7 +177,7 @@
       o.searchYouTube(q).then(function (list) {
         say(list.length ? '' : '找不到');
         $('.mp-items').innerHTML = list.map(function (v) {
-          return '<li data-yt="' + esc(v.id) + '" data-title="' + esc(v.title) + '"><img src="' + CLCMusicLists.thumb(v.id) + '" alt=""><span>' + esc(v.title) + '</span><button data-a="add" aria-label="加入">＋</button></li>';
+          return '<li data-yt="' + esc(v.id) + '" data-title="' + esc(v.title) + '"><img src="' + CLCMusicLists.thumb(v.id) + '" alt=""><span>' + esc(v.title) + '</span><button data-a="add" aria-label="加入">' + I.plus + '</button></li>';
         }).join('');
       }).catch(function () { say('搜尋暫時不能用，請改貼網址'); });
     }
