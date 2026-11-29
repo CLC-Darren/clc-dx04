@@ -7,6 +7,9 @@
 |---|---|---|
 | `desktop/desktop.v1.js` `.css` | 桌面格子引擎（gridstack 10.3.1，從 jsDelivr 自動載入）、長按/右鍵選單、刪除確認框 | v1（LF、DX 首頁） |
 | `desktop/desk-cards.v1.js` `.css` | 桌面卡片（待辦區域、時鐘與天氣）：選單、刪除提示、新增／刪除／改名／存檔，資料位置用參數傳（用法寫在 js 檔頭） | v1（LF、DX 首頁） |
+| `desktop/dashboard-todos.v1.js` `.css` | 今日待辦（`clcMountTodos`，參數 `collection`、`db`；原本在 LF `js/dashboard-todos.js`，舊網址留轉接） | v1（LF、DX 首頁） |
+| `desktop/dashboard-widgets.v1.css` `.js` | 首頁小工具外觀（原本在 DX `js/`，舊 css 網址留轉接） | v1（LF、DX 首頁） |
+| `upload/clc-icon-upload.v1.js` | App 圖示上傳＋裁切、`clcCropImage()`（頭像）、`clcIsDataIcon`；載入前可設 `CLC_ICON_UPLOAD={radius,squircle,appAccent}`（四站原本各一份，舊網址留轉接） | v1（LF、DX、YA、SR） |
 | `toolbar/toolbar.v1.js` `.css` | 頂部工具列：分頁＋放大鏡＋加號＋搜尋列 | v1（LF、DX 首頁） |
 | `search/fuzzy-search.v1.js` | 模糊搜尋（完全／開頭／包含／打錯字／同音字／台灣口音／部分字），規則同 YA 歌詞搜尋；瀏覽器、Worker、Node 都能用（用法寫在 js 檔頭） | v1（音樂播放器、之後桌面搜尋列） |
 | `widgets/music/` | YouTube 音樂播放器：吸附把手（`music-dock`）、清單資料（`music-lists`，存哪裡由各站傳入）、播放器畫面（`music-player` `.css`）；`test.html` 是測試頁（用法寫在 js 檔頭） | v1（LF） |
