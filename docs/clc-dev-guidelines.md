@@ -20,6 +20,23 @@
   `font-family: "CLC Arial", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif;`
 - 粗體一律用 **Arial Bold**。Windows 會把字重 800／900 換成很粗的 Arial Black，所以用 `@font-face` 宣告 "CLC Arial"：100–549 對應 Arial、550–1000 對應 Arial Bold（現成寫法在 DX 的 `header.js` 開頭）。
 
+## 2-1. 字級（起始規範與建議，不是寫死）
+- 參考 **Google Material 3** 與 **Apple HIG** 的字級表。新頁面、新 App **一開始生成時照這張表**；各站可依需求再調整，調整後寫在該站自己的準則。
+
+| 用途 | 電腦 | 手機 | 字重 |
+|---|---|---|---|
+| 頁面大標（首頁、主標題） | 22px | 20px | 700 |
+| 頁面標題 | 20px | 18px | 700 |
+| 卡片／區塊標題 | 16px | 16px | 700 |
+| 內文、按鈕、清單文字 | 14px | 15px | 400–600 |
+| 說明、次要文字 | 13px | 13px | 400 |
+| 最小：標籤、徽章、時間 | 12px | 12px | 600 |
+| 輸入框 | 14px | **16px**（iPhone 才不會自動放大） | 400 |
+
+- 行高：內文約 1.5、標題約 1.3。**不要用 9–11px**；舊頁的「全部至少 10pt」規則改到時換成這張表。
+- 對照：Material 3 Title Large 22／Title Medium 16／Body Medium 14／Body Small 12／Label Large 14；Apple iOS Body 17／Subheadline 15／Footnote 13／Caption 12、macOS Body 13。
+- 後台共用 `admin.v1.css`（lfa）已大致符合這張表。列印紙、投影片上的內容（用 pt）不在此限。
+
 ## 3. 顏色
 - **不預設任何顏色。** 每個 App 自己選主色與配色；要沿用某一站的配色時，Darren 會在指示裡說明。
 - 自己選色時：主色一個、輔助色一到兩個、其餘用灰階；深淺兩種模式都要檢查對比是否清楚。
