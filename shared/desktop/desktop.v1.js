@@ -275,6 +275,7 @@
     root.addEventListener('touchstart', function (e) {
       lp.touch = true;
       if (e.touches.length !== 1 || !canEdit()) return;
+      if (e.target.closest('.ui-resizable-handle')) { clearTimeout(lp.timer); lp.armed = false; return; } // 拉調整大小的圓點：交給 gridstack，不算長按（按住不動 0.5 秒也不跳選單、不變成拖曳）
       var t = e.touches[0], handle = e.target.closest('.dk-handle');
       var inItem = e.target.closest('.dk-item');
       // 整張卡片都能長按；有自己操作的地方不攔截（輸入框、待辦項目拖曳排序等）
