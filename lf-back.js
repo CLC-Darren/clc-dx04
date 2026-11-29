@@ -33,25 +33,6 @@
     } catch (_) {}
   }
   if (!home) return;
-  // 🎵 音樂播放器把手（只在同網域的 LF：clc-dx04.pages.dev/lf/）。這一頁沒有播放器，點了回 LF 外殼、
-  // 把這一頁開在框裡並展開播放器，之後換頁音樂就不會斷。位置和 LF 桌面上的把手共用（同一個 key）。
-  (function musicLauncher() {
-    var lf; try { lf = new URL(home, location.href); } catch (_) { return; }
-    if (lf.origin !== location.origin || lf.pathname !== '/lf/') return;
-    var V = '20261130b', b = '/shared/widgets/music/';
-    var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'music-player.v1.css?v=' + V; document.head.appendChild(l);
-    var s = document.createElement('script'); s.src = b + 'music-dock.v1.js?v=' + V; s.onload = function () {
-      var tab = document.createElement('div'); tab.className = 'mp-tab'; tab.setAttribute('role', 'button'); tab.tabIndex = 0;
-      tab.setAttribute('aria-label', '打開音樂播放器');
-      tab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
-      document.body.appendChild(tab);
-      window.CLCMusicDock.create(tab, { key: 'linfamily_music_dock', avoid: { right: 92, left: 74 }, onOpen: function () {
-        var here = new URL(location.href); here.searchParams.delete('lfhome');
-        location.href = lf.origin + '/lf/?app=' + encodeURIComponent(here.href) + '&music=1';
-      } });
-    };
-    document.head.appendChild(s);
-  })();
     // 🏠：可以停在畫面任何地方（圓形）；放在左右邊緣附近會吸附、收成半圓貼邊，碰到時變成圓頭長方形；
     // 長按（不移動）回到預設位置（左下貼邊）。位置記在這個瀏覽器（每站各自記）。點一下回 LinFamily。
     var CSS = '#lfHomeBtn{position:fixed;z-index:Z;width:44px;height:44px;border-radius:22px;display:grid;place-items:center;' +

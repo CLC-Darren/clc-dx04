@@ -11,7 +11,7 @@
  *     searchYouTube: q => Promise<[{ id, title }]>,  // 可省略：沒有就不顯示「搜 YouTube」
  *     onPlayingChange: playing => {}        // 各站用來決定要不要開外殼模式
  *   });
- *   mp.playing()  mp.open()  mp.close()
+ *   mp.playing()  mp.open()  mp.close()  mp.hideTab(true|false)
  * 同一頁只會有一個播放器（重複 mount 會回傳同一個）。YouTube 規定播放器要看得到，所以面板打開時顯示影片。
  */
 (function (root) {
@@ -210,7 +210,9 @@
     L.on(function () { if (!sheet.hidden) render(); });
     L.load().then(function () { nowInfo(); if (items().length) cue(0, false); });
 
-    inst = { open: open, close: close, playing: function () { return isPlaying; }, el: panel };
+    // 各站用：hideTab(true) 把把手藏起來（例如在別站的頁面、沒在播時）
+    function hideTab(v) { tab.classList.toggle('mp-gone', !!v); if (v) close(); }
+    inst = { open: open, close: close, hideTab: hideTab, playing: function () { return isPlaying; }, el: panel };
     return inst;
   }
   root.CLCMusicPlayer = { version: 1, mount: mount };
