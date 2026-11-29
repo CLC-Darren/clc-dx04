@@ -17,6 +17,14 @@
  *   });
  *   選用 actions: [{ label: '📥 匯入', onClick: close => {...} }]  // 主畫面「其他」區的按鈕；open() 回傳 { close, el }
  *   外觀：共用後台 admin.v1.css（lfa-*，DX 顏色），電腦右側滑出、手機全螢幕；Enter＝完成／儲存，Esc＝返回／關閉。
+ *
+ * 新版（2026-11-30，App 設定統一格式）：當成全螢幕設定頁（LF shared/admin/app-settings.v1.js）的一個分類
+ *   CLCSettings.open({ title: 'Serve 設定', categories: [ CLCAssign.category({
+ *     items, note, load: () => config,          // load 可回傳 Promise
+ *     onSave: async cfg => {...}                // 每次按「儲存」（時間、單一負責人、刪除）都會呼叫，cfg 是完整設定
+ *   }), ... ] });
+ *   主畫面＝可編輯時間＋負責人清單；點一位 → 滑出面板編輯（電腦右側、手機全螢幕），「儲存」立刻寫入；刪除有確認。
+ *   open() 舊視窗保留給還沒改的 App。
  *   CLCAssign.itemsFor(config, email)   // → 這個人「現在」能改的項目（時間外＝[]）
  *   CLCAssign.inWindow(config)          // → 現在是否在可編輯時間內
  *
@@ -222,5 +230,98 @@
     return { close: close, el: root };
   }
 
-  root.CLCAssign = { version: 1, open: open, itemsFor: itemsFor, inWindow: inWindow, toConfig: toConfig };
+  // ---------- 設定頁分類 ----------
+  function category(o) {
+    var items = o.items || {};
+    return {
+      id: o.id || 'perm', icon: o.icon || '🔐', title: o.title || '權限', desc: o.desc || '',
+      type: 'custom',
+      load: function () { return o.load ? o.load() : o.config; },
+      beforeLeave: function () { return this._leave ? this._leave() : true; },
+      render: function (box, ui, c) {
+        var cat = this;
+        c = c || {};
+        var leaders = (c.leaders || []).map(function (l) { return { name: l.name || '', email: l.email || '', items: (l.items || []).slice() }; });
+        var start = ms(c.start), end = ms(c.end);
+        var labelsOf = function (l) { return l.items.map(function (k) { return items[k] || k; }).join('、') || '（還沒勾選項目）'; };
+        var cfg = function () { return toConfig(leaders, start == null ? null : new Date(start), end == null ? null : new Date(end)); };
+        async function write(msg) {
+          try { await o.onSave(cfg()); ui.toast(msg || '已儲存'); return true; }
+          catch (x) { console.warn(x); ui.toast(x && x.code === 'permission-denied' ? '權限不足' : '無法儲存，請再試一次', true); return false; }
+        }
+        function draw() {
+          box.innerHTML =
+            '<div class="lfa-card"><div class="lfa-card-head"><div class="lfa-card-title">可編輯時間</div><div class="lfa-card-sub"></div></div>' +
+            '<div class="lfa-row"><div class="lfa-row-info"><div class="lfa-label">開始 ～ 結束</div><div class="lfa-hint">留空＝不限制</div></div>' +
+            '<div class="lfa-ctrl" style="flex-wrap:wrap"><input type="datetime-local" class="lfa-input" data-f="start" style="width:auto"><span>～</span>' +
+            '<input type="datetime-local" class="lfa-input" data-f="end" style="width:auto"><button type="button" class="lfa-btn lfa-btn-primary" data-a="time">儲存</button></div></div></div>' +
+            '<div class="lfa-card"><div class="lfa-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="lfa-card-title">負責人</div>' +
+            '<button type="button" class="lfa-btn lfa-btn-primary lfa-btn-sm" data-a="add">＋ 新增負責人</button></div>' +
+            (leaders.length ? leaders.map(function (l, i) {
+              return '<div class="lfa-item" data-i="' + i + '" tabindex="0" style="cursor:pointer"><div class="lfa-item-info"><div class="lfa-item-title">' + esc(l.name || l.email) + '</div>' +
+                '<div class="lfa-item-sub">' + esc(l.email) + '　' + esc(labelsOf(l)) + '</div></div><div class="lfa-item-right"><span class="lfa-chev" style="display:inline-block">›</span></div></div>';
+            }).join('') : '<div class="lfa-empty-row">還沒有負責人</div>') + '</div>';
+          box.querySelector('.lfa-card-sub').textContent = o.note || 'Admin、Superuser 隨時可改。負責人只在可編輯時間內、只能改勾選的項目。';
+          var si = box.querySelector('[data-f=start]'), ei = box.querySelector('[data-f=end]');
+          si.value = localVal(start); ei.value = localVal(end);
+          cat._leave = function () {
+            if (si.value === localVal(start) && ei.value === localVal(end)) return true;
+            return new Promise(function (res) { ui.confirm({ title: '放棄變更？', message: '可編輯時間還沒儲存。', ok: '放棄', onOk: function () { res(true); } }); });
+          };
+          var saveTime = async function () {
+            var a = si.value ? new Date(si.value).getTime() : null, b = ei.value ? new Date(ei.value).getTime() : null;
+            if (a != null && b != null && a > b) return ui.toast('結束時間要晚於開始時間', true);
+            var oa = start, ob = end; start = a; end = b;
+            if (!(await write())) { start = oa; end = ob; }
+          };
+          box.querySelector('[data-a=time]').onclick = saveTime;
+          [si, ei].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); saveTime(); } }); });
+          box.querySelector('[data-a=add]').onclick = function () { edit(-1); };
+          box.querySelectorAll('.lfa-item[data-i]').forEach(function (r) {
+            r.onclick = function () { edit(+r.getAttribute('data-i')); };
+            r.onkeydown = function (e) { if (e.key === 'Enter') r.click(); };
+          });
+        }
+        function edit(i) {
+          var l = i >= 0 ? leaders[i] : { name: '', email: '', items: [] };
+          var dr = ui.openDrawer(i >= 0 ? '編輯負責人' : '新增負責人',
+            '<div class="lfa-field"><label class="lfa-field-label">姓名</label><input type="text" class="lfa-input" data-f="name"></div>' +
+            '<div class="lfa-field"><label class="lfa-field-label">Gmail</label><input type="email" class="lfa-input" data-f="email" autocapitalize="off"></div>' +
+            '<div class="lfa-field"><label class="lfa-field-label">可以改的項目</label><div class="lfa-checks">' +
+            Object.keys(items).map(function (k) { return '<label class="lfa-check"><input type="checkbox" value="' + esc(k) + '"' + (l.items.indexOf(k) >= 0 ? ' checked' : '') + '>' + esc(items[k]) + '</label>'; }).join('') +
+            '</div></div>',
+            (i >= 0 ? '<div class="lfa-foot-left"><button type="button" class="lfa-btn lfa-btn-danger" data-act="del">刪除</button></div>' : '') +
+            '<div class="lfa-foot-right"><button type="button" class="lfa-btn lfa-btn-secondary" data-act="cancel">取消</button>' +
+            '<button type="button" class="lfa-btn lfa-btn-primary" data-act="save">儲存</button></div>');
+          var q = function (s) { return dr.querySelector(s); };
+          q('[data-f=name]').value = l.name; q('[data-f=email]').value = l.email;
+          setTimeout(function () { q('[data-f=name]').focus(); }, 30);
+          q('[data-act=cancel]').onclick = ui.closeDrawer;
+          q('[data-act=save]').onclick = async function () {
+            var n = {
+              name: q('[data-f=name]').value.trim(),
+              email: q('[data-f=email]').value.trim().toLowerCase(),
+              items: [].map.call(dr.querySelectorAll('.lfa-drawer-body input[type=checkbox]:checked'), function (x) { return x.value; })
+            };
+            if (!EMAIL.test(n.email)) return ui.toast('Email 格式不對', true);
+            if (leaders.some(function (x, k) { return k !== i && x.email === n.email; })) return ui.toast('這個 Email 已經在名單裡', true);
+            var old = leaders.slice();
+            if (i >= 0) leaders[i] = n; else leaders.push(n);
+            this.disabled = true;
+            if (await write(i >= 0 ? '已儲存' : '已新增')) { ui.closeDrawer(); draw(); } else { leaders = old; this.disabled = false; }
+          };
+          var d = q('[data-act=del]');
+          if (d) d.onclick = function () {
+            ui.confirm({ title: '刪除負責人？', message: '確定要刪除「' + (l.name || l.email) + '」嗎？', ok: '刪除', onOk: async function () {
+              var old = leaders.slice(); leaders.splice(i, 1);
+              if (await write('已刪除')) { ui.closeDrawer(); draw(); } else leaders = old;
+            } });
+          };
+        }
+        draw();
+      }
+    };
+  }
+
+  root.CLCAssign = { version: 1, open: open, category: category, itemsFor: itemsFor, inWindow: inWindow, toConfig: toConfig };
 })(typeof window !== 'undefined' ? window : this);
