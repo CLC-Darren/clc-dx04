@@ -28,7 +28,7 @@
     load: () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (_) { return null; } },
     save: d => { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (_) {} }
   });
-  CLCFuzzy.load('https://clc-ya-portal.pages.dev/lyrics-db/pinyin-map.json').then(fuzzy => {
+  CLCFuzzy.load('/ya/lyrics-db/pinyin-map.json').then(fuzzy => {
     CLCMusicPlayer.mount({ lists, fuzzy, key: 'clc_music_test_dock', avoid: { right: 100, left: 74 },
       onPlayingChange: p => console.log('[music] playing', p) });
   });
