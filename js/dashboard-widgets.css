@@ -1,7 +1,6 @@
-#dx-main { padding-inline: 14px; }
-@media (min-width: 640px) { #dx-main { padding-inline: 20px; } }
-@media (min-width: 1024px) { #dx-main { padding-inline: 24px; } }
-@media (min-width: 1440px) { #dx-main { padding-inline: 32px; } }
+/* 左右邊距跟 header 共用 --clc-pad（手機 16、≥640 起 24） */
+#dx-main { padding-inline: var(--clc-pad, 16px); }
+@media (min-width: 640px) { #dx-main { padding-inline: var(--clc-pad, 24px); } }
 
 .widget-grid[data-dashboard-grid] {
   display: grid;

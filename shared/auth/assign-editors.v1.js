@@ -76,7 +76,7 @@
   }
 
   // 外觀用共用後台 admin.v1.css 的 lfa-*（借 DX 顏色）。這裡只補一點版面。
-  var CSS_URL = 'https://clc-dx04.pages.dev/lf/shared/admin/admin.v1.css?v=7';
+  var CSS_URL = 'https://clc-dx04.pages.dev/lf/shared/admin/admin.v1.css?v=8';
   var CSS = '.ca-root,.ca-root button,.ca-root input{font-family:var(--lfa-font)}.ca-root{color:var(--lfa-text)}' +
     '.ca-root .lfa-backdrop{z-index:1000}.ca-root .lfa-drawer{width:520px;z-index:1001}.ca-root .lfa-modal{z-index:1002}.ca-sec{font-size:13px;font-weight:700;color:var(--lfa-muted);margin:0 0 -8px}' +
     '.ca-root .lfa-card{margin:0}.ca-root .lfa-item .ca-chev{font-size:18px;color:var(--lfa-muted)}' +

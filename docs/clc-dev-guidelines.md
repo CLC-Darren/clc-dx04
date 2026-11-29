@@ -37,6 +37,13 @@
 - 對照：Material 3 Title Large 22／Title Medium 16／Body Medium 14／Body Small 12／Label Large 14；Apple iOS Body 17／Subheadline 15／Footnote 13／Caption 12、macOS Body 13。
 - 後台共用 `admin.v1.css`（lfa）已大致符合這張表。列印紙、投影片上的內容（用 pt）不在此限。
 
+## 2-2. 左右邊距（2026-11-30 定，同 02 準則 4-3）
+- 四站（DX、SR、YA、LF）共用同一組左右邊距 `--clc-pad`：**手機 16px，≥640px 起 24px，大螢幕不再加大**（參考 Material 3／Apple）。
+- `--clc-pad` 由各站 `header.js` 定義；header 本身和頁面內容都用它，Logo 和皇冠才會和內容左右邊緣切齊。LF 首頁用 `--lf-pad`（同一組數字），後台共用 `admin.v1.css` 也同步。
+- 新頁的 `<main>`（或全寬內容容器）寫 `px-4 sm:px-6 clc-pad`：Tailwind 先給對的數字，`clc-pad` 讓它跟著共用變數。不要另寫 `px-3`、`px-2` 或 ≥1440 加大的邊距。
+- 置中窄版頁（`max-w-*` + `mx-auto`）照樣用 `clc-pad`，兩旁自然留白即可。
+- 內容變窄會擠字時（例如手機表格），用負 margin 讓那一塊保留原本寬度，或縮小間距，**不要縮字**。
+
 ## 3. 顏色
 - **不預設任何顏色。** 每個 App 自己選主色與配色；要沿用某一站的配色時，Darren 會在指示裡說明。
 - 自己選色時：主色一個、輔助色一到兩個、其餘用灰階；深淺兩種模式都要檢查對比是否清楚。
