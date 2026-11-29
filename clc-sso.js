@@ -322,6 +322,7 @@
     if (returningToLogin) return;
     returningToLogin = true;
     await logoutAll();
+    try { ['dx', 'ya', 'sr'].forEach(k => localStorage.removeItem('clc_snap_' + k)); } catch (_) {} // 換站用的畫面也一起清掉
     if (entry.key === 'lf') {
       try { sessionStorage.removeItem('linfamily_entered'); } catch (_) {}
     }
@@ -376,8 +377,26 @@
   }
 
   // Same-origin DX04 / YA / SR cycling. No preloading or extra data listeners.
+  // 換站時的淡入：只有左右滑換站這一次打開跨頁轉場，其他換頁不受影響。
+  const VT_FLAG = 'clc_site_vt';
+  function setViewTransition(on) {
+    let st = document.getElementById('clc-site-vt');
+    if (!on) { if (st) st.remove(); try { sessionStorage.removeItem(VT_FLAG); } catch (_) {} return; }
+    if (!st) { st = document.createElement('style'); st.id = 'clc-site-vt'; st.textContent = '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}'; document.head.appendChild(st); }
+    try { sessionStorage.setItem(VT_FLAG, '1'); } catch (_) {}
+  }
   function installSiteSwipe() {
     if (window.top !== window || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
+    if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
+      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129a'; s.async = true; document.head.appendChild(s);
+    }
+    let vtOn = false; try { vtOn = sessionStorage.getItem(VT_FLAG) === '1'; } catch (_) {}
+    if (vtOn) { // 換站進來的新頁：接住淡入，轉場結束後關掉
+      setViewTransition(true);
+      const off = () => setViewTransition(false);
+      window.addEventListener('pagereveal', e => { if (e.viewTransition) e.viewTransition.finished.finally(off); else off(); }, { once:true });
+      setTimeout(off, 4000);
+    }
     let gesture = null, visual = null, navigating = false;
     const dirtyForms = new Set();
     // 只在 DX、YA、SR 各自的首頁可以換站；子頁（例如 /sr/events/…、/ya/hymn-lyrics.html、admin-xxx.html）不能左右滑、沒有箭頭、鍵盤 ← → 也不換站
@@ -410,23 +429,51 @@
     }
     const routes = ['/', '/ya/', '/sr/'], labels = ['DX04', 'YA', 'SR'];
     const currentSite = () => /^\/ya(?:\/|$)/.test(location.pathname) ? 1 : /^\/sr(?:\/|$)/.test(location.pathname) ? 2 : 0;
+    // 換站畫面：下一站上次的畫面（clc-site-snap.js 存的假頁面）跟著手指滑進來，放手後蓋上旋轉圖示，
+    // 真的頁面載好後淡入取代（支援跨頁轉場的瀏覽器）。沒存過畫面時，用該站名稱＋底色頂替。
+    const snap = () => window.CLCSiteSnap;
+    const neighbors = () => [(currentSite() + 1) % 3, (currentSite() + 2) % 3];
+    let warmed = false;
+    function warm() { // 先把左右兩站的假頁面排版好（只做一次），滑的時候才不會空白
+      if (warmed || !snap() || navigating || !isHome() || !window.isSuperuser) return;
+      warmed = true;
+      neighbors().forEach(i => snap().frame(i));
+    }
+    function saveSelf() {
+      if (!snap() || navigating || visual || !isHome() || !window.isSuperuser || document.documentElement.classList.contains('dx-locked')) return;
+      snap().save(currentSite());
+    }
+    if (!document.getElementById('clc-site-swipe-css')) {
+      const st = document.createElement('style'); st.id = 'clc-site-swipe-css';
+      st.textContent = '@keyframes clc-site-spin{to{transform:rotate(360deg)}}' +
+        '#clc-site-transition .clc-site-spin{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .2s .15s;}' +
+        '#clc-site-transition .clc-site-spin::after{content:"";width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:clc-site-spin .8s linear infinite;}' +
+        '#clc-site-transition.is-loading .clc-site-spin{opacity:1;}';
+      document.head.appendChild(st);
+    }
+    function setParts(t) { visual.parts.forEach(el => { el.style.transform = t; }); }
     function makeVisual(dx) {
       const next = (currentSite() + (dx < 0 ? 1 : 2)) % routes.length;
-      if (visual) {
-        visual.next = next;
-        visual.layer.querySelector('strong').textContent = labels[next];
-        return;
-      }
+      if (visual && visual.next === next) return;
+      const prev = visual ? { css:visual.css, overflow:visual.overflow } : null; // 滑到一半改方向：保留 body 原本的樣式
+      if (visual) restore(true);
       const body = document.body, layer = document.createElement('div');
+      const dark = document.documentElement.classList.contains('dark') || (!document.documentElement.classList.contains('light') && matchMedia('(prefers-color-scheme: dark)').matches);
+      const frame = snap() ? snap().frame(next) : null;
       layer.id = 'clc-site-transition';
-      layer.setAttribute('role', 'status'); layer.setAttribute('aria-live', 'polite');
-      layer.style.cssText = 'position:fixed;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#090a0f;color:#fff;font-family:Arial,sans-serif;pointer-events:none;will-change:transform;';
-      const title = document.createElement('strong'); title.textContent = labels[next];
-      title.style.cssText = 'font-size:52px;letter-spacing:.08em;';
-      const caption = document.createElement('span'); caption.textContent = '載入中…'; caption.style.cssText = 'font-size:14px;color:#94a3b8;';
-      layer.append(title, caption);
-      visual = { layer, next, css: { transform:body.style.transform, transition:body.style.transition, position:body.style.position, zIndex:body.style.zIndex, willChange:body.style.willChange }, overflow:document.documentElement.style.overflowX };
+      layer.setAttribute('role', 'status'); layer.setAttribute('aria-live', 'polite'); layer.setAttribute('aria-label', labels[next] + ' 載入中');
+      layer.style.cssText = 'position:fixed;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:Arial,sans-serif;pointer-events:none;will-change:transform;' +
+        (frame ? 'background:transparent;' : `background:${dark ? '#0f1117' : '#f5f6f8'};color:${dark ? '#fff' : '#0f172a'};`);
+      if (!frame) {
+        const title = document.createElement('strong'); title.textContent = labels[next];
+        title.style.cssText = 'font-size:52px;letter-spacing:.08em;';
+        layer.appendChild(title);
+      }
+      const spin = document.createElement('span'); spin.className = 'clc-site-spin';
+      layer.appendChild(spin);
+      visual = { layer, frame, next, parts: frame ? [frame, layer] : [layer], css: prev ? prev.css : { transform:body.style.transform, transition:body.style.transition, position:body.style.position, zIndex:body.style.zIndex, willChange:body.style.willChange }, overflow: prev ? prev.overflow : document.documentElement.style.overflowX };
       document.documentElement.appendChild(layer);
+      if (frame) { frame.style.transition = 'none'; frame.style.visibility = 'visible'; }
       document.documentElement.style.overflowX = 'hidden';
       body.style.position = 'relative'; body.style.zIndex = '1'; body.style.willChange = 'transform'; body.style.transition = 'none';
     }
@@ -434,12 +481,15 @@
       makeVisual(dx);
       const amount = Math.max(-innerWidth, Math.min(innerWidth, dx));
       document.body.style.transform = `translate3d(${amount}px,0,0)`;
-      visual.layer.style.transform = `translate3d(${(dx < 0 ? innerWidth : -innerWidth) + amount}px,0,0)`;
+      setParts(`translate3d(${(dx < 0 ? innerWidth : -innerWidth) + amount}px,0,0)`);
     }
-    function restore() {
+    function restore(keepBody) {
       if (!visual) return;
-      Object.assign(document.body.style, visual.css);
-      document.documentElement.style.overflowX = visual.overflow;
+      if (!keepBody) {
+        Object.assign(document.body.style, visual.css);
+        document.documentElement.style.overflowX = visual.overflow;
+      }
+      if (visual.frame) { visual.frame.style.visibility = 'hidden'; visual.frame.style.transition = 'none'; visual.frame.style.transform = ''; }
       visual.layer.remove(); visual = null;
     }
     function cancel() {
@@ -457,6 +507,7 @@
       if (navigating) return;
       restore(); gesture = null;
       if (e.touches.length !== 1 || !canSwipe() || blocked(e.target)) return;
+      warm();
       const t = e.touches[0];
       const edge = Math.max(16, innerWidth * .05); // 只留很窄的邊給系統返回手勢
       if (t.clientX < edge || t.clientX > innerWidth - edge) return;
@@ -485,15 +536,18 @@
       commit(g.dx);
     }, { passive:true });
     function commit(dx) { // dx < 0：往右邊的站（下一站）；dx > 0：往左邊的站（上一站）
-      const g = { dx };
-      makeVisual(g.dx); navigating = true;
+      makeVisual(dx);
+      if (snap()) snap().save(currentSite(), visual.css, visual.overflow); // 這一站目前的畫面，下次滑回來用
+      navigating = true;
       const next = visual.next;
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       const transition = reduced ? 'none' : 'transform 200ms cubic-bezier(.2,.7,.3,1)';
       document.body.style.transition = transition;
-      visual.layer.style.transition = transition;
-      document.body.style.transform = `translate3d(${g.dx < 0 ? -innerWidth : innerWidth}px,0,0)`;
-      visual.layer.style.transform = 'translate3d(0,0,0)';
+      visual.parts.forEach(el => { el.style.transition = transition; });
+      document.body.style.transform = `translate3d(${dx < 0 ? -innerWidth : innerWidth}px,0,0)`;
+      setParts('translate3d(0,0,0)');
+      visual.layer.classList.add('is-loading'); // 載入超過 0.15 秒才淡淡出現旋轉圖示
+      if (!reduced) setViewTransition(true); // 新頁準備好之前舊畫面留著，好了再淡入
       setTimeout(() => { location.assign(withEntry(routes[next])); }, reduced ? 0 : 210);
     }
 
@@ -549,7 +603,11 @@
       window.addEventListener('pageshow', hide);
     }
     document.addEventListener('touchcancel', cancel, { passive:true });
-    window.addEventListener('pageshow', () => { navigating = false; gesture = null; restore(); });
+    window.addEventListener('pageshow', () => { navigating = false; gesture = null; restore(); setViewTransition(false); });
+    window.addEventListener('pagehide', saveSelf); // 離開首頁（開 App、換頁）時存下畫面
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSelf(); });
+    const load = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(warm), 2500);
+    if (document.readyState === 'complete') load(); else window.addEventListener('load', load, { once:true });
 
   }
   installSiteSwipe();
