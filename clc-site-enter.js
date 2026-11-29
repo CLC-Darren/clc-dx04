@@ -45,10 +45,18 @@
       r.onsuccess = () => { try { const g = r.result.transaction('snaps').objectStore('snaps').get(key); g.onsuccess = () => { addShot(g.result); r.result.close(); }; } catch (_) {} };
     } catch (_) {}
   }
-  let doneWait = null; // 共用經文等待（verse-wait.js）：和頁面自己的等待共用同一個，不會疊兩層
+  // 共用經文等待（verse-wait.js）：一進來就先在蓋板上放同一段經文（頁面還沒長出 body 時也看得到），
+  // 等頁面自己的經文等待出現（和頁面共用同一個，不會疊兩層）就拿掉蓋板上這張。
+  let doneWait = null, card = null;
+  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=3');
+  vw.then(() => {
+    if (card || !cover.isConnected || !window.clcVerseWait || !window.clcVerseWait.build || document.getElementById('clc-sso-busy')) return;
+    card = window.clcVerseWait.build(info.verse);
+    card.removeAttribute('id'); card.style.position = 'absolute'; card.style.opacity = '1'; card.style.zIndex = '1';
+    cover.appendChild(card);
+  }, () => {});
   function startWait() {
-    const go = () => { if (cover.isConnected && window.clcVerseWait) doneWait = window.clcVerseWait({ timeout: 0 }); };
-    if (window.clcVerseWait) go(); else import('/verse-wait.js?v=2').then(go, () => {});
+    vw.then(() => { if (cover.isConnected && window.clcVerseWait) doneWait = window.clcVerseWait({ timeout: 0, delay: 0, index: info.verse }); }, () => {});
   }
 
   // 畫面穩定＝頁面載完、沒有登入鎖、畫面上的圖片都載好、0.4 秒內沒有新增或改變內容。最多等 6 秒。
@@ -62,12 +70,14 @@
   function finish() {
     if (mo) mo.disconnect();
     if (doneWait) doneWait();
+    try { sessionStorage.removeItem('clc_verse_next'); } catch (_) {}
     d.classList.remove('clc-site-entering');
     cover.style.opacity = '0';
     setTimeout(() => { cover.remove(); st.remove(); }, 300);
   }
   function tick() {
     const now = Date.now();
+    if (card && document.getElementById('clc-sso-busy')) { card.remove(); card = null; }
     const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 400 && imgsDone();
     if (ok || now - start > 6000) finish(); else setTimeout(tick, 100);
   }

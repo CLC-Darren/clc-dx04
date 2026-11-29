@@ -33,18 +33,18 @@
   ];
 
   let pending = 0, timer, overlay, shownAt, hideTimer;
+  // 左右滑換站進來（clc-sso.js 留的記號）：第一次等待立刻出現，用跟上一頁同一段經文，畫面才接得上。
+  let carry = -1;
+  try { const n = sessionStorage.getItem('clc_verse_next'); if (n !== null) { sessionStorage.removeItem('clc_verse_next'); carry = +n; } } catch (_) {}
   // 攔住底層的滑鼠、觸控和鍵盤操作，直到遮罩移除。
   const blockedEvents = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'auxclick', 'contextmenu', 'touchstart', 'touchend', 'keydown', 'keyup', 'submit'];
   function blockInteraction(event) {
     if (event.cancelable) event.preventDefault();
     event.stopImmediatePropagation();
   }
-  window.clcVerseWait = function ({ timeout = 8000 } = {}) {
-    clearTimeout(hideTimer);
-    if (++pending === 1 && !overlay) {
-      timer = setTimeout(() => {
-        if (!document.body) return;
-        const v = VERSES[Math.floor(Math.random() * VERSES.length)];
+  // 畫出等待遮罩（不放進頁面）。index：指定第幾段經文（換站時前後兩頁用同一段）。
+  function build(index) {
+        const v = VERSES[index >= 0 && index < VERSES.length ? index : Math.floor(Math.random() * VERSES.length)];
         const el = document.createElement('div');
         el.id = 'clc-sso-busy';
         el.setAttribute('role', 'status'); el.setAttribute('aria-busy', 'true');
@@ -56,12 +56,24 @@
           '<p data-r style="margin:6px 0 0;font-size:12.5px;color:#94a3b8;text-align:right;"></p></div></div>';
         el.querySelector('[data-v]').textContent = v[0];
         el.querySelector('[data-r]').textContent = '— ' + v[1];
+        return el;
+  }
+  // delay：多久後才出現（預設 0.2 秒，很快就好的話不閃）；0＝立刻出現、不淡入。
+  window.clcVerseWait = function ({ timeout = 8000, delay = 200, index = -1 } = {}) {
+    clearTimeout(hideTimer);
+    if (carry >= 0) { delay = 0; if (index < 0) index = carry; carry = -1; }
+    if (++pending === 1 && !overlay) {
+      const show = () => {
+        if (!document.body) { timer = setTimeout(show, 30); return; }
+        const el = build(index);
+        if (!delay) el.style.opacity = '1';
         document.body.appendChild(el);
         requestAnimationFrame(() => { if (overlay === el) el.style.opacity = '1'; });
         overlay = el;
         blockedEvents.forEach(type => window.addEventListener(type, blockInteraction, { capture: true, passive: false }));
         shownAt = Date.now();
-      }, 200);
+      };
+      if (!delay && document.body) show(); else timer = setTimeout(show, delay);
     }
     let finished = false;
     const deadline = timeout ? setTimeout(finish, timeout) : null;
@@ -81,4 +93,6 @@
     }
     return finish;
   };
+  window.clcVerseWait.build = build;
+  window.clcVerseWait.count = VERSES.length;
 })();

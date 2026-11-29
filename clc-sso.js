@@ -248,7 +248,7 @@
     const stop = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
     evs.forEach(t => window.addEventListener(t, stop, { capture: true, passive: false }));
     let done, released = false;
-    (window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=2')).then(() => {
+    (window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=3')).then(() => {
       if (!released) done = window.clcVerseWait?.({ timeout: 0 });
     }).catch(() => {});
     return () => {
@@ -424,7 +424,8 @@
     // 真的頁面載好後淡入取代（支援跨頁轉場的瀏覽器）。沒存過畫面時，用該站名稱＋底色頂替。
     const snap = () => window.CLCSiteSnap;
     const neighbors = () => [(currentSite() + 1) % 3, (currentSite() + 2) % 3];
-    let warmed = false, warmTries = 0;
+    let warmed = false, warmTries = 0, verseIdx = -1;
+    if (!window.clcVerseWait) import('/verse-wait.js?v=3').catch(() => {}); // 滑動時要用的經文等待畫面（很小，先載）
     function warm() { // 先把左右兩站的假頁面排版好（只做一次），滑的時候才不會空白
       if (warmed || navigating || !isHome()) return;
       if (!snap() || !window.isSuperuser) { // 登入權限通常晚一點才確定：每 0.5 秒再試，最多 20 秒
@@ -452,6 +453,13 @@
       // 只是底色；假頁面（iframe）疊在下面。還沒排版好的話，好了就補上
       layer.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;will-change:transform;' +
         (frame ? 'background:transparent;' : `background:${dark ? '#0f1117' : '#f5f6f8'};`);
+      // 滑進來的同時就看到經文等待（跟新頁同一段經文，新頁接手後畫面不跳）
+      if (verseIdx < 0 && window.clcVerseWait && window.clcVerseWait.count) verseIdx = Math.floor(Math.random() * window.clcVerseWait.count);
+      if (window.clcVerseWait && window.clcVerseWait.build) {
+        const card = window.clcVerseWait.build(verseIdx);
+        card.removeAttribute('id'); card.style.position = 'absolute'; card.style.opacity = '1'; card.style.zIndex = '1';
+        layer.appendChild(card);
+      }
       if (!frame && snap()) snap().frame(next).then(f => {
         if (!f || !visual || visual.layer !== layer || visual.frame) return;
         visual.frame = f; visual.parts.unshift(f);
@@ -526,7 +534,8 @@
       makeVisual(dx);
       if (snap()) snap().save(currentSite(), visual.css, visual.overflow); // 這一站目前的畫面，下次滑回來用
       // 交給新頁（clc-site-enter.js）：先蓋上同一張假頁面＋旋轉圖示，等新頁全部長好才淡出
-      const shot = visual.frame && visual.frame.snap, enter = { at: Date.now(), bg: shot ? shot.bg : '' };
+      const shot = visual.frame && visual.frame.snap, enter = { at: Date.now(), bg: shot ? shot.bg : '', verse: verseIdx };
+      try { if (verseIdx >= 0) sessionStorage.setItem('clc_verse_next', String(verseIdx)); } catch (_) {}
       try { sessionStorage.setItem('clc_site_enter', JSON.stringify(Object.assign({ html: shot && shot.html, y: shot && shot.y }, enter))); }
       catch (_) { try { sessionStorage.setItem('clc_site_enter', JSON.stringify(enter)); } catch (_) {} }
       navigating = true;
