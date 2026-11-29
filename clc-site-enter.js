@@ -18,7 +18,7 @@
   const cover = document.createElement('div');
   cover.id = 'clc-site-enter';
   cover.setAttribute('aria-hidden', 'true');
-  cover.style.background = info.bg || (d.classList.contains('dark') ? '#0f1117' : '#f5f6f8');
+  cover.style.background = info.bg || '#0f1117'; // 沒有快照：黑卡
   function addShot(s) {
     if (!s || !s.html || !cover.isConnected) return;
     const f = document.createElement('iframe');
@@ -36,12 +36,12 @@
   }
   d.appendChild(cover);
   if (info.html) addShot(info);
-  else { // 上一頁沒帶畫面過來：自己從 IndexedDB 讀（clc-site-snap.js 存的）
+  else if (!info.noShot) { // 上一頁沒帶畫面過來：自己從 IndexedDB 讀（clc-site-snap.js 存的）
     try {
       const key = /^\/ya(\/|$)/.test(location.pathname) ? 'ya' : /^\/sr(\/|$)/.test(location.pathname) ? 'sr' : 'dx';
       const r = indexedDB.open('clc_site_snap', 1);
       r.onupgradeneeded = () => r.result.createObjectStore('snaps');
-      r.onsuccess = () => { try { const g = r.result.transaction('snaps').objectStore('snaps').get(key); g.onsuccess = () => { addShot(g.result); r.result.close(); }; } catch (_) {} };
+      r.onsuccess = () => { try { const g = r.result.transaction('snaps').objectStore('snaps').get(key); g.onsuccess = () => { const v = g.result; if (v && v.w && Math.abs(v.w - innerWidth) <= 2) addShot(v); r.result.close(); }; } catch (_) {} };
     } catch (_) {}
   }
   // 共用經文等待（verse-wait.js）：一進來就先在蓋板上放同一段經文（頁面還沒長出 body 時也看得到），

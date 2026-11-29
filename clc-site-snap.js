@@ -69,7 +69,7 @@
       head.append(st);
       const html = '<!doctype html>' + doc.outerHTML;
       if (html.length > MAX) return Promise.resolve();
-      const snap = { html, y: Math.round(scrollY), bg: pageBg(), at: Date.now() };
+      const snap = { html, y: Math.round(scrollY), bg: pageBg(), at: Date.now(), w: innerWidth };
       return tx('readwrite', s => s.put(snap, KEYS[i])).catch(() => {});
     } catch (_) { return Promise.resolve(); }
   }
@@ -82,6 +82,8 @@
       f.contentDocument.querySelectorAll('[data-clc-st],[data-clc-sl]').forEach(el => { el.scrollTop = +el.dataset.clcSt || 0; el.scrollLeft = +el.dataset.clcSl || 0; });
     } catch (_) {}
   }
+  // 存的時候跟現在的視窗寬度要一樣（手機轉橫、換裝置都不一樣），不一樣就不用快照，改用黑卡
+  const fits = s => !!(s && s.html && s.w && Math.abs(s.w - innerWidth) <= 2);
   function makeFrame(s) {
     const f = document.createElement('iframe');
     f.className = 'clc-snap-frame';
@@ -97,7 +99,7 @@
   // 先把某站的假頁面排版好、藏起來（同一份畫面只建一次）。
   async function frame(i) {
     const s = await load(i);
-    if (!s || !s.html) return null;
+    if (!fits(s)) return null;
     let f = built[i];
     if (f && f.isConnected && f.dataset.at === String(s.at)) return f;
     if (f) f.remove();
@@ -106,12 +108,12 @@
     built[i] = f;
     return f;
   }
-  const ready = i => (built[i] && built[i].isConnected ? built[i] : null);
+  const ready = i => (built[i] && built[i].isConnected && fits(built[i].snap) ? built[i] : null);
 
   function clear() {
     Object.keys(built).forEach(k => { built[k].remove(); delete built[k]; });
     try { indexedDB.deleteDatabase(DB); } catch (_) {}
   }
 
-  window.CLCSiteSnap = { save, load, frame, ready, clear };
+  window.CLCSiteSnap = { save, load, frame, ready, clear, fits };
 })();

@@ -386,7 +386,7 @@
   function installSiteSwipe() {
     if (window.top !== window || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129e'; s.async = true; document.head.appendChild(s);
+      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129f'; s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     const dirtyForms = new Set();
@@ -443,7 +443,10 @@
       return (dragCard = card);
     }
     if (!window.clcVerseWait) import('/verse-wait.js?v=4').catch(() => {}); // 滑動時要用的經文等待畫面（很小，先載）
+    // 快照只給手機（觸控）用；電腦版用箭頭換站、視窗大小常變，一律黑卡＋經文等待
+    const useShots = !matchMedia('(hover: hover) and (pointer: fine)').matches;
     function warm() { // 先把左右兩站的假頁面排版好（只做一次），滑的時候才不會空白
+      if (!useShots) return;
       if (warmed || navigating || !isHome()) return;
       if (!snap() || !window.isSuperuser) { // 登入權限通常晚一點才確定：每 0.5 秒再試，最多 20 秒
         if (++warmTries <= 40) setTimeout(warm, 500);
@@ -453,7 +456,7 @@
       neighbors().forEach(i => snap().frame(i));
     }
     function saveSelf() {
-      if (!snap() || navigating || visual || !isHome() || !window.isSuperuser || document.documentElement.classList.contains('dx-locked')) return;
+      if (!useShots || !snap() || navigating || visual || !isHome() || !window.isSuperuser || document.documentElement.classList.contains('dx-locked')) return;
       snap().save(currentSite());
     }
     function setParts(t) { visual.parts.forEach(el => { el.style.transform = t; }); }
@@ -463,17 +466,16 @@
       const prev = visual ? { css:visual.css, overflow:visual.overflow } : null; // 滑到一半改方向：保留 body 原本的樣式
       if (visual) restore(true);
       const body = document.body, layer = document.createElement('div');
-      const dark = document.documentElement.classList.contains('dark') || (!document.documentElement.classList.contains('light') && matchMedia('(prefers-color-scheme: dark)').matches);
-      const frame = snap() ? snap().ready(next) : null;
+      const frame = useShots && snap() ? snap().ready(next) : null;
       layer.id = 'clc-site-transition';
       layer.setAttribute('aria-hidden', 'true');
       // 只是底色；假頁面（iframe）疊在下面。還沒排版好的話，好了就補上
       layer.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;will-change:transform;' +
-        (frame ? 'background:transparent;' : `background:${dark ? '#0f1117' : '#f5f6f8'};`);
+        (frame ? 'background:transparent;' : 'background:#0f1117;'); // 沒有快照：黑卡
       // 滑進來的同時就看到經文等待（跟新頁同一段經文，新頁接手後畫面不跳）
       const card = verseCard();
       if (card) layer.appendChild(card);
-      if (!frame && snap()) snap().frame(next).then(f => {
+      if (!frame && useShots && snap()) snap().frame(next).then(f => {
         if (!f || !visual || visual.layer !== layer || visual.frame) return;
         visual.frame = f; visual.parts.unshift(f);
         f.style.transition = layer.style.transition; f.style.transform = layer.style.transform; f.style.visibility = 'visible';
@@ -547,7 +549,7 @@
       makeVisual(dx);
       if (snap()) snap().save(currentSite(), visual.css, visual.overflow); // 這一站目前的畫面，下次滑回來用
       // 交給新頁（clc-site-enter.js）：先蓋上同一張假頁面＋旋轉圖示，等新頁全部長好才淡出
-      const shot = visual.frame && visual.frame.snap, enter = { at: Date.now(), bg: shot ? shot.bg : '', verse: verseIdx };
+      const shot = visual.frame && visual.frame.snap, enter = { at: Date.now(), bg: shot ? shot.bg : '#0f1117', verse: verseIdx, noShot: !shot };
       try { if (verseIdx >= 0) sessionStorage.setItem('clc_verse_next', String(verseIdx)); } catch (_) {}
       try { sessionStorage.setItem('clc_site_enter', JSON.stringify(Object.assign({ html: shot && shot.html, y: shot && shot.y }, enter))); }
       catch (_) { try { sessionStorage.setItem('clc_site_enter', JSON.stringify(enter)); } catch (_) {} }
