@@ -45,7 +45,7 @@
       tab.setAttribute('aria-label', '打開音樂播放器');
       tab.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
       document.body.appendChild(tab);
-      window.CLCMusicDock.create(tab, { key: 'linfamily_music_dock', avoid: { right: 100, left: 74 }, onOpen: function () {
+      window.CLCMusicDock.create(tab, { key: 'linfamily_music_dock', avoid: { right: 92, left: 74 }, onOpen: function () {
         var here = new URL(location.href); here.searchParams.delete('lfhome');
         location.href = lf.origin + '/lf/?app=' + encodeURIComponent(here.href) + '&music=1';
       } });

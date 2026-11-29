@@ -9,7 +9,7 @@
   'use strict';
   function create(tab, o) {
     o = o || {};
-    var avoid = Object.assign({ right: 100, left: 74 }, o.avoid);
+    var avoid = Object.assign({ right: 92, left: 74 }, o.avoid);
     var pos = { side: 'right', top: null, float: false, left: 0 };
     try { var s = JSON.parse(localStorage.getItem(o.key) || 'null'); if (s && (s.side === 'left' || s.side === 'right')) pos = Object.assign(pos, s); } catch (_) {}
 
