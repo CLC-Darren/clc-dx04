@@ -232,7 +232,8 @@
         el.append(window.clcBuildTodoFields(c.id === 'todo' ? undefined : c.id));
         const h = el.querySelector('h2');
         h.textContent = cardName(c);
-        h.setAttribute('data-dk-nopress', ''); // 手機長按標題＝改名，不跳桌面選單
+        // 手機長按標題＝改名，不跳桌面選單；整條標題列（含右邊的件數、中間空白）都不跳，免得按偏出現「刪除」
+        h.setAttribute('data-dk-nopress', ''); h.parentElement?.setAttribute('data-dk-nopress', '');
         window.clcTodoTitleEdit(h, { canEdit, save: t => setTitle(c.id, t) });
         el.setAttribute('aria-labelledby', h.id);
       }
