@@ -10,8 +10,7 @@
   const st = document.createElement('style');
   st.id = 'clc-site-enter-css';
   st.textContent = '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}' +
-    'html.clc-site-entering body{visibility:hidden!important}' +
-    'html.clc-site-entering #clc-sso-busy{visibility:visible!important}' + // 經文等待在 body 裡，要露出來、疊在蓋板上
+    // 真頁面不藏起來，只被蓋板蓋住：藏起來的話背景影片不會開始播，就永遠等不到。經文等待（z 更高）疊在蓋板上
     '#clc-site-enter{position:fixed;inset:0;z-index:2147483645;pointer-events:none;transition:opacity .25s ease-out;}' +
     '';
   (document.head || d).appendChild(st);
@@ -59,7 +58,7 @@
     vw.then(() => { if (cover.isConnected && window.clcVerseWait) doneWait = window.clcVerseWait({ timeout: 0, delay: 0, index: info.verse }); }, () => {});
   }
 
-  // 畫面穩定＝頁面載完、沒有登入鎖、畫面上的圖片和影片（含 YouTube 等內嵌）都載好、頁面自己的經文等待已結束、0.6 秒內沒有新增或改變內容。最多等 8 秒。
+  // 畫面穩定＝頁面載完、沒有登入鎖、畫面上的圖片和影片（含 YouTube 等內嵌）都載好、頁面自己的經文等待已結束、0.6 秒內沒有新增或改變內容。頁面可在 <html> 設 data-clc-wait 表示還在等（例如 YA 背景影片開始播放前）。最多等 10 秒。
   const start = Date.now();
   let last = start, mo = null;
   const framesLoaded = new WeakSet();
@@ -72,7 +71,7 @@
   const pageWaitDone = () => !window.clcVerseWait || !window.clcVerseWait.pending || window.clcVerseWait.pending() <= (doneWait ? 1 : 0);
   const imgsDone = () => Array.from(document.images).every(img => img.complete || img.loading === 'lazy' || !onScreen(img));
   const videosDone = () => Array.from(document.querySelectorAll('video')).every(v =>
-    v.readyState >= 2 || v.error || (v.preload === 'none' && !v.autoplay) || !onScreen(v));
+    v.error || !onScreen(v) || (v.autoplay ? (!v.paused && v.readyState >= 3) : (v.readyState >= 2 || v.preload === 'none')));
   const framesDone = () => Array.from(document.querySelectorAll('iframe')).every(f =>
     framesLoaded.has(f) || f.closest('#clc-site-enter') || f.loading === 'lazy' || !onScreen(f));
   function finish() {
@@ -86,8 +85,8 @@
   function tick() {
     const now = Date.now();
     if (card && document.getElementById('clc-sso-busy')) { card.remove(); card = null; }
-    const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 600 && pageWaitDone() && imgsDone() && videosDone() && framesDone();
-    if (ok || now - start > 8000) finish(); else setTimeout(tick, 100);
+    const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 600 && !d.dataset.clcWait && pageWaitDone() && imgsDone() && videosDone() && framesDone();
+    if (ok || now - start > 10000) finish(); else setTimeout(tick, 100);
   }
   function begin() {
     mo = new MutationObserver(() => { last = Date.now(); });
