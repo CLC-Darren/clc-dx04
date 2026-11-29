@@ -39,7 +39,7 @@
     function lift() { lifted = true; tab.classList.add('mp-lift'); if (navigator.vibrate) navigator.vibrate(10); }
     tab.addEventListener('pointerdown', function (e) {
       if (e.button > 0) return;
-      sx = e.clientX; sy = e.clientY; lifted = false; dragged = false;
+      sx = e.clientX; sy = e.clientY; lifted = false; dragged = false; tab.classList.add('mp-press');
       try { tab.setPointerCapture(e.pointerId); } catch (_) {}
       hold = e.pointerType === 'touch' ? setTimeout(lift, 300) : 'mouse';
     });
@@ -54,6 +54,7 @@
       tab.style.top = (e.clientY - tab.offsetHeight / 2) + 'px';
     });
     function drop(e) {
+      tab.classList.remove('mp-press');
       if (hold && hold !== 'mouse') clearTimeout(hold);
       hold = null;
       if (!lifted) return;
