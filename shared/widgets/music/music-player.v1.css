@@ -16,14 +16,13 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 /* 把手：和 LF 的 🏠 一模一樣（半圓貼邊、音符只露出一半），只是底色不同。
    滑鼠移上去／手指按住時吐出來成圓頭長方形；點一下才打開卡片。 */
 .mp-tab { position: fixed; z-index: 2147483000; right: 0; width: 22px; height: 44px; box-sizing: border-box; display: grid; place-items: center;
-  border-radius: 22px 0 0 22px; background: var(--mp-handle, rgba(0,126,138,.6)); color: #fff; opacity: .28; overflow: hidden;
+  border-radius: 22px 0 0 22px; background: rgba(28,28,28,.45); /* 和 🏠 一模一樣（深淺色都同），只換圖示 */ color: #fff; opacity: .28; overflow: hidden;
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 2px 8px rgba(0,0,0,.15);
   cursor: pointer; touch-action: none; transition: opacity .2s, width .2s ease, border-radius .2s ease; }
 .mp-tab svg { width: 22px; height: 22px; display: block; flex: none; pointer-events: none; transform: translateX(11px); transition: transform .2s; }
 .mp-tab.mp-left { right: auto; left: 0; border-radius: 0 22px 22px 0; }
 .mp-tab.mp-left svg { transform: translateX(-11px); }
 @media (hover: none), (pointer: coarse) { .mp-tab { width: 34px; } .mp-tab svg { transform: translateX(2px); } .mp-tab.mp-left svg { transform: translateX(-2px); } }
-.mp-tab.mp-on { opacity: .5; }
 .mp-tab.mp-press, .mp-tab:focus-visible { opacity: .9; width: 50px; }
 .mp-tab.mp-press svg, .mp-tab:focus-visible svg { transform: none; }
 @media (hover: hover) { .mp-tab:hover { opacity: .9; width: 50px; } .mp-tab:hover svg { transform: none; } }
@@ -65,7 +64,8 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-ctl .mp-main svg { width: 30px; height: 30px; }
 .mp-items li button svg, .mp-lists button svg { width: 18px; height: 18px; }
 /* 手指按下去時不要出現外框、陰影或底色（只有鍵盤操作才顯示外框） */
-.mp-panel button, .mp-tab { outline: none; box-shadow: none; -webkit-appearance: none; appearance: none; }
+.mp-tab { outline: none; }
+.mp-panel button { outline: none; box-shadow: none; -webkit-appearance: none; appearance: none; }
 .mp-panel button:active { background: transparent; opacity: .6; }
 
 /* 清單 */
@@ -94,5 +94,5 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-dlg-btns { display: flex; justify-content: flex-end; gap: 8px; }
 .mp-dlg-btns button { min-height: 40px; padding: 0 16px; }
 
-@media (hover: hover) and (pointer: fine) { .mp-tab:focus-visible, .mp-panel button:focus-visible { outline: 2px solid var(--mp-accent); outline-offset: 2px; } }
+@media (hover: hover) and (pointer: fine) { .mp-panel button:focus-visible { outline: 2px solid var(--mp-accent); outline-offset: 2px; } }
 @media (prefers-reduced-motion: reduce) { .mp-tab, .mp-panel, .mp-tab svg { transition: none; } }

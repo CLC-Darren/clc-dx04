@@ -51,8 +51,12 @@
       '@media (hover:hover){#lfHomeBtn:hover{opacity:.9}#lfHomeBtn.edge-left:hover,#lfHomeBtn.edge-right:hover{width:50px;place-items:center}#lfHomeBtn:hover svg{transform:none}}' +
       '#lfHomeBtn.is-dragging{transition:opacity .2s;opacity:.9;width:44px;border-radius:22px;place-items:center}#lfHomeBtn.is-dragging svg{transform:none}' +
       '#lfHomeBtn.is-reset{animation:lfHomePing .5s ease}@keyframes lfHomePing{50%{opacity:1;transform:scale(1.15)}}';
+    function safeBottom() {
+      var p = document.createElement('div'); p.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden';
+      document.body.appendChild(p); var v = p.offsetHeight || 0; p.remove(); return v;
+    }
     function homeDraggable(a, key) {
-      var SIZE = 44, SNAP = 40, DEF = { edge: 'left', y: Math.min(0.9, Math.max(0.5, (innerHeight - 108) / innerHeight)) }; // 預設和右邊音樂把手同高（中心離底 108px）
+      var SIZE = 44, SNAP = 40, DEF = { edge: 'left', y: (innerHeight - 100 - safeBottom()) / innerHeight }; // 所有頁面預設和右邊音樂把手同高＝Messenger 圓圈上方（中心離底 100px＋安全區）
       var pos = DEF, start = null, dragged = false, pressT = null, didReset = false;
       try { var sv = JSON.parse(localStorage.getItem(key) || 'null'); if (sv && sv.y >= 0 && sv.y <= 1 && (sv.edge === 'left' || sv.edge === 'right' || (sv.edge === '' && sv.x >= 0 && sv.x <= 1))) pos = sv; } catch (_) {}
       function clampTop(cy) { return Math.min(innerHeight - SIZE - 8, Math.max(8, cy - SIZE / 2)); }
