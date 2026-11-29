@@ -145,6 +145,9 @@
       saveT = null;
       {
         var m = merged();
+        // 還沒載入的項目（例如待辦卡片比 App 晚到）保留原本存的位置，不要因為「這時候還不在桌面上」就被存掉；真的刪除的在 drop() 已經拿掉
+        var prev = layouts[mode] || {};
+        Object.keys(prev).forEach(function (k) { if (k.slice(0, 2) !== '__' && !(k in m) && !items.has(k)) m[k] = prev[k]; });
         if (order.length && !Object.keys(m).length) return; // 保險：桌面上明明有東西卻抓到空白排列，不存
         layouts[mode] = m;
         if (opts.saveLayout) Promise.resolve(opts.saveLayout(mode, m)).catch(function (e) { console.warn('排列儲存失敗', e); opts.error && opts.error(e); });
@@ -396,6 +399,7 @@
         var o = items.get(id); if (!o) return;
         if (grid && o.el) grid.removeWidget(o.el, true);
         items.delete(id); order = order.filter(function (x) { return x !== id; });
+        ['desktop', 'phone'].forEach(function (md) { if (layouts[md] && layouts[md][id]) { layouts[md] = Object.assign({}, layouts[md]); delete layouts[md][id]; } }); // 刪掉的不再保留位置
       },
       has: function (id) { return items.has(id); },
       ids: function () { return order.slice(); },
