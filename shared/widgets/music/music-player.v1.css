@@ -17,6 +17,7 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-tab.mp-left { right: auto; left: 0; flex-direction: row-reverse; padding: 0 9px 0 0; border-right: 1px solid var(--mp-line); border-left: 0;
   border-radius: 0 var(--mp-r) var(--mp-r) 0; transform: translateX(-18px); }
 .mp-tab.mp-lift { transform: none; opacity: .95; transition: none; border: 1px solid var(--mp-line); border-radius: var(--mp-r); box-shadow: 0 10px 26px rgba(0,0,0,.3); cursor: grabbing; }
+.mp-tab.mp-float { transform: none; opacity: .8; border: 1px solid var(--mp-line); border-radius: var(--mp-r); padding: 0; justify-content: center; }
 .mp-tab.mp-hide { opacity: 0; pointer-events: none; }
 .mp-tab svg { width: 20px; height: 20px; flex: none; }
 .mp-eq { display: none; gap: 2px; align-items: flex-end; height: 12px; margin: 0 3px; }
@@ -25,23 +26,31 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-eq i:nth-child(2) { animation-delay: .2s; } .mp-eq i:nth-child(3) { animation-delay: .4s; }
 @keyframes mp-eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
 
-/* 面板：關著時移到畫面外（不 display:none，播放才不會斷） */
-.mp-panel { position: fixed; z-index: 2147483001; right: calc(12px + env(safe-area-inset-right, 0px)); top: 12px; width: min(320px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px); overflow: auto; padding: 12px; border-radius: calc(var(--mp-r) + 4px); box-shadow: 0 10px 30px rgba(0,0,0,.25);
-  transform: translateX(calc(100% + 40px)); visibility: hidden; transition: transform .22s ease-out, visibility 0s .22s; }
-.mp-panel.mp-left { right: auto; left: calc(12px + env(safe-area-inset-left, 0px)); transform: translateX(calc(-100% - 40px)); }
-.mp-panel.mp-open { transform: none; visibility: visible; transition: transform .22s ease-out; }
+/* 面板：貼邊時從那一邊長出來（貼螢幕那側是平的）；浮動時從把手放大出來。
+   關著時移到畫面外（不 display:none，播放才不會斷） */
+.mp-panel { position: fixed; z-index: 2147483001; right: 0; top: 12px; width: min(320px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px); overflow: auto; padding: 12px calc(12px + env(safe-area-inset-right, 0px)) 12px 12px;
+  border-right: 0; border-radius: calc(var(--mp-r) + 4px) 0 0 calc(var(--mp-r) + 4px); box-shadow: -4px 10px 30px rgba(0,0,0,.25);
+  transform: translateX(100%); visibility: hidden; transition: transform .25s ease-out, visibility 0s .25s; }
+.mp-panel.mp-left { right: auto; left: 0; padding: 12px 12px 12px calc(12px + env(safe-area-inset-left, 0px));
+  border-right: 1px solid var(--mp-line); border-left: 0; border-radius: 0 calc(var(--mp-r) + 4px) calc(var(--mp-r) + 4px) 0; transform: translateX(-100%); }
+.mp-panel.mp-float { right: auto; padding: 12px; border: 1px solid var(--mp-line); border-radius: calc(var(--mp-r) + 4px);
+  transform: scale(.3); opacity: 0; transition: transform .2s ease-out, opacity .2s, visibility 0s .2s; }
+.mp-panel.mp-open { transform: none; opacity: 1; visibility: visible; transition: transform .25s ease-out, opacity .2s; }
 .mp-video { position: relative; aspect-ratio: 16 / 9; min-height: 160px; border-radius: calc(var(--mp-r) - 4px); overflow: hidden; background: #000; }
+.mp-novideo .mp-video { aspect-ratio: auto; min-height: 0; height: 0; }
 .mp-video iframe, .mp-video > div { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mp-empty { display: none; place-items: center; color: #cfd8da; font-size: 13px; padding: 12px; text-align: center; }
 .mp-none .mp-empty { display: grid; }
 .mp-now { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.mp-novideo .mp-now { margin-top: 0; }
+.mp-ctl button[aria-pressed="true"] { color: var(--mp-accent); }
 .mp-meta { flex: 1; min-width: 0; } .mp-meta b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
 .mp-meta small { color: var(--mp-muted); font-size: 12px; }
 .mp-panel button, .mp-dlg button { font: inherit; color: inherit; border: 0; background: transparent; cursor: pointer; border-radius: var(--mp-r); }
 .mp-x { width: 44px; height: 44px; font-size: 20px; color: var(--mp-muted) !important; flex: none; }
 .mp-ctl { display: flex; justify-content: space-between; margin-top: 6px; }
-.mp-ctl button { width: 48px; height: 48px; font-size: 20px; }
+.mp-ctl button { width: 44px; height: 44px; font-size: 19px; }
 .mp-panel button:hover { background: var(--mp-hover); }
 .mp-panel .mp-main, .mp-dlg .mp-main { background: var(--mp-accent) !important; color: var(--mp-accent-fg); }
 

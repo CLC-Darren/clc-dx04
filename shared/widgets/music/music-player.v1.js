@@ -36,13 +36,14 @@
     var L = o.lists, player = null, ready = false, pending = null, idx = -1, isPlaying = false;
     var tab = h('div', 'mp-tab', NOTE + '<span class="mp-eq"><i></i><i></i><i></i></span>');
     tab.setAttribute('role', 'button'); tab.tabIndex = 0; tab.setAttribute('aria-label', '展開音樂播放器');
-    var panel = h('div', 'mp-panel');
+    var panel = h('div', 'mp-panel mp-novideo');
     panel.innerHTML =
       '<div class="mp-video"><div id="mp-yt"></div><div class="mp-empty">貼上 YouTube 網址加第一首歌</div></div>' +
       '<div class="mp-now"><div class="mp-meta"><b class="mp-title">還沒有歌</b><small class="mp-sub"></small></div>' +
       '<button class="mp-x" data-a="close" aria-label="縮回去">⌄</button></div>' +
       '<div class="mp-ctl"><button data-a="prev" aria-label="上一首">⏮</button><button class="mp-main" data-a="play" aria-label="播放">▶</button>' +
-      '<button data-a="next" aria-label="下一首">⏭</button><button data-a="sheet" aria-label="清單" aria-expanded="false">☰</button></div>' +
+      '<button data-a="next" aria-label="下一首">⏭</button><button data-a="video" aria-label="顯示畫面" aria-pressed="false">▭</button>' +
+      '<button data-a="full" aria-label="全螢幕">⛶</button><button data-a="sheet" aria-label="清單" aria-expanded="false">☰</button></div>' +
       '<div class="mp-sheet" hidden>' +
       '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select>' +
       '<button data-a="newlist" aria-label="新增清單">＋</button><button data-a="rename" aria-label="改清單名稱">✎</button><button data-a="dellist" aria-label="刪除清單">🗑</button></div>' +
@@ -53,16 +54,28 @@
     var input = $('.mp-in'), msg = $('.mp-msg'), sheet = $('.mp-sheet');
 
     var dock = CLCMusicDock.create(tab, { key: o.key || 'clc_music_dock', avoid: o.avoid, onOpen: open,
-      onMove: function (side) { panel.classList.toggle('mp-left', side === 'left'); } });
+      onMove: function (p) { panel.classList.toggle('mp-left', p.side === 'left' && !p.float); panel.classList.toggle('mp-float', !!p.float); } });
 
     function open() {
-      var r = dock.rect(); panel.classList.add('mp-open'); tab.classList.add('mp-hide');
+      var r = dock.rect(), p = dock.pos(); panel.classList.add('mp-open'); tab.classList.add('mp-hide');
       var top = Math.min(Math.max(12, r.bottom - panel.offsetHeight), innerHeight - panel.offsetHeight - 12);
       panel.style.top = top + 'px';
+      // 浮動時面板開在把手旁邊（左右不超出畫面）；貼邊時由 CSS 貼齊那一邊
+      panel.style.left = p.float ? Math.max(12, Math.min(r.left + r.width / 2 - panel.offsetWidth / 2, innerWidth - panel.offsetWidth - 12)) + 'px' : '';
       ensurePlayer();
     }
     function close() { panel.classList.remove('mp-open'); tab.classList.remove('mp-hide'); showSheet(false); }
-    function showSheet(v) { sheet.hidden = !v; $('[data-a="sheet"]').setAttribute('aria-expanded', v); if (v) render(); open(); }
+    function showSheet(v) { sheet.hidden = !v; $('[data-a="sheet"]').setAttribute('aria-expanded', v); if (v) { render(); open(); } }
+    // 預設只放聲音；按 ▭ 才顯示畫面。全螢幕：能用就讓播放器全螢幕（電腦、Android），
+    // iPhone 不支援網頁全螢幕，改成顯示畫面，再用 YouTube 播放器自己的全螢幕鈕。
+    function showVideo(v) { panel.classList.toggle('mp-novideo', !v); $('[data-a="video"]').setAttribute('aria-pressed', v); open(); }
+    function full() {
+      showVideo(true);
+      var f = panel.querySelector('.mp-video iframe');
+      var req = f && (f.requestFullscreen || f.webkitRequestFullscreen);
+      if (req) Promise.resolve(req.call(f)).catch(function () { say('請按影片右下角的全螢幕鈕'); });
+      else say('請按影片右下角的全螢幕鈕');
+    }
     function say(t) { msg.textContent = t || ''; }
 
     function items() { return L.current().items; }
@@ -156,6 +169,8 @@
       var b = e.target.closest('button'), li = e.target.closest('li'), a = b && b.dataset.a;
       if (a === 'close') return close();
       if (a === 'sheet') return showSheet(sheet.hidden);
+      if (a === 'video') return showVideo(panel.classList.contains('mp-novideo'));
+      if (a === 'full') return full();
       if (a === 'play') { if (!ready) return cue(Math.max(idx, 0), true); return isPlaying ? player.pauseVideo() : (idx < 0 ? cue(0, true) : player.playVideo()); }
       if (a === 'prev') return cue(idx - 1, true);
       if (a === 'next') return cue(idx + 1, true);
