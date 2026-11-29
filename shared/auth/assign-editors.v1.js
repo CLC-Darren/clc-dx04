@@ -25,6 +25,9 @@
  *   }), ... ] });
  *   主畫面＝可編輯時間＋負責人清單；點一位 → 滑出面板編輯（電腦右側、手機全螢幕），「儲存」立刻寫入；刪除有確認。
  *   open() 舊視窗保留給還沒改的 App。
+ * 每季自動時間（選用，category 傳 auto: { from: 16, to: 20 }）：每季第 2 個月 from 日 ～ 第 3 個月 to 日（台灣時間）。
+ *   設定多存 mode: 'auto'|'custom'、autoFrom、autoTo；沒有 mode、start/end 都空、有 autoFrom ＝ 自動。規則範本見 SR firestore.rules rosterTimeOk。
+ *   CLCAssign.quarterWindow(now, from, to) → { start: Date, end: Date }（現在這季的；已過就給下一季）
  *   CLCAssign.itemsFor(config, email)   // → 這個人「現在」能改的項目（時間外＝[]）
  *   CLCAssign.inWindow(config)          // → 現在是否在可編輯時間內
  *
@@ -47,8 +50,16 @@
     if (t instanceof Date) return t.getTime();
     return typeof t === 'number' ? t : null;
   }
+  function isAuto(c) { return !!c && (c.mode === 'auto' || (!c.mode && ms(c.start) == null && ms(c.end) == null && c.autoFrom != null)); }
+  function quarterWindow(now, from, to) {
+    var d = new Date(now || Date.now()), y = d.getFullYear(), q = Math.floor(d.getMonth() / 3) * 3;
+    var w = function (y, q) { return { start: new Date(y, q + 1, from || 16), end: new Date(y, q + 2, to || 20, 23, 59, 59) }; };
+    var x = w(y, q);
+    return d > x.end ? w(q === 9 ? y + 1 : y, (q + 3) % 12) : x;
+  }
   function inWindow(c, now) {
     now = now || Date.now();
+    if (isAuto(c)) { var qw = quarterWindow(now, c.autoFrom, c.autoTo); return now >= qw.start.getTime() && now <= qw.end.getTime(); }
     var a = ms(c && c.start), b = ms(c && c.end);
     return (a == null || now >= a) && (b == null || now <= b);
   }
@@ -243,8 +254,15 @@
         c = c || {};
         var leaders = (c.leaders || []).map(function (l) { return { name: l.name || '', email: l.email || '', items: (l.items || []).slice() }; });
         var start = ms(c.start), end = ms(c.end);
+        var auto = o.auto ? { mode: isAuto(c) ? 'auto' : 'custom', from: c.autoFrom || o.auto.from || 16, to: c.autoTo || o.auto.to || 20 } : null;
+        if (auto && auto.mode === 'auto') { start = end = null; }
+        var fmt = function (d) { return (d.getMonth() + 1) + '/' + d.getDate(); };
         var labelsOf = function (l) { return l.items.map(function (k) { return items[k] || k; }).join('、') || '（還沒勾選項目）'; };
-        var cfg = function () { return toConfig(leaders, start == null ? null : new Date(start), end == null ? null : new Date(end)); };
+        var cfg = function () {
+          var x = toConfig(leaders, start == null ? null : new Date(start), end == null ? null : new Date(end));
+          if (auto) { x.mode = auto.mode; x.autoFrom = auto.from; x.autoTo = auto.to; if (auto.mode === 'auto') { x.start = null; x.end = null; } }
+          return x;
+        };
         async function write(msg) {
           try { await o.onSave(cfg()); ui.toast(msg || '已儲存'); return true; }
           catch (x) { console.warn(x); ui.toast(x && x.code === 'permission-denied' ? '權限不足' : '無法儲存，請再試一次', true); return false; }
@@ -252,7 +270,9 @@
         function draw() {
           box.innerHTML =
             '<div class="lfa-card"><div class="lfa-card-head"><div class="lfa-card-title">可編輯時間</div><div class="lfa-card-sub"></div></div>' +
-            '<div class="lfa-row"><div class="lfa-row-info"><div class="lfa-label">開始 ～ 結束</div><div class="lfa-hint">留空＝不限制</div></div>' +
+            (auto ? '<div class="lfa-row"><div class="lfa-row-info"><div class="lfa-label">方式</div><div class="lfa-hint" data-r="autoHint"></div></div>' +
+              '<div class="lfa-ctrl"><div class="lfa-seg"><button type="button" data-mode="auto">每季自動</button><button type="button" data-mode="custom">自訂</button></div></div></div>' : '') +
+            '<div class="lfa-row" data-r="custom"><div class="lfa-row-info"><div class="lfa-label">開始 ～ 結束</div><div class="lfa-hint">留空＝不限制</div></div>' +
             '<div class="lfa-ctrl" style="flex-wrap:wrap"><input type="datetime-local" class="lfa-input" data-f="start" style="width:auto"><span>～</span>' +
             '<input type="datetime-local" class="lfa-input" data-f="end" style="width:auto"><button type="button" class="lfa-btn lfa-btn-primary" data-a="time">儲存</button></div></div></div>' +
             '<div class="lfa-card"><div class="lfa-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="lfa-card-title">負責人</div>' +
@@ -264,6 +284,22 @@
           box.querySelector('.lfa-card-sub').textContent = o.note || 'Admin、Superuser 隨時可改。負責人只在可編輯時間內、只能改勾選的項目。';
           var si = box.querySelector('[data-f=start]'), ei = box.querySelector('[data-f=end]');
           si.value = localVal(start); ei.value = localVal(end);
+          if (auto) {
+            var qw = quarterWindow(Date.now(), auto.from, auto.to), open = Date.now() >= qw.start.getTime();
+            box.querySelector('[data-r=autoHint]').textContent = '每季第 2 個月 ' + auto.from + ' 日 ～ 第 3 個月 ' + auto.to + ' 日。' +
+              (auto.mode === 'auto' ? (open ? '現在開放中，到 ' + fmt(qw.end) + '。' : '下次：' + fmt(qw.start) + ' ～ ' + fmt(qw.end) + '。') : '');
+            box.querySelectorAll('[data-mode]').forEach(function (b) {
+              b.classList.toggle('lfa-on', b.getAttribute('data-mode') === auto.mode);
+              b.onclick = async function () {
+                var m = b.getAttribute('data-mode'); if (m === auto.mode) return;
+                var old = auto.mode; auto.mode = m;
+                if (m === 'auto') { var os = start, oe = end; start = end = null; if (!(await write())) { auto.mode = old; start = os; end = oe; } }
+                else if (!(await write())) auto.mode = old;
+                draw();
+              };
+            });
+            box.querySelector('[data-r=custom]').hidden = auto.mode === 'auto';
+          }
           cat._leave = function () {
             if (si.value === localVal(start) && ei.value === localVal(end)) return true;
             return new Promise(function (res) { ui.confirm({ title: '放棄變更？', message: '可編輯時間還沒儲存。', ok: '放棄', onOk: function () { res(true); } }); });
@@ -323,5 +359,5 @@
     };
   }
 
-  root.CLCAssign = { version: 1, open: open, category: category, itemsFor: itemsFor, inWindow: inWindow, toConfig: toConfig };
+  root.CLCAssign = { version: 1, open: open, category: category, quarterWindow: quarterWindow, isAuto: isAuto, itemsFor: itemsFor, inWindow: inWindow, toConfig: toConfig };
 })(typeof window !== 'undefined' ? window : this);
