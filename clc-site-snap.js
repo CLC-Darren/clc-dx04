@@ -8,6 +8,7 @@
   const DROP = 'script, noscript, iframe, template, dialog, object, embed, #clc-site-transition, #clc-site-vt, #clc-site-enter, #clc-site-enter-css, #dx04-welcome-overlay, [data-clc-nosnap], .clc-edge-arrow, .clc-hmenu, .clc-hmenu-toast, link[rel="preload"], link[rel="modulepreload"], link[rel="manifest"], link[rel="prefetch"]';
   const built = {};
   let dbp = null;
+  try { KEYS.forEach(k => localStorage.removeItem('clc_snap_' + k)); } catch (_) {} // 清掉舊版存在 localStorage 的畫面
 
   function db() {
     if (!dbp) dbp = new Promise((ok, no) => {

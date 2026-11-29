@@ -386,7 +386,7 @@
   function installSiteSwipe() {
     if (window.top !== window || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129b'; s.async = true; document.head.appendChild(s);
+      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129c'; s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     const dirtyForms = new Set();
