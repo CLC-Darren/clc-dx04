@@ -1,11 +1,31 @@
 // DX04／YA／SR 左右滑換站用的「假頁面」。clc-sso.js 會自動載入，各站不用另外引用。
-// 離開某站首頁時把當下畫面存一份（只存 HTML／CSS，不存程式），滑到那一站時先顯示這份畫面，
-// 真的頁面載好後再淡入取代。假頁面放在不執行程式的 iframe 裡，不連 Firebase。
+// 離開某站首頁時把當下畫面存一份（只存 HTML／CSS，不存程式），滑到那一站時先顯示這份畫面。
+// 存在 IndexedDB（圖示是 data:image 時畫面可能很大，localStorage 放不下）。
+// 假頁面放在不執行程式的 iframe 裡，不連 Firebase。
 (function () {
   if (window.CLCSiteSnap) return;
-  const KEYS = ['dx', 'ya', 'sr'], PREFIX = 'clc_snap_', MAX = 1500000;
-  const DROP = 'script, noscript, iframe, template, dialog, object, embed, #clc-site-transition, #clc-site-vt, .clc-edge-arrow, .clc-hmenu, .clc-hmenu-toast, link[rel="preload"], link[rel="modulepreload"], link[rel="manifest"], link[rel="prefetch"]';
+  const KEYS = ['dx', 'ya', 'sr'], DB = 'clc_site_snap', STORE = 'snaps', MAX = 8000000;
+  const DROP = 'script, noscript, iframe, template, dialog, object, embed, #clc-site-transition, #clc-site-vt, #clc-site-enter, #clc-site-enter-css, #dx04-welcome-overlay, [data-clc-nosnap], .clc-edge-arrow, .clc-hmenu, .clc-hmenu-toast, link[rel="preload"], link[rel="modulepreload"], link[rel="manifest"], link[rel="prefetch"]';
   const built = {};
+  let dbp = null;
+
+  function db() {
+    if (!dbp) dbp = new Promise((ok, no) => {
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+    return dbp;
+  }
+  async function tx(mode, fn) {
+    const d = await db();
+    return new Promise((ok, no) => {
+      const t = d.transaction(STORE, mode), req = fn(t.objectStore(STORE));
+      t.oncomplete = () => ok(req && req.result);
+      t.onerror = t.onabort = () => no(t.error);
+    });
+  }
 
   const visible = c => c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c);
   function pageBg() {
@@ -18,6 +38,7 @@
     try {
       const doc = document.documentElement.cloneNode(true);
       doc.querySelectorAll(DROP).forEach(n => n.remove());
+      doc.classList.remove('clc-site-entering');
       const body = doc.querySelector('body');
       if (body && bodyCss) Object.assign(body.style, bodyCss);
       if (htmlOverflow !== undefined) doc.style.overflowX = htmlOverflow;
@@ -28,38 +49,44 @@
       st.textContent = '*,*::before,*::after{animation:none!important;transition:none!important}html,body{overflow:hidden!important}';
       head.append(st);
       const html = '<!doctype html>' + doc.outerHTML;
-      if (html.length > MAX) return;
-      localStorage.setItem(PREFIX + KEYS[i], JSON.stringify({ html, y: Math.round(scrollY), bg: pageBg(), at: Date.now() }));
-    } catch (_) {}
+      if (html.length > MAX) return Promise.resolve();
+      const snap = { html, y: Math.round(scrollY), bg: pageBg(), at: Date.now() };
+      return tx('readwrite', s => s.put(snap, KEYS[i])).catch(() => {});
+    } catch (_) { return Promise.resolve(); }
   }
 
-  function read(i) {
-    try { return JSON.parse(localStorage.getItem(PREFIX + KEYS[i]) || 'null'); } catch (_) { return null; }
-  }
+  const load = i => tx('readonly', s => s.get(KEYS[i])).catch(() => null);
 
-  // 回傳已排版好、藏起來的 iframe（沒有存過畫面就回傳 null）。同一份畫面只建一次。
-  function frame(i) {
-    const s = read(i);
-    if (!s || !s.html) return null;
-    let f = built[i];
-    if (f && f.isConnected && f.dataset.at === String(s.at)) return f;
-    if (f) f.remove();
-    f = document.createElement('iframe');
+  function makeFrame(s) {
+    const f = document.createElement('iframe');
     f.className = 'clc-snap-frame';
     f.setAttribute('aria-hidden', 'true'); f.setAttribute('sandbox', 'allow-same-origin'); f.tabIndex = -1;
     f.dataset.at = String(s.at);
     f.style.cssText = `position:fixed;left:0;top:0;width:100vw;height:${innerHeight}px;border:0;margin:0;padding:0;z-index:0;pointer-events:none;visibility:hidden;background:${s.bg || 'transparent'};will-change:transform;`;
     f.addEventListener('load', () => { try { f.contentWindow.scrollTo(0, s.y || 0); } catch (_) {} });
     f.srcdoc = s.html;
+    f.snap = s;
+    return f;
+  }
+
+  // 先把某站的假頁面排版好、藏起來（同一份畫面只建一次）。
+  async function frame(i) {
+    const s = await load(i);
+    if (!s || !s.html) return null;
+    let f = built[i];
+    if (f && f.isConnected && f.dataset.at === String(s.at)) return f;
+    if (f) f.remove();
+    f = makeFrame(s);
     document.documentElement.appendChild(f);
     built[i] = f;
     return f;
   }
+  const ready = i => (built[i] && built[i].isConnected ? built[i] : null);
 
   function clear() {
-    KEYS.forEach(k => { try { localStorage.removeItem(PREFIX + k); } catch (_) {} });
     Object.keys(built).forEach(k => { built[k].remove(); delete built[k]; });
+    try { indexedDB.deleteDatabase(DB); } catch (_) {}
   }
 
-  window.CLCSiteSnap = { save, frame, read, clear };
+  window.CLCSiteSnap = { save, load, frame, ready, clear };
 })();

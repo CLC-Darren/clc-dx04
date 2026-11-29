@@ -322,7 +322,7 @@
     if (returningToLogin) return;
     returningToLogin = true;
     await logoutAll();
-    try { ['dx', 'ya', 'sr'].forEach(k => localStorage.removeItem('clc_snap_' + k)); } catch (_) {} // 換站用的畫面也一起清掉
+    try { indexedDB.deleteDatabase('clc_site_snap'); } catch (_) {} // 換站用的畫面也一起清掉
     if (entry.key === 'lf') {
       try { sessionStorage.removeItem('linfamily_entered'); } catch (_) {}
     }
@@ -377,25 +377,16 @@
   }
 
   // Same-origin DX04 / YA / SR cycling. No preloading or extra data listeners.
-  // 換站時的淡入：只有左右滑換站這一次打開跨頁轉場，其他換頁不受影響。
-  const VT_FLAG = 'clc_site_vt';
+  // 換站時的淡入：只有左右滑換站這一次打開跨頁轉場，其他換頁不受影響（新頁那一半在 clc-site-enter.js）。
   function setViewTransition(on) {
     let st = document.getElementById('clc-site-vt');
-    if (!on) { if (st) st.remove(); try { sessionStorage.removeItem(VT_FLAG); } catch (_) {} return; }
+    if (!on) { if (st) st.remove(); return; }
     if (!st) { st = document.createElement('style'); st.id = 'clc-site-vt'; st.textContent = '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}'; document.head.appendChild(st); }
-    try { sessionStorage.setItem(VT_FLAG, '1'); } catch (_) {}
   }
   function installSiteSwipe() {
     if (window.top !== window || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129a'; s.async = true; document.head.appendChild(s);
-    }
-    let vtOn = false; try { vtOn = sessionStorage.getItem(VT_FLAG) === '1'; } catch (_) {}
-    if (vtOn) { // 換站進來的新頁：接住淡入，轉場結束後關掉
-      setViewTransition(true);
-      const off = () => setViewTransition(false);
-      window.addEventListener('pagereveal', e => { if (e.viewTransition) e.viewTransition.finished.finally(off); else off(); }, { once:true });
-      setTimeout(off, 4000);
+      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129b'; s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     const dirtyForms = new Set();
@@ -459,7 +450,7 @@
       if (visual) restore(true);
       const body = document.body, layer = document.createElement('div');
       const dark = document.documentElement.classList.contains('dark') || (!document.documentElement.classList.contains('light') && matchMedia('(prefers-color-scheme: dark)').matches);
-      const frame = snap() ? snap().frame(next) : null;
+      const frame = snap() ? snap().ready(next) : null;
       layer.id = 'clc-site-transition';
       layer.setAttribute('role', 'status'); layer.setAttribute('aria-live', 'polite'); layer.setAttribute('aria-label', labels[next] + ' 載入中');
       layer.style.cssText = 'position:fixed;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:Arial,sans-serif;pointer-events:none;will-change:transform;' +
@@ -538,6 +529,10 @@
     function commit(dx) { // dx < 0：往右邊的站（下一站）；dx > 0：往左邊的站（上一站）
       makeVisual(dx);
       if (snap()) snap().save(currentSite(), visual.css, visual.overflow); // 這一站目前的畫面，下次滑回來用
+      // 交給新頁（clc-site-enter.js）：先蓋上同一張假頁面＋旋轉圖示，等新頁全部長好才淡出
+      const shot = visual.frame && visual.frame.snap, enter = { at: Date.now(), bg: shot ? shot.bg : '' };
+      try { sessionStorage.setItem('clc_site_enter', JSON.stringify(Object.assign({ html: shot && shot.html, y: shot && shot.y }, enter))); }
+      catch (_) { try { sessionStorage.setItem('clc_site_enter', JSON.stringify(enter)); } catch (_) {} }
       navigating = true;
       const next = visual.next;
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
