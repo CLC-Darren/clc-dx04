@@ -7,15 +7,15 @@
   <script src="/login-gate.js?v=20261119-verse-wait"></script>
   <link rel="stylesheet" href="/js/dashboard-widgets.css?v=12">
   <link rel="stylesheet" href="/shared/desktop/desktop.v1.css?v=20">
-  <link rel="stylesheet" href="/shared/desktop/desk-cards.v1.css?v=1">
+  <link rel="stylesheet" href="/shared/desktop/desk-cards.v1.css?v=2">
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=1">
-  <script src="/shared/desktop/desktop.v1.js?v=34"></script>
+  <script src="/shared/desktop/desktop.v1.js?v=35"></script>
   <script src="/shared/desktop/app-entries.v1.js?v=7"></script>
   <script src="/shared/toolbar/toolbar.v1.js?v=1"></script>
   <script src="/reorder.js?v=shared-todo-4"></script>
   <link rel="stylesheet" href="https://linfamily.pages.dev/css/dashboard-todos.v1.css?v=20261129a">
-  <script src="https://linfamily.pages.dev/js/dashboard-todos.js?v=20261129a"></script>
-  <script src="/shared/desktop/desk-cards.v1.js?v=3"></script>
+  <script src="https://linfamily.pages.dev/js/dashboard-todos.js?v=20261129b"></script>
+  <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
   <script src="/js/clc-icon-upload.js?v=20261125-app-crop-pine"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -870,7 +870,6 @@
     const appApi = {}; // App 區塊（下面）提供：name、openAdd、openEdit、openEntries、remove
     const ts = () => firebase.firestore.FieldValue.serverTimestamp();
     const deskRef = name => window.db.collection('dx04_desktop').doc(name);
-    const layoutKey = mode => 'dx_layout_' + mode;
     // 第一次建立共用桌面：沿用這個帳號原本的卡片和排列（舊位置 users/{uid}/desktop/…）
     async function seedFromAccount() {
       const old = window.db.collection('users').doc(uid).collection('desktop');
@@ -888,11 +887,7 @@
       defaultCards: [{ id: 'clock', type: 'clock', title: '' }, { id: 'todo', type: 'todo', title: '' }],
       seed: seedFromAccount,
       noticeEl: $id('dxNotice'),
-      saveLayout: (mode, map) => {
-        if (!uid) return;
-        try { localStorage.setItem(layoutKey(mode), JSON.stringify(map)); } catch (_) {}
-        return deskRef(mode).set({ layout: map, updatedAt: ts() });
-      },
+      layout: { ref: mode => deskRef(mode), cacheKey: mode => 'dx_layout_' + mode },
       apps: {
         add: cell => appApi.openAdd(cell),
         menu: id => [{ label: '編輯 App', run: () => appApi.openEdit(id) }, { label: '新增選項', run: () => appApi.openEntries(id) }],
@@ -903,8 +898,7 @@
     });
     const desk = kit.desk;
     window.dxDesk = desk;
-    // 開頁面時（還沒登入完成）先用這台裝置上次的排列，loading 畫面就是最新排列
-    try { ['desktop', 'phone'].forEach(m => { const c = JSON.parse(localStorage.getItem(layoutKey(m)) || 'null'); if (c) desk.setLayout(m, c); }); } catch (_) {}
+    // 排列存檔、本機快取、補傳、雲端同步都在共用 desk-cards（同 LF）。
 
     // 工具列：Home / Utility（Utility 先空白）
     tb = window.clcToolbar($id('dxToolbar'), {
@@ -941,16 +935,6 @@
       unsubs.forEach(f => f()); unsubs = []; uid = next;
       kit.start(uid && window.db ? 'dx' : '');
       if (!uid || !window.db) return;
-      ['desktop', 'phone'].forEach(mode => {
-        let cached = null; try { cached = JSON.parse(localStorage.getItem(layoutKey(mode)) || 'null'); } catch (_) {}
-        if (cached) desk.setLayout(mode, cached);
-        unsubs.push(deskRef(mode).onSnapshot(snap => {
-          if (snap.metadata.hasPendingWrites) return;
-          const map = snap.exists ? snap.data().layout || null : null;
-          try { if (map) localStorage.setItem(layoutKey(mode), JSON.stringify(map)); } catch (_) {}
-          desk.setLayout(mode, map);
-        }, err => { console.warn('桌面排列讀取失敗（沿用這台裝置的排列）', err); if (!cached) desk.setLayout(mode, null); }));
-      });
     }
 
     {

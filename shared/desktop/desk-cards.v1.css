@@ -9,8 +9,9 @@
 .dkc > :not(.todo-scroll) { flex-shrink:0; }
 .dkc h2 { -webkit-touch-callout:none; }
 /* 頂端小橫條：按住可移動（電腦拖、手機長按＝選單／拖曳） */
-.dkc-grip { position:absolute; top:0; left:50%; width:56px; height:16px; transform:translateX(-50%); cursor:grab; z-index:2; touch-action:none; }
-.dkc-grip::after { content:""; position:absolute; top:6px; left:12px; right:12px; height:4px; border-radius:4px; background:rgba(148,163,184,.45); }
+/* 小橫條看起來小，但感應範圍放大（寬約卡片 4 成、高 20px）；只在卡片最上緣空白，不蓋標題、輸入框 */
+.dkc-grip { position:absolute; top:0; left:50%; width:clamp(72px,40%,180px); height:20px; transform:translateX(-50%); cursor:grab; z-index:2; touch-action:none; }
+.dkc-grip::after { content:""; position:absolute; top:6px; left:50%; width:32px; margin-left:-16px; height:4px; border-radius:4px; background:rgba(148,163,184,.45); }
 .dkc-grip:hover::after { background:rgba(148,163,184,.8); }
 .dkc .clock-main.dk-handle { cursor:grab; }
 /* 存檔失敗提示條（桌面上方固定） */

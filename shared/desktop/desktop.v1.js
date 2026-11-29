@@ -268,14 +268,33 @@
     function mouse(type, target, x, y) {
       target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: type === 'mouseup' ? 0 : 1, view: window }));
     }
+    // ===== 誰接手指：全站只在這張表判斷（手機照 Android、電腦照 Windows 滑鼠），不要在別的檔案另加例外 =====
+    // 由上往下比對，第一個符合的就是答案。own＝這區自己處理，桌面長按層不攔。
+    //   resize：調整大小圓點（手機要先長按選取卡片才出現）→ gridstack
+    //   input ：輸入框、正在修改的文字 → 瀏覽器原生
+    //   todo  ：待辦項目 → 單擊＝修改、長按＝排序／跨區拖移（dashboard-todos 的 clcReorder）
+    //   item  ：卡片其他任何地方（含標題、小橫條）、App → 長按 0.5 秒：不動放開＝選單，手指一動＝拖整張卡片
+    //   blank ：桌面空白格 → 長按＝新增選單（放在按的那格）
+    // 單擊（不長按）：標題＝改名（clcTodoTitleEdit）、待辦＝修改、App＝開，都由各自的 click 處理。
+    // 電腦（滑鼠）：小橫條＝拖、邊角＝調大小、右鍵＝選單、待辦單擊＝修改、標題點兩下＝改名。
+    var ZONES = (opts.zones || []).concat([
+      ['resize', '.ui-resizable-handle'],
+      ['input', 'input,textarea,select,[contenteditable="true"]'],
+      ['todo', '.todo-row'],
+      ['item', '.dk-item'],
+    ]);
+    function zoneOf(t) {
+      for (var i = 0; i < ZONES.length; i++) if (t.closest && t.closest(ZONES[i][1])) return ZONES[i][0];
+      return 'blank';
+    }
     root.addEventListener('touchstart', function (e) {
       lp.touch = true;
       if (e.touches.length !== 1 || !canEdit()) return;
-      if (e.target.closest('.ui-resizable-handle')) { clearTimeout(lp.timer); lp.armed = false; return; } // 拉調整大小的圓點：交給 gridstack，不算長按（按住不動 0.5 秒也不跳選單、不變成拖曳）
+      var z = zoneOf(e.target);
+      if (z === 'resize') { clearTimeout(lp.timer); lp.armed = false; return; } // 交給 gridstack，不算長按
+      if (z !== 'item' && z !== 'blank') return; // own：這區自己處理
       var t = e.touches[0], handle = e.target.closest('.dk-handle');
       var inItem = e.target.closest('.dk-item');
-      // 整張卡片都能長按；有自己操作的地方不攔截（輸入框、待辦項目拖曳排序等）
-      if (inItem && !handle && e.target.closest(opts.noPress || 'input,textarea,select,[contenteditable="true"],[data-dk-nopress],.todo-row')) return;
       if (handle) e.stopPropagation(); // gridstack 不直接接手觸控；長按後才交給它
       lp.sx = t.clientX; lp.sy = t.clientY; lp.own = !!handle; lp.handle = handle || (inItem && inItem.querySelector('.dk-handle')); lp.id = hitId(e.target); lp.armed = false; lp.drag = false;
       clearTimeout(lp.timer);
@@ -379,6 +398,8 @@
         rT = setTimeout(function () { grid.setAnimation(true); }, 300);
         if (calcCols() !== curCols) relayout(); else sizeCells();
       });
+    // 桌面本身寬度變了（側邊欄、載入時寬度還沒定、捲軸出現）也要重算欄數，不只視窗 resize
+    if (window.ResizeObserver) { var roW = 0; new ResizeObserver(function (es) { var w = Math.round(es[0].contentRect.width); if (w && w !== roW) { var first = !roW; roW = w; if (!first) dispatchEvent(new Event('resize')); } }).observe(root); }
     });
 
     return {

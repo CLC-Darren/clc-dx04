@@ -9,7 +9,7 @@
 //   seed: async () => cards | null | false, // 卡片清單還不存在時第一次的內容（null＝defaultCards；false＝不要建立，站台自己寫）
 //   defaultCards: [{ id, type, title }],
 //   todoClass: 'lf-todo-card',         // 待辦卡片另外加的 class（選填）
-//   saveLayout: (mode, map) => Promise,
+//   layout: { ref: mode => docRef, cacheKey: (mode, key) => 'localStorage 名稱' }, // 排列存檔（desktop／phone 各一份 { layout }）：本機快取、未上傳標記、補傳、雲端同步都在這裡
 //   apps: { add(cell), menu(id) => [...], label(id), remove(id) },  // App 由各站自己管
 //   noticeEl: el,                      // 存檔失敗提示條（沒給＝自動放在桌面上方）
 //   onChange: () => {}                 // 卡片有增減時（例如更新工具列）
@@ -202,7 +202,7 @@
       deleteMessage: id => cardOf(id)?.type === 'todo'
         ? '確認刪除「' + cardName(cardOf(id)) + '」？這會一併刪除區域內的所有待辦事項。' : '',
       onDelete: (id, type) => type === 'card' ? deleteCard(id) : apps.remove?.(id),
-      saveLayout: o.saveLayout,
+      saveLayout: o.layout ? saveLayout : o.saveLayout,
       error: err => notice('桌面排列儲存失敗：' + errText(err))
     }));
 
@@ -232,8 +232,7 @@
         el.append(window.clcBuildTodoFields(c.id === 'todo' ? undefined : c.id));
         const h = el.querySelector('h2');
         h.textContent = cardName(c);
-        // 手機長按標題＝改名，不跳桌面選單；整條標題列（含右邊的件數、中間空白）都不跳，免得按偏出現「刪除」
-        h.setAttribute('data-dk-nopress', ''); h.parentElement?.setAttribute('data-dk-nopress', '');
+        // 標題：電腦點兩下、手機單擊＝改名；手機長按標題跟卡片其他地方一樣＝選單／拖曳（判斷表在 desktop.v1.js ZONES）
         window.clcTodoTitleEdit(h, { canEdit, save: t => setTitle(c.id, t) });
         el.setAttribute('aria-labelledby', h.id);
       }
@@ -324,6 +323,7 @@
       if (next === key) return;
       unsub?.(); unsub = null;
       key = next; loaded = false; cards = [];
+      watchLayouts();
       syncCards(); notice('');
       todoApi?.refresh?.();
       if (!key) return;
@@ -335,6 +335,46 @@
         syncCards();
       }, err => { console.warn('桌面卡片讀取失敗', err); notice('桌面卡片讀不到：' + errText(err)); });
     }
+
+    // ---------- 排列存檔（LF、DX 共用；全站只有這一份邏輯，各站只給資料位置） ----------
+    // 存檔：先寫本機快取＋「還沒上傳」標記，雲端確認後才清標記（拖完馬上點 App 換頁時雲端寫入常被中斷）。
+    // 讀取：先用本機快取（不跳一下）；有未上傳標記＝本機比雲端新 → 補傳、不讓雲端舊的蓋回來。
+    const L = o.layout, MODES = ['desktop', 'phone'];
+    const LAST = L && 'clc_desk_last:' + L.cacheKey('desktop', '*');
+    const ls = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } },
+      set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} }, del: k => { try { localStorage.removeItem(k); } catch (_) {} } };
+    let layoutUnsubs = [];
+    function pushLayout(mode, map, t) {
+      const dk = L.cacheKey(mode, key) + ':dirty';
+      return L.ref(mode).set({ layout: map, updatedAt: ts() }).then(() => { if (ls.get(dk) === t) ls.del(dk); });
+    }
+    function saveLayout(mode, map) {
+      if (!key) return;
+      const t = String(Date.now()), ck = L.cacheKey(mode, key);
+      ls.set(ck, JSON.stringify(map)); ls.set(ck + ':dirty', t);
+      return pushLayout(mode, map, t);
+    }
+    function watchLayouts() {
+      layoutUnsubs.forEach(f => f()); layoutUnsubs = [];
+      if (!L || !key) return;
+      ls.set(LAST, key);
+      MODES.forEach(mode => {
+        const ck = L.cacheKey(mode, key);
+        let cached = null; try { cached = JSON.parse(ls.get(ck) || 'null'); } catch (_) {}
+        if (cached) desk.setLayout(mode, cached);
+        const dirty = ls.get(ck + ':dirty');
+        if (cached && dirty) pushLayout(mode, cached, dirty).catch(err => console.warn('桌面排列補傳失敗', err));
+        layoutUnsubs.push(L.ref(mode).onSnapshot(snap => {
+          if (snap.metadata.hasPendingWrites) return;
+          if (cached && ls.get(ck + ':dirty')) return; // 本機還有沒上傳完的新排列
+          const map = snap.exists ? snap.data().layout || null : null;
+          if (map) ls.set(ck, JSON.stringify(map));
+          desk.setLayout(mode, map);
+        }, err => { console.warn('桌面排列讀取失敗（沿用這台裝置的排列）', err); if (!cached) desk.setLayout(mode, null); }));
+      });
+    }
+    // 開頁面（還沒登入完成）先用上次登入者在這台裝置的排列，loading 畫面就是最新排列
+    if (L) { const u = ls.get(LAST); if (u) MODES.forEach(m => { try { const c = JSON.parse(ls.get(L.cacheKey(m, u)) || 'null'); if (c) desk.setLayout(m, c); } catch (_) {} }); }
 
     return { desk, addItems, start, notice, errText, isCard: id => !!cardOf(id), cardName: id => cardName(cardOf(id)) };
   };
