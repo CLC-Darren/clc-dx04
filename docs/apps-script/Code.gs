@@ -10,6 +10,9 @@
  *       信裡「✅ 直接存為預設」「✕ 不採用」由本程式的網頁應用程式（doGet／doPost）處理
  *   SR（clc-sr-portal）
  *     - sr_processIntakes：新朋友留名單後寄通知與歡迎卡（每 5 分鐘）→ 名單後台「小組」設定的通知信箱
+ *   YA＋SR 共用
+ *     - joinRequests_：有人用小組邀請連結申請加入（access_requests pending）→ 寄給勾選「接收審核 Email」的管理員（每 5 分鐘）；
+ *       沒有人勾選時寄給本程式帳號。寄過的申請記 notifiedAt，不會重寄。
  *   DX04：目前沒有寄信功能；之後新增時在 SITES 加設定、寫一個 dx_ 開頭的函式，再排進下面的排程。
  *
  * 必要條件：
@@ -61,7 +64,10 @@ function checkSetup() {
 function every5min() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;
-  try { run_('YA 測試信', ya_processMailJobs); run_('SR 新朋友通知', sr_processIntakes); }
+  try {
+    run_('YA 測試信', ya_processMailJobs); run_('SR 新朋友通知', sr_processIntakes);
+    run_('YA 加入申請', () => joinRequests_(YA)); run_('SR 加入申請', () => joinRequests_(SR));
+  }
   finally { lock.releaseLock(); }
 }
 function daily0900() { run_('YA 每日摘要', ya_dailyDigest); }
@@ -319,6 +325,24 @@ function sr_mailHtml_(d, hasCard) {
   </div>`;
 }
 
+
+// ================================================================ YA＋SR：加入申請通知
+function joinRequests_(site) {
+  const todo = runQuery_(site, 'access_requests', 'status', 'pending', 50).filter(r => !r.data.notifiedAt);
+  if (!todo.length) return;
+  const admins = runQuery_(site, 'admin_users', 'notifyReview', true, 50)
+    .filter(u => u.data.role === 'admin' && u.data.active !== false && EMAIL_RE.test(u.id)).map(u => u.id);
+  const to = admins.length ? admins : [Session.getEffectiveUser().getEmail()];
+  const url = `https://clc-dx04.pages.dev/${site.key}/admin-users.html`;
+  const rows = todo.map(r => `<li><b>${esc_(r.data.name || '未填姓名')}</b>（${esc_(r.id)}）${r.data.group ? '・' + esc_(String(r.data.group).split('-').pop()) : ''}</li>`).join('');
+  MailApp.sendEmail({
+    to: to.join(','),
+    subject: `${site.mailName}｜${todo.length} 筆加入申請待審核`,
+    htmlBody: `<p>有人用小組邀請連結申請加入：</p><ol>${rows}</ol><p><a href="${url}">打開全站設定 → 📝 待審核</a>（右上角 👑 有紅點數字）</p>`,
+    name: site.mailName
+  });
+  todo.forEach(r => patch_(r.name, { notifiedAt: new Date() }));
+}
 
 // ================================================================ Firestore REST 小工具（每個函式第一個參數是站台）
 const base_ = site => `https://firestore.googleapis.com/v1/projects/${site.projectId}/databases/(default)/documents`;

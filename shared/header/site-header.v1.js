@@ -155,6 +155,9 @@ function renderHeaderComponent() {
       #clc-header > div > div > * + * { margin-left: 0 !important; }
       #clc-header .header-btn { width: 34px !important; min-width: 34px !important; height: 34px !important; border-radius: 9px !important; font-size: 15px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; cursor: pointer; }
       #clc-header #installAppBtn { height: 34px !important; box-sizing: border-box !important; font-size: 12px !important; padding: 0 10px !important; border-radius: 9px !important; }
+      #clc-header #clcPendingBadge { position: absolute; top: -5px; right: -5px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #EF4444; color: #fff; font-size: 11px; font-weight: 700; line-height: 17px; text-align: center; box-shadow: 0 0 0 2px #090A0F; }
+      #clc-header #clcPendingMenu { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #EF4444; color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+      #clc-header #clcPendingBadge.hidden, #clc-header #clcPendingMenu.hidden { display: none; }
       #clc-header #adminActiveDot { width: 7px !important; height: 7px !important; top: 6px !important; right: 6px !important; }
       #clc-header #adminDropdown,
       #hymnPageDropdown {
@@ -230,6 +233,7 @@ function renderHeaderComponent() {
           <button id="adminLoginBtn" onclick="toggleAdminDropdown()" title="管理員登入 / 狀態" class="header-btn bg-slate-200/70 hover:bg-slate-300/70 dark:bg-white/5 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-white/10 transition relative active:scale-95">
             <span id="adminBtnIcon">🔐</span>
             <span id="adminActiveDot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="clcPendingBadge" class="hidden" title="待審核"></span>
           </button>
 
           <div id="adminDropdown" class="hidden absolute right-0 mt-2 w-56 bg-white dark:bg-[#161924] rounded-xl shadow-2xl border border-slate-200 dark:border-brand-border py-2 z-50 text-left">
@@ -241,7 +245,7 @@ function renderHeaderComponent() {
               👁️ 檢視模式
             </button>
             <a id="adminUsersLink" href="${window.CLC_PAGE_ROOT}admin-users" class="block px-4 py-2.5 text-sm sm:text-[15px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">
-              👤 權限管理
+              👤 權限管理<span id="clcPendingMenu" class="hidden"></span>
             </a>
 
 
@@ -373,12 +377,36 @@ function applyAdminState(active, email, notify = true, viewer = false, lead = nu
   const usersLink = document.getElementById('adminUsersLink');
   if (usersLink) usersLink.classList.toggle('hidden', !(window.isAdmin || window.isViewer));
   if (document.getElementById('pageMenuDropdown')) renderPageMenu();
+  clcWatchPending();
 
   if (notify) {
     window.dispatchEvent(new CustomEvent('clc-admin-changed', {
       detail: { isAdmin: window.isAdmin, isViewer: window.isViewer, isLeader: window.isLeader, canView: !!active, email: email }
     }));
   }
+}
+
+// 待審核紅點（〈02〉5-3）：Admin 登入時即時看 access_requests 裡 pending 的數量，顯示在 👑 按鈕和「權限管理」旁邊。
+let clcPendingUnsub = null, clcPendingCount = 0;
+function clcShowPending() {
+  const n = clcPendingCount, txt = n > 99 ? '99+' : String(n);
+  [['clcPendingBadge'], ['clcPendingMenu']].forEach(([id]) => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = n ? txt : ''; el.classList.toggle('hidden', !n); }
+  });
+  const dot = document.getElementById('adminActiveDot');
+  if (dot) dot.classList.toggle('hidden', !!n || !window.canViewAdmin);
+}
+function clcWatchPending() {
+  const want = !!(window.isAdmin && window.db && !window.clcGuestView);
+  if (!want) { if (clcPendingUnsub) { clcPendingUnsub(); clcPendingUnsub = null; } clcPendingCount = 0; clcShowPending(); return; }
+  if (!clcPendingUnsub) {
+    clcPendingUnsub = window.db.collection('access_requests').where('status', '==', 'pending').onSnapshot(s => {
+      clcPendingCount = s.size; clcShowPending();
+      window.dispatchEvent(new CustomEvent('clc-pending-requests', { detail: { count: s.size } }));
+    }, () => { clcPendingUnsub = null; clcPendingCount = 0; clcShowPending(); }); // 規則還沒開放（例如尚未發布）就不顯示
+  }
+  clcShowPending();
 }
 
 // 固定初始管理員（Superuser）保留為初始權限；其他管理員由 Firestore admin_users 管理。
