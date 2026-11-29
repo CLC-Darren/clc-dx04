@@ -5,7 +5,7 @@
 (function () {
   if (window.CLCSiteSnap) return;
   const KEYS = ['dx', 'ya', 'sr'], DB = 'clc_site_snap', STORE = 'snaps', MAX = 8000000;
-  const DROP = 'script, noscript, iframe, template, dialog, object, embed, #clc-site-transition, #clc-site-vt, #clc-site-enter, #clc-site-enter-css, #dx04-welcome-overlay, #clc-sso-busy, [aria-busy="true"], [data-clc-nosnap], .clc-edge-arrow, .clc-hmenu, .clc-hmenu-toast, link[rel="preload"], link[rel="modulepreload"], link[rel="manifest"], link[rel="prefetch"]';
+  const DROP = 'script, noscript, iframe, video, audio, template, dialog, object, embed, #clc-site-transition, #clc-site-vt, #clc-site-enter, #clc-site-enter-css, #dx04-welcome-overlay, #clc-sso-busy, [aria-busy="true"], [data-clc-nosnap], .clc-edge-arrow, .clc-hmenu, .clc-hmenu-toast, link[rel="preload"], link[rel="modulepreload"], link[rel="manifest"], link[rel="prefetch"]';
   const built = {};
   let dbp = null;
   try { KEYS.forEach(k => localStorage.removeItem('clc_snap_' + k)); } catch (_) {} // 清掉舊版存在 localStorage 的畫面
@@ -38,6 +38,24 @@
   function save(i, bodyCss, htmlOverflow) {
     try {
       const doc = document.documentElement.cloneNode(true);
+      // 程式動態加進去的樣式（gridstack 卡片位置、Tailwind 等用 insertRule）不在 <style> 文字裡，照實際規則寫回去
+      const live = document.querySelectorAll('style'), copy = doc.querySelectorAll('style');
+      live.forEach((el, k) => {
+        try { const rules = el.sheet && el.sheet.cssRules; if (rules && copy[k]) copy[k].textContent = Array.from(rules, r => r.cssText).join('\n'); } catch (_) {}
+      });
+      try {
+        (document.adoptedStyleSheets || []).forEach(sh => {
+          const st = document.createElement('style'); st.textContent = Array.from(sh.cssRules, r => r.cssText).join('\n');
+          (doc.querySelector('head') || doc).appendChild(st);
+        });
+      } catch (_) {}
+      // 捲動中的區塊（卡片內容、橫向清單）記下位置，假頁面打開時捲回去
+      const liveAll = document.body.querySelectorAll('*'), copyBody = doc.querySelector('body');
+      const copyAll = copyBody ? copyBody.querySelectorAll('*') : [];
+      if (copyAll.length === liveAll.length) liveAll.forEach((el, k) => {
+        if (el.scrollTop > 0) copyAll[k].setAttribute('data-clc-st', Math.round(el.scrollTop));
+        if (el.scrollLeft > 0) copyAll[k].setAttribute('data-clc-sl', Math.round(el.scrollLeft));
+      });
       doc.querySelectorAll(DROP).forEach(n => n.remove());
       doc.classList.remove('clc-site-entering');
       const body = doc.querySelector('body');
@@ -58,13 +76,19 @@
 
   const load = i => tx('readonly', s => s.get(KEYS[i])).catch(() => null);
 
+  function restoreScroll(f, s) {
+    try {
+      f.contentWindow.scrollTo(0, s.y || 0);
+      f.contentDocument.querySelectorAll('[data-clc-st],[data-clc-sl]').forEach(el => { el.scrollTop = +el.dataset.clcSt || 0; el.scrollLeft = +el.dataset.clcSl || 0; });
+    } catch (_) {}
+  }
   function makeFrame(s) {
     const f = document.createElement('iframe');
     f.className = 'clc-snap-frame';
     f.setAttribute('aria-hidden', 'true'); f.setAttribute('sandbox', 'allow-same-origin'); f.tabIndex = -1;
     f.dataset.at = String(s.at);
     f.style.cssText = `position:fixed;left:0;top:0;width:100vw;height:${innerHeight}px;border:0;margin:0;padding:0;z-index:0;pointer-events:none;visibility:hidden;background:${s.bg || 'transparent'};will-change:transform;`;
-    f.addEventListener('load', () => { try { f.contentWindow.scrollTo(0, s.y || 0); } catch (_) {} });
+    f.addEventListener('load', () => restoreScroll(f, s));
     f.srcdoc = s.html;
     f.snap = s;
     return f;

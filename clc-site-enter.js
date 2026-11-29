@@ -25,7 +25,12 @@
     const f = document.createElement('iframe');
     f.setAttribute('sandbox', 'allow-same-origin'); f.tabIndex = -1;
     f.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh;max-width:none;border:0;margin:0;padding:0;display:block;'; // 寫在元素上，各站的 iframe 樣式蓋不掉
-    f.addEventListener('load', () => { try { f.contentWindow.scrollTo(0, s.y || 0); } catch (_) {} });
+    f.addEventListener('load', () => {
+      try {
+        f.contentWindow.scrollTo(0, s.y || 0);
+        f.contentDocument.querySelectorAll('[data-clc-st],[data-clc-sl]').forEach(el => { el.scrollTop = +el.dataset.clcSt || 0; el.scrollLeft = +el.dataset.clcSl || 0; });
+      } catch (_) {}
+    });
     f.srcdoc = s.html;
     if (s.bg) cover.style.background = s.bg;
     cover.appendChild(f);
