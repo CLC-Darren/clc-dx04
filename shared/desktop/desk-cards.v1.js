@@ -6,7 +6,7 @@
 //   canEdit: () => bool,
 //   home: () => docRef,                // 卡片清單 { cards:[{id,type,title}] }（DX＝整站一份；LF＝每人一份）
 //   todos: { collection: () => colRef, db: () => firestore, access, account, orderNamespace, transcribeUrl }, // 每筆待辦一份文件
-//   seed: async () => cards | null,    // 卡片清單還不存在時第一次的內容（沒給＝defaultCards）
+//   seed: async () => cards | null | false, // 卡片清單還不存在時第一次的內容（null＝defaultCards；false＝不要建立，站台自己寫）
 //   defaultCards: [{ id, type, title }],
 //   todoClass: 'lf-todo-card',         // 待辦卡片另外加的 class（選填）
 //   saveLayout: (mode, map) => Promise,
@@ -311,8 +311,9 @@
       seeding = true;
       const account = key;
       try {
-        const list = (o.seed && await o.seed()) || (o.defaultCards || []).map(c => ({ ...c }));
-        if (key !== account) return;
+        const got = o.seed ? await o.seed() : null;
+        if (got === false || key !== account) return; // seed 回傳 false＝站台自己會建立（例如 LF 合併兩個帳號）
+        const list = got || (o.defaultCards || []).map(c => ({ ...c }));
         await o.home().set({ cards: list.filter(c => c && c.id && CARD_TYPES[c.type] && !c.hidden)
           .map(c => ({ id: String(c.id), type: c.type, title: String(c.title || '').slice(0, 30) })), createdAt: ts(), updatedAt: ts() });
       } catch (err) { notice('桌面卡片建立失敗：' + errText(err)); }
