@@ -316,7 +316,7 @@
     var ready = loadGridstack().then(function () {
       grid = GridStack.init({
         column: cols(), cellHeight: 100, margin: marg(), float: true, animate: true,
-        handle: '.dk-handle', resizable: { handles: 'n,ne,e,se,s,sw,w,nw' }
+        handle: '.dk-handle', resizable: { handles: 'ne,e,se,s,sw,w,nw' } // 不用上緣 n：它整條蓋在卡片頂端小橫條（拖曳把手）上，會拉不動
       }, root);
       root.style.setProperty('--dk-m', marg() + 'px');
       // 拖曳時最多只能放到「目前最下面一排」再往下 2 排；要更下面就再拖一次（手機、電腦都一樣）。新增的卡片不受限制。
@@ -397,7 +397,7 @@
           cur.opt = o; return;
         }
         items.set(id, { type: o.type || 'app', content: content, opt: o, el: null }); order.push(id);
-        if (grid) { var m = currentMap(); add(id, m.__order ? null : m[id]); }
+        if (grid) { var m = currentMap(); add(id, m.__order ? null : m[id]); if (!m[id]) queueSave(); } // 新加入（還沒有位置紀錄）的：放好就存，重新整理才不會跑位
       },
       drop: function (id) {
         var o = items.get(id); if (!o) return;
