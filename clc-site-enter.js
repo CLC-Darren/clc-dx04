@@ -1,5 +1,5 @@
 // 左右滑換站進來的新頁：在 <head> 同步載入（DX 首頁直接引用，YA／SR 由 _worker.js 插入）。
-// 只有剛從別站滑過來時才作用：先蓋上這一站上次的畫面＋旋轉圖示、把真頁面藏起來，
+// 只有剛從別站滑過來時才作用：先蓋上這一站上次的畫面＋共用經文等待（verse-wait.js）、把真頁面藏起來，
 // 等 App、圖片都長好、畫面穩定了，再淡出蓋板露出真頁面。平常開頁面時什麼都不做。
 (function () {
   let info = null;
@@ -11,27 +11,40 @@
   st.id = 'clc-site-enter-css';
   st.textContent = '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}' +
     'html.clc-site-entering body{visibility:hidden!important}' +
-    '#clc-site-enter{position:fixed;inset:0;z-index:2147483646;pointer-events:none;transition:opacity .25s ease-out;}' +
-    '#clc-site-enter iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}' +
-    '@keyframes clc-site-spin{to{transform:rotate(360deg)}}' +
-    '#clc-site-enter .clc-site-spin{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);}' +
-    '#clc-site-enter .clc-site-spin::after{content:"";width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:clc-site-spin .8s linear infinite;}';
+    'html.clc-site-entering #clc-sso-busy{visibility:visible!important}' + // 經文等待在 body 裡，要露出來、疊在蓋板上
+    '#clc-site-enter{position:fixed;inset:0;z-index:2147483645;pointer-events:none;transition:opacity .25s ease-out;}' +
+    '';
   (document.head || d).appendChild(st);
 
   const cover = document.createElement('div');
   cover.id = 'clc-site-enter';
-  cover.setAttribute('role', 'status'); cover.setAttribute('aria-label', '載入中');
+  cover.setAttribute('aria-hidden', 'true');
   cover.style.background = info.bg || (d.classList.contains('dark') ? '#0f1117' : '#f5f6f8');
-  if (info.html) {
+  function addShot(s) {
+    if (!s || !s.html || !cover.isConnected) return;
     const f = document.createElement('iframe');
-    f.setAttribute('aria-hidden', 'true'); f.setAttribute('sandbox', 'allow-same-origin'); f.tabIndex = -1;
-    f.addEventListener('load', () => { try { f.contentWindow.scrollTo(0, info.y || 0); } catch (_) {} });
-    f.srcdoc = info.html;
+    f.setAttribute('sandbox', 'allow-same-origin'); f.tabIndex = -1;
+    f.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh;max-width:none;border:0;margin:0;padding:0;display:block;'; // 寫在元素上，各站的 iframe 樣式蓋不掉
+    f.addEventListener('load', () => { try { f.contentWindow.scrollTo(0, s.y || 0); } catch (_) {} });
+    f.srcdoc = s.html;
+    if (s.bg) cover.style.background = s.bg;
     cover.appendChild(f);
   }
-  const spin = document.createElement('span'); spin.className = 'clc-site-spin';
-  cover.appendChild(spin);
   d.appendChild(cover);
+  if (info.html) addShot(info);
+  else { // 上一頁沒帶畫面過來：自己從 IndexedDB 讀（clc-site-snap.js 存的）
+    try {
+      const key = /^\/ya(\/|$)/.test(location.pathname) ? 'ya' : /^\/sr(\/|$)/.test(location.pathname) ? 'sr' : 'dx';
+      const r = indexedDB.open('clc_site_snap', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('snaps');
+      r.onsuccess = () => { try { const g = r.result.transaction('snaps').objectStore('snaps').get(key); g.onsuccess = () => { addShot(g.result); r.result.close(); }; } catch (_) {} };
+    } catch (_) {}
+  }
+  let doneWait = null; // 共用經文等待（verse-wait.js）：和頁面自己的等待共用同一個，不會疊兩層
+  function startWait() {
+    const go = () => { if (cover.isConnected && window.clcVerseWait) doneWait = window.clcVerseWait({ timeout: 0 }); };
+    if (window.clcVerseWait) go(); else import('/verse-wait.js?v=2').then(go, () => {});
+  }
 
   // 畫面穩定＝頁面載完、沒有登入鎖、畫面上的圖片都載好、0.4 秒內沒有新增或改變內容。最多等 6 秒。
   const start = Date.now();
@@ -43,6 +56,7 @@
   });
   function finish() {
     if (mo) mo.disconnect();
+    if (doneWait) doneWait();
     d.classList.remove('clc-site-entering');
     cover.style.opacity = '0';
     setTimeout(() => { cover.remove(); st.remove(); }, 300);
@@ -56,6 +70,7 @@
     mo = new MutationObserver(() => { last = Date.now(); });
     mo.observe(document.body, { childList: true, subtree: true, characterData: true });
     last = Date.now();
+    startWait();
     tick();
   }
   if (document.body) begin(); else document.addEventListener('DOMContentLoaded', begin, { once: true });

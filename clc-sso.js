@@ -386,7 +386,7 @@
   function installSiteSwipe() {
     if (window.top !== window || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129c'; s.async = true; document.head.appendChild(s);
+      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129d'; s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     const dirtyForms = new Set();
@@ -424,23 +424,19 @@
     // 真的頁面載好後淡入取代（支援跨頁轉場的瀏覽器）。沒存過畫面時，用該站名稱＋底色頂替。
     const snap = () => window.CLCSiteSnap;
     const neighbors = () => [(currentSite() + 1) % 3, (currentSite() + 2) % 3];
-    let warmed = false;
+    let warmed = false, warmTries = 0;
     function warm() { // 先把左右兩站的假頁面排版好（只做一次），滑的時候才不會空白
-      if (warmed || !snap() || navigating || !isHome() || !window.isSuperuser) return;
+      if (warmed || navigating || !isHome()) return;
+      if (!snap() || !window.isSuperuser) { // 登入權限通常晚一點才確定：每 0.5 秒再試，最多 20 秒
+        if (++warmTries <= 40) setTimeout(warm, 500);
+        return;
+      }
       warmed = true;
       neighbors().forEach(i => snap().frame(i));
     }
     function saveSelf() {
       if (!snap() || navigating || visual || !isHome() || !window.isSuperuser || document.documentElement.classList.contains('dx-locked')) return;
       snap().save(currentSite());
-    }
-    if (!document.getElementById('clc-site-swipe-css')) {
-      const st = document.createElement('style'); st.id = 'clc-site-swipe-css';
-      st.textContent = '@keyframes clc-site-spin{to{transform:rotate(360deg)}}' +
-        '#clc-site-transition .clc-site-spin{width:54px;height:54px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .2s .15s;}' +
-        '#clc-site-transition .clc-site-spin::after{content:"";width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;animation:clc-site-spin .8s linear infinite;}' +
-        '#clc-site-transition.is-loading .clc-site-spin{opacity:1;}';
-      document.head.appendChild(st);
     }
     function setParts(t) { visual.parts.forEach(el => { el.style.transform = t; }); }
     function makeVisual(dx) {
@@ -452,16 +448,16 @@
       const dark = document.documentElement.classList.contains('dark') || (!document.documentElement.classList.contains('light') && matchMedia('(prefers-color-scheme: dark)').matches);
       const frame = snap() ? snap().ready(next) : null;
       layer.id = 'clc-site-transition';
-      layer.setAttribute('role', 'status'); layer.setAttribute('aria-live', 'polite'); layer.setAttribute('aria-label', labels[next] + ' 載入中');
-      layer.style.cssText = 'position:fixed;inset:0;z-index:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:Arial,sans-serif;pointer-events:none;will-change:transform;' +
-        (frame ? 'background:transparent;' : `background:${dark ? '#0f1117' : '#f5f6f8'};color:${dark ? '#fff' : '#0f172a'};`);
-      if (!frame) {
-        const title = document.createElement('strong'); title.textContent = labels[next];
-        title.style.cssText = 'font-size:52px;letter-spacing:.08em;';
-        layer.appendChild(title);
-      }
-      const spin = document.createElement('span'); spin.className = 'clc-site-spin';
-      layer.appendChild(spin);
+      layer.setAttribute('aria-hidden', 'true');
+      // 只是底色；假頁面（iframe）疊在下面。還沒排版好的話，好了就補上
+      layer.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;will-change:transform;' +
+        (frame ? 'background:transparent;' : `background:${dark ? '#0f1117' : '#f5f6f8'};`);
+      if (!frame && snap()) snap().frame(next).then(f => {
+        if (!f || !visual || visual.layer !== layer || visual.frame) return;
+        visual.frame = f; visual.parts.unshift(f);
+        f.style.transition = layer.style.transition; f.style.transform = layer.style.transform; f.style.visibility = 'visible';
+        layer.style.background = 'transparent';
+      });
       visual = { layer, frame, next, parts: frame ? [frame, layer] : [layer], css: prev ? prev.css : { transform:body.style.transform, transition:body.style.transition, position:body.style.position, zIndex:body.style.zIndex, willChange:body.style.willChange }, overflow: prev ? prev.overflow : document.documentElement.style.overflowX };
       document.documentElement.appendChild(layer);
       if (frame) { frame.style.transition = 'none'; frame.style.visibility = 'visible'; }
@@ -541,7 +537,6 @@
       visual.parts.forEach(el => { el.style.transition = transition; });
       document.body.style.transform = `translate3d(${dx < 0 ? -innerWidth : innerWidth}px,0,0)`;
       setParts('translate3d(0,0,0)');
-      visual.layer.classList.add('is-loading'); // 載入超過 0.15 秒才淡淡出現旋轉圖示
       if (!reduced) setViewTransition(true); // 新頁準備好之前舊畫面留著，好了再淡入
       setTimeout(() => { location.assign(withEntry(routes[next])); }, reduced ? 0 : 210);
     }
