@@ -4,7 +4,7 @@
     /ya/*  → https://clc-ya-portal.pages.dev/*
     /sr/*  → https://clc-sr-portal.pages.dev/*
     /api/site-info → 讀取任一網站的名稱與 App 圖示（見下方）
-    /api/yt-search → YouTube 搜歌（金鑰 YT_API_KEY_LF／YT_API_KEY_YA）
+    /api/yt-search → YouTube 搜歌（金鑰 YT_API_KEY_LF／YT_API_KEY_YA，快取 KV 繫結 YT_CACHE＝namespace yt-cache）
     其他   → DX04 自己的靜態檔
   轉送時會拿掉 /ya、/sr 前綴，分站自己的 _worker.js（/api/...）不用修改。
   新增分站時，在這裡登記代理網址，並在 clc-sso.js 的 SITES 登記層級。
