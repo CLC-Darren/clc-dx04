@@ -31,7 +31,7 @@
   };
   var MAX_SEC = 600, DRAFT = 'clc_dump_draft';
   var CAN_REC = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && root.MediaRecorder);
-  var lastRect = null, panel = null, o = {}, rec = null, chunks = [], clip = null, audio = null, tag = '', timer = 0, started = 0, busy = false;
+  var lastRect = null, panel = null, o = {}, rec = null, chunks = [], clip = null, audio = null, tag = '', timer = 0, started = 0, busy = false, mood = '';
 
   function $(s) { return panel.querySelector(s); }
   function store(v) { try { if (v) localStorage.setItem(DRAFT, v); else localStorage.removeItem(DRAFT); } catch (_) {} }
@@ -99,6 +99,9 @@
     r.setAttribute('aria-label', rec ? '停止錄音' : '開始錄音'); r.title = r.getAttribute('aria-label');
     $('[data-a="play"]').innerHTML = audio && !audio.paused ? I.pause : I.play;
     panel.classList.toggle('bd-recording', !!rec);
+    // PINKY-L 表情：錄音中說話閃動、上傳中瞇眼想、存好了開心
+    var an = o.anchor, m = rec ? 'talk' : busy ? 'think' : '';
+    if (an && an.setTalking && m !== mood) { an.setTalking(m === 'talk'); if (m === 'think') an.emote('think', 60000); else if (mood === 'think') an.emote(m ? 'neutral' : 'curious', 600); mood = m; }
     var st = $('.bd-status');
     if (busy) st.textContent = clip ? '上傳中，AI 轉文字…' : '存檔中…';
     else if (rec) st.textContent = '錄音中 ' + mmss(sec) + (sec > MAX_SEC - 60 ? '（最多 10 分鐘）' : '');
@@ -156,6 +159,7 @@
       .then(function (d) {
         if (!d.ok) throw new Error(d.error || '存檔失敗');
         setClip(null); $('.bd-text').value = ''; store(''); tag = '';
+        if (o.anchor && o.anchor.emote) setTimeout(function () { o.anchor.emote('happy', 2200); }, 0);
         toast('已存進收件匣' + (d.title ? '：' + d.title : '') + (d.full ? '（本月錄音已滿，只存文字）' : ''));
       })
       .catch(function (e) { toast((e && e.message) || '存檔失敗，請再試一次'); })

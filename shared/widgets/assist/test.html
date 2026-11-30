@@ -13,12 +13,12 @@
 </head>
 <body>
 <h1 style="font-size:18px">小助理鈕測試頁</h1>
-<p>點左下的半圓鈕。手機按住 0.3 秒可以拖，電腦直接拖，放開會吸到最近的邊。拖的時候預設位置有虛線圓框，拖回框附近放開就還原。</p>
+<p>點左下探頭的 PINKY-L。手機按住 0.3 秒可以拖，電腦直接拖，放開會吸到最近的邊。拖的時候預設位置有虛線圓框，拖回框附近放開就還原。</p>
 <label><input type="checkbox" id="music" checked> 有 🎵 音樂（取消＝只剩 🏠，點一下直接執行）</label>
-<label><input type="checkbox" id="playing"> 播放中（圓鈕顯示音波）</label>
+<label><input type="checkbox" id="playing"> 播放中（EVE 跟著節奏點頭）</label>
 <p id="log"></p>
 <div class="msgr" title="Messenger（模擬）"></div>
-<script src="assist-bubble.v1.js?v=1"></script>
+<script src="assist-bubble.v1.js?v=4"></script>
 <script>
   const SV = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
   const log = t => document.getElementById('log').textContent = new Date().toLocaleTimeString() + '：' + t;
