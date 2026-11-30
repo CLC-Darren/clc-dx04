@@ -1,5 +1,5 @@
 // 從 LinFamily 點進來（網址帶 ?lfhome=…）時，顯示「小助理鈕」（共用 shared/widgets/assist），裡面有 🏠 回 LinFamily 主畫面。同一個分頁內切頁、切分站都會保留。
-// 選單固定有 🏠 和 🎵：🎵 回 LF 打開播放器（clc-dx04 上會把目前這頁開在 LF 外殼框裡，聽歌時可以繼續用這頁）。按住 0.3 秒（電腦直接拖）可拖動。Worker 自動插入各站 HTML。
+// 選單固定有 🏠 和 🎵（有 Brain Dump 權限的人多一顆 🎙️，回 LF 打開；權限由 LF 的 js/lf-dump.js 記在 clc_dump_ok）：🎵 回 LF 打開播放器（clc-dx04 上會把目前這頁開在 LF 外殼框裡，聽歌時可以繼續用這頁）。按住 0.3 秒（電腦直接拖）可拖動。Worker 自動插入各站 HTML。
 (function () {
   var script = document.currentScript;
   var configuredHome = script && script.getAttribute('data-home');
@@ -43,8 +43,12 @@
     if (u.origin === location.origin) u.searchParams.set('app', location.href);
     return u.href;
   }
+  var MIC = HOME.replace(/<path[\s\S]*<\/svg>$/, '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/></svg>');
+  function canDump() { try { var m = JSON.parse(localStorage.getItem('clc_dump_ok') || 'null'); return !!(m && m.t > Date.now() - 864e5); } catch (_) { return false; } }
   function add() {
-    CLCAssist.get({ key: configuredKey || 'clc_assist' })
+    var ab = CLCAssist.get({ key: configuredKey || 'clc_assist' });
+    if (canDump()) ab.add({ id: 'dump', order: 2, label: 'Brain Dump', icon: MIC, onSelect: function () { var u = new URL(home, location.href); u.searchParams.set('dump', '1'); location.href = u.href; } });
+    ab
       .add({ id: 'home', order: 0, label: '回 LinFamily 主畫面', icon: HOME, onSelect: function () { location.href = home; } })
       .add({ id: 'music', order: 1, label: '音樂', icon: NOTE, onSelect: function () { location.href = musicUrl(); } });
   }

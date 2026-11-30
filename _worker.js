@@ -83,7 +83,7 @@ function injectSso(res, key) {
 }
 
 // 從 LinFamily 點進來時顯示淡淡的圓形 🏠 回首頁鈕（DX04 本身與各分站的 HTML 都插入）。
-const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=16" defer></script>';
+const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=17" defer></script>';
 function injectLfBack(res) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
@@ -382,22 +382,25 @@ async function handleTranscribe(request, env) {
     '5. 只輸出整理後的待辦內容本身，不要加引號、不要加前綴說明、不要換行。若完全聽不到語音內容，請回傳空字串。'
   ].join('\n');
 
-  const reqBody = JSON.stringify({
-    contents: [{
-      parts: [
-        { inlineData: { mimeType: rawMime || 'audio/webm', data: audioBase64 } },
-        { text: prompt }
-      ]
-    }],
-    generationConfig: {
-      temperature: 0.1,
-      // Gemini 3 系列會先「思考」再回答，思考也算在輸出額度裡；額度太小會只剩空白回應
-      maxOutputTokens: 2048
-    }
-  });
+  const r = await geminiAudio(apiKey, audioBase64, rawMime, prompt, { timeout: 20000 });
+  if (!r.ok) return json({ ok: false, error: r.error }, 502);
+  return json({ ok: true, text: r.text.replace(/[\r\n]+/g, ' ').trim(), model: r.model });
+}
 
-  // 主力模型遇尖峰滿載時自動切換備援模型重試
-  // 3.8 Flash-Lite 沒有一般版（只有 TTS 版），備援改用 3.5 Flash-Lite 與 2.5 Flash
+/* Gemini 聽錄音：主力模型遇尖峰滿載時自動切換備援模型重試。/api/transcribe 和 /api/dump 共用。
+   3.8 Flash-Lite 沒有一般版（只有 TTS 版），備援改用 3.5 Flash-Lite 與 2.5 Flash。
+   → { ok, text, model } 或 { ok:false, error } */
+async function geminiAudio(apiKey, audioBase64, mime, prompt, opt = {}) {
+  const generationConfig = {
+    temperature: 0.1,
+    // Gemini 3 系列會先「思考」再回答，思考也算在輸出額度裡；額度太小會只剩空白回應
+    maxOutputTokens: opt.maxTokens || 2048
+  };
+  if (opt.json) generationConfig.responseMimeType = 'application/json';
+  const reqBody = JSON.stringify({
+    contents: [{ parts: [{ inlineData: { mimeType: mime || 'audio/webm', data: audioBase64 } }, { text: prompt }] }],
+    generationConfig
+  });
   const models = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
   let lastError = '連線 Gemini 服務失敗，請稍後再試';
   const errors = [];
@@ -405,9 +408,9 @@ async function handleTranscribe(request, env) {
   for (let i = 0; i < models.length; i++) {
     if (i > 0) await new Promise(r => setTimeout(r, 400));
     try {
-      // 每個模型最多等 20 秒，避免畫面一直停在「AI 判讀中」
+      // 每個模型限時，避免畫面一直停在「AI 判讀中」
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 20000);
+      const timer = setTimeout(() => ctrl.abort(), opt.timeout || 20000);
       let geminiRes;
       try {
         geminiRes = await fetch(
@@ -429,14 +432,14 @@ async function handleTranscribe(request, env) {
         if (geminiRes.status === 404 || geminiRes.status === 429 || geminiRes.status === 503 || /high demand|overloaded|try again|not found/i.test(msg)) {
           continue;
         }
-        return json({ ok: false, error: lastError }, 502);
+        return { ok: false, error: lastError };
       }
 
       const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
-      const text = parts.filter(p => !p.thought).map(p => p.text || '').join('').replace(/[\r\n]+/g, ' ').trim();
+      const text = parts.filter(p => !p.thought).map(p => p.text || '').join('').trim();
       const reason = data && data.candidates && data.candidates[0] && data.candidates[0].finishReason;
       if (!text && reason && reason !== 'STOP') { lastError = 'Gemini 沒有回傳內容（' + reason + '）'; errors.push(models[i] + '：' + reason); continue; }
-      return json({ ok: true, text, model: models[i] });
+      return { ok: true, text, model: models[i] };
     } catch (err) {
       lastError = err && err.name === 'AbortError' ? 'Gemini 回應逾時（' + models[i] + '），請再試一次' : '連線 Gemini 服務失敗，請稍後再試';
       errors.push(models[i] + '：' + (err && err.name === 'AbortError' ? '逾時' : '連線失敗'));
@@ -444,7 +447,7 @@ async function handleTranscribe(request, env) {
   }
 
   // 全部失敗時，把每個模型的原因都列出來，方便判斷
-  return json({ ok: false, error: errors.length ? 'Gemini 辨識失敗｜' + errors.join('｜') : lastError }, 502);
+  return { ok: false, error: errors.length ? 'Gemini 辨識失敗｜' + errors.join('｜') : lastError };
 }
 
 /* ---------- /api/yt-search：YouTube 搜歌（LF 播放器、YA 歌名推薦） ----------
@@ -483,6 +486,127 @@ async function handleYtSearch(request, env, ctx) {
   return json({ items });
 }
 
+/* ---------- /api/dump：Brain Dump 收件匣（小助理鈕 🎙️，共用 shared/widgets/dump） ----------
+   POST { idToken, text, tag, audio(base64), mimeType }（只帶 idToken＋probe:true＝問有沒有權限）：只限 LF 登入、email 在變數 DUMP_EMAILS（逗號分隔）裡的人。
+   錄音存 R2（繫結 DUMP_BUCKET，原音為準），Gemini 轉文字＋分類，寫一行進 ideas-incubator 的 INBOX.md「待整理」（密碼變數 GH_INBOX_TOKEN）。
+   和 Pinky 語音助理共用同一個收件匣。
+   GET /api/dump/audio/<key>：播放錄音（key 是隨機長字串，只出現在私人 repo 的收件匣）。 */
+const DUMP_ORIGINS = ['https://clc-dx04.pages.dev', 'https://linfamily.pages.dev'];
+const DUMP_FB = 'linfamily-31cb6';
+const DUMP_REPO = 'DX04L/ideas-incubator', DUMP_FILE = 'INBOX.md';
+const DUMP_MONTH_MAX = 300;
+const DUMP_TAGS = { devotion: '靈修', idea: '想法／待辦' };
+const DUMP_PROMPT = [
+  '你是我的語音筆記轉寫助手。請聽這段錄音，只輸出 JSON：{"title":"","tag":"","text":"","todos":[]}',
+  'text：逐字稿，台灣繁體中文，去掉「嗯、啊、那個」等贅字；我中途改口時只保留改過的內容；不要摘要，也不要刪掉想法。',
+  'tag：只能是 "devotion"（讀經、禱告、講道、信仰感想）、"idea"（專案、網站、生活點子、待辦）或 ""（不確定）。',
+  'title：15 字以內的一行標題。todos：明確的待辦，每項一句；沒有就空陣列。聽不到內容就全部留空。'
+].join('\n');
+const dumpB64 = {
+  bytes: s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)),
+  enc: s => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(b); }
+};
+
+let dumpKeys = null; // Google 公鑰快取（驗 Firebase 登入）
+async function dumpVerify(idToken, allow) {
+  const [h, p, sig] = String(idToken || '').split('.');
+  if (!sig || !allow.length) return null;
+  const url64 = s => dumpB64.bytes(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  let head, claims;
+  try { head = JSON.parse(new TextDecoder().decode(url64(h))); claims = JSON.parse(new TextDecoder().decode(url64(p))); } catch (_) { return null; }
+  const now = Date.now() / 1000;
+  if (head.alg !== 'RS256' || claims.aud !== DUMP_FB || claims.iss !== 'https://securetoken.google.com/' + DUMP_FB || !(claims.exp > now) || !(claims.iat < now + 300)) return null;
+  if (!dumpKeys || dumpKeys.exp < Date.now()) {
+    const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+    dumpKeys = { keys: (await r.json()).keys || [], exp: Date.now() + 3600000 };
+  }
+  const jwk = dumpKeys.keys.find(k => k.kid === head.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, url64(sig), new TextEncoder().encode(h + '.' + p));
+  const email = String(claims.email || '').toLowerCase();
+  return ok && claims.email_verified && allow.includes(email) ? email : null;
+}
+
+// 在 INBOX.md 的「## 待整理」下面加一行；同時有別的改動（409）就重讀再試一次
+async function dumpAppend(token, line) {
+  const api = 'https://api.github.com/repos/' + DUMP_REPO + '/contents/' + DUMP_FILE;
+  const gh = { authorization: 'Bearer ' + token, accept: 'application/vnd.github+json', 'user-agent': 'clc-dx04-worker' };
+  for (let i = 0; i < 2; i++) {
+    const g = await fetch(api, { headers: gh });
+    if (!g.ok) return 'GitHub 讀取失敗（' + g.status + '）';
+    const f = await g.json(), md = new TextDecoder().decode(dumpB64.bytes(f.content));
+    const m = md.match(/^## 待整理[^\n]*\n/m);
+    const out = m ? md.slice(0, m.index + m[0].length) + line + '\n' + md.slice(m.index + m[0].length) : md.replace(/\n*$/, '\n\n## 待整理\n' + line + '\n');
+    const put = await fetch(api, { method: 'PUT', headers: gh, body: JSON.stringify({ message: 'Brain Dump 收件', content: dumpB64.enc(out), sha: f.sha }) });
+    if (put.ok) return '';
+    if (put.status !== 409) return 'GitHub 寫入失敗（' + put.status + '）';
+  }
+  return 'GitHub 寫入衝突，請再試一次';
+}
+
+async function handleDump(request, env, url) {
+  const origin = request.headers.get('Origin') || '';
+  const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'vary': 'Origin' };
+  if (DUMP_ORIGINS.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type' } });
+
+  if (url.pathname.startsWith('/api/dump/audio/')) { // 播放錄音
+    const key = url.pathname.slice('/api/dump/audio/'.length);
+    if (!/^\d{4}-\d{2}\/[a-f0-9-]{36}\.(webm|ogg|m4a|wav)$/.test(key) || !env.DUMP_BUCKET) return new Response('Not found', { status: 404 });
+    const obj = await env.DUMP_BUCKET.get(key);
+    if (!obj) return new Response('Not found', { status: 404 });
+    return new Response(obj.body, { headers: { 'content-type': (obj.httpMetadata && obj.httpMetadata.contentType) || 'audio/webm', 'cache-control': 'private, max-age=86400' } });
+  }
+  if (request.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
+  if (!DUMP_ORIGINS.includes(origin)) return json({ ok: false, error: 'forbidden' }, 403);
+
+  let b;
+  try { b = await request.json(); } catch (_) { return json({ ok: false, error: '無效的請求格式' }, 400); }
+  const allow = String(env.DUMP_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
+  const who = await dumpVerify(b.idToken, allow).catch(() => null);
+  if (!who) return json({ ok: false, error: '沒有 Brain Dump 權限' }, 403);
+  if (b.probe) return json({ ok: true }); // 小助理鈕問「這個人要不要顯示 🎙️」
+  if (!env.GH_INBOX_TOKEN) return json({ ok: false, error: '尚未在 Cloudflare 設定 GH_INBOX_TOKEN' }, 500);
+
+  const audio = String(b.audio || '').trim(), typed = String(b.text || '').trim().slice(0, 20000);
+  if (!audio && !typed) return json({ ok: false, error: '沒有內容' }, 400);
+  if (audio.length > 14 * 1024 * 1024) return json({ ok: false, error: '錄音太長（上限約 10 分鐘）' }, 413);
+  let tag = DUMP_TAGS[b.tag] ? b.tag : '', title = '', text = '', todos = [], link = '', full = false;
+  const tw = new Date(Date.now() + 8 * 3600000).toISOString(); // 台灣時間
+
+  if (audio) {
+    if (!env.DUMP_BUCKET) return json({ ok: false, error: '尚未在 Cloudflare 繫結 R2（DUMP_BUCKET）' }, 500);
+    if (!env.GEMINI_API_KEY) return json({ ok: false, error: '尚未在 Cloudflare 設定 GEMINI_API_KEY' }, 500);
+    const mime = String(b.mimeType || 'audio/webm').split(';')[0].trim();
+    const ext = { 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/wav': 'wav' }[mime] || 'webm';
+    // 停止鍵：每月最多存 DUMP_MONTH_MAX 段錄音（約 1.5GB，永遠在 R2 免費 10GB 內）；超過就只轉文字、不存原檔
+    const month = tw.slice(0, 7) + '/', listed = await env.DUMP_BUCKET.list({ prefix: month, limit: DUMP_MONTH_MAX });
+    if (listed.objects.length < DUMP_MONTH_MAX) {
+      const key = month + crypto.randomUUID() + '.' + ext;
+      await env.DUMP_BUCKET.put(key, dumpB64.bytes(audio), { httpMetadata: { contentType: mime } });
+      link = url.origin + '/api/dump/audio/' + key;
+    } else full = true;
+    const r = await geminiAudio(env.GEMINI_API_KEY, audio, mime, DUMP_PROMPT, { json: true, timeout: 60000, maxTokens: 8192 });
+    if (r.ok) {
+      try {
+        const o = JSON.parse(r.text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+        title = String(o.title || ''); text = String(o.text || ''); todos = Array.isArray(o.todos) ? o.todos.map(String).filter(Boolean) : [];
+        if (!tag && DUMP_TAGS[o.tag]) tag = o.tag;
+      } catch (_) { text = r.text; }
+    } else text = '（轉文字失敗，請聽錄音）';
+  }
+
+  const one = s => String(s).replace(/\s*[\r\n]+\s*/g, ' ／ ').trim();
+  const body = [typed, text].filter(Boolean).map(one).join(' ／ ');
+  const line = '- 🎙️ ' + tw.slice(0, 16).replace('T', ' ') + '｜' + (DUMP_TAGS[tag] || '未分類') + '｜' + (title ? '**' + one(title) + '**：' : '') + body +
+    (todos.length ? ' ／ 待辦：' + todos.map(one).join('；') : '') + (link ? ' [錄音](' + link + ')' : full ? '（本月錄音已滿 ' + DUMP_MONTH_MAX + ' 段，沒存原音）' : '');
+  const err = await dumpAppend(env.GH_INBOX_TOKEN, line);
+  if (err) return json({ ok: false, error: err, audioSaved: !!link }, 502);
+  return json({ ok: true, title: one(title || body).slice(0, 20), tag, full });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -490,6 +614,7 @@ export default {
     if (url.pathname === '/api/site-info') return handleSiteInfo(request, ctx);
     if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
     if (url.pathname === '/api/yt-search') return handleYtSearch(request, env, ctx);
+    if (url.pathname === '/api/dump' || url.pathname.startsWith('/api/dump/')) return handleDump(request, env, url);
     const site = matchSite(url.pathname);
 
     if (site) {
