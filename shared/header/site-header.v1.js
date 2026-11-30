@@ -151,6 +151,9 @@ function renderHeaderComponent() {
       #clc-header #siteSwitcher { top: 100%; width: 180px; margin-top: 7.5px; padding: 6px 0; border-radius: 11.25px; z-index: 100; }
       #clc-header #siteSwitcher a { display: block; padding: 9px 15px; font-size: 13.5px; font-weight: 700; }
       #clc-header .logo-badge { font-size: 13.5px !important; height: 34px !important; line-height: 34px !important; box-sizing: border-box !important; padding: 0 12px !important; border-radius: 9px !important; font-weight: 800 !important; background: #007E8A; color: white; display: inline-flex; align-items: center; text-decoration: none; letter-spacing: .05em; }
+      /* Logo＝從上緣垂下來的標籤（2026-11-30）：上面貼齊、下面圓角，底下留 10px */
+      #clc-header #clcLogoWrap { align-self: flex-start !important; }
+      #clc-header .logo-badge { height: 36px !important; line-height: 36px !important; border-radius: 0 0 10px 10px !important; padding: 0 14px !important; letter-spacing: .08em; }
       #clc-header > div > div { gap: 6px !important; display: flex !important; align-items: center !important; }
       #clc-header > div > div > * + * { margin-left: 0 !important; }
       #clc-header .header-btn { width: 34px !important; min-width: 34px !important; height: 34px !important; border-radius: 9px !important; font-size: 15px !important; padding: 0 !important; display: inline-flex !important; align-items: center !important; justify-content: center !important; cursor: pointer; }
@@ -187,7 +190,7 @@ function renderHeaderComponent() {
       }
       @media (min-width: 640px) {
         #clc-header > div { height: 48px !important; min-height: 48px !important; padding: 0 20px !important; }
-        #clc-header .logo-badge { font-size: 14px !important; height: 36px !important; line-height: 36px !important; padding: 0 14px !important; border-radius: 10px !important; }
+        #clc-header .logo-badge { font-size: 14px !important; height: 38px !important; line-height: 38px !important; padding: 0 16px !important; border-radius: 0 0 11px 11px !important; }
         #clc-header .header-btn { width: 36px !important; min-width: 36px !important; height: 36px !important; border-radius: 10px !important; font-size: 16px !important; }
         #clc-header #installAppBtn { height: 36px !important; font-size: 13px !important; padding: 0 12px !important; border-radius: 10px !important; }
         #clc-header #adminDropdown > a,
