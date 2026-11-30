@@ -460,8 +460,11 @@ async function handleYtSearch(request, env, ctx) {
   if (!q) return json({ items: [] });
   const key = site === 'ya' ? (env.YT_API_KEY_YA || env.YT_API_KEY_LF) : env.YT_API_KEY_LF;
   if (!key) return json({ error: 'no-key' }, 503);
+  // 快取：有綁 KV（YT_CACHE）就存 KV，跨地區、確定有效；沒有就用 Cache API（pages.dev 網域上可能不生效）
+  const kvKey = site + ':' + q.toLowerCase();
   const cache = caches.default;
   const cacheKey = new Request(u.origin + '/api/yt-search?v=1&site=' + site + '&q=' + encodeURIComponent(q.toLowerCase()));
+  if (env.YT_CACHE) { const v = await env.YT_CACHE.get(kvKey, 'json'); if (v) return json(v); }
   const hit = await cache.match(cacheKey);
   if (hit) return json(await hit.json());
   const api = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=5&regionCode=TW&q=' +
@@ -471,6 +474,7 @@ async function handleYtSearch(request, env, ctx) {
   const dec = t => String(t || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
   const items = ((await r.json()).items || []).filter(it => it.id && it.id.videoId)
     .map(it => ({ id: it.id.videoId, title: dec(it.snippet.title), channel: dec(it.snippet.channelTitle) }));
+  if (env.YT_CACHE) ctx.waitUntil(env.YT_CACHE.put(kvKey, JSON.stringify({ items }), { expirationTtl: 2592000 }));
   ctx.waitUntil(cache.put(cacheKey, new Response(JSON.stringify({ items }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=2592000' } })));
   return json({ items });
 }

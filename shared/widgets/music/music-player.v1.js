@@ -194,7 +194,10 @@
         $('.mp-items').innerHTML = list.map(function (v) {
           return '<li data-yt="' + esc(v.id) + '" data-title="' + esc(v.title) + '"><img src="' + CLCMusicLists.thumb(v.id) + '" alt=""><span>' + esc(v.title) + '</span><button data-a="add" aria-label="加入">' + I.plus + '</button></li>';
         }).join('');
-      }).catch(function () { say('搜尋暫時不能用，請改貼網址'); });
+      }).catch(function (e) {
+        var m = String(e && e.message || '');
+        say(m === '429' ? '今天的搜尋次數用完了，請改貼網址' : m === '503' ? '搜尋還沒設定好（金鑰），請改貼網址' : m === '403' ? '這個網址不能用搜尋' : '搜尋暫時不能用（' + (m || '連線失敗') + '），請改貼網址');
+      });
     }
 
     panel.addEventListener('click', function (e) {
