@@ -78,8 +78,9 @@
     });
     document.addEventListener('pointerdown', function (e) {
       if (!panel.classList.contains('mp-open')) return;
-      var t = e.target, a = o.anchor && o.anchor.el;
-      if (panel.contains(t) || (a && a.contains(t)) || (t.closest && t.closest('.cab-item'))) return;
+      // 和音樂一樣：連小助理鈕本身也算外面（拖鈕換邊時先收起，下次打開才會從新的那一側出來）
+      var t = e.target;
+      if (panel.contains(t) || (t.closest && t.closest('.cab-item'))) return;
       close();
     }, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && panel.classList.contains('mp-open')) close(); });
