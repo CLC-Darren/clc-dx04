@@ -93,9 +93,15 @@
     panel.querySelectorAll('button[aria-label]').forEach(function (b) { b.title = b.getAttribute('aria-label'); });
     var input = $('.mp-in'), msg = $('.mp-msg'), sheet = $('.mp-sheet');
 
-    function side(p) { panel.classList.toggle('mp-left', p.side === 'left' && !p.float); panel.classList.toggle('mp-float', !!p.float); }
+    // 換邊時先關掉動畫再換（不然第一次打開會先從右邊滑過來）
+    function side(p) {
+      var c = panel.className;
+      panel.classList.toggle('mp-left', p.side === 'left' && !p.float); panel.classList.toggle('mp-float', !!p.float);
+      if (c !== panel.className && !panel.classList.contains('mp-open')) { panel.style.transition = 'none'; void panel.offsetWidth; panel.style.transition = ''; }
+    }
     var dock = anchor ? { rect: anchor.rect, pos: anchor.pos, refresh: function () {} }
       : CLCMusicDock.create(tab, { key: o.key || 'clc_music_dock', avoid: o.avoid, onOpen: open, onMove: side });
+    if (anchor) try { side(anchor.pos()); } catch (_) {}   // 一開始就放在小助理鈕那一側
 
     function open() {
       var r = dock.rect(), p = dock.pos(); if (anchor) side(p);
