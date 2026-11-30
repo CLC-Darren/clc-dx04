@@ -37,7 +37,8 @@
     // 探頭時沒有底下的灰色標籤，頭往畫面裡歪約 12°，像從邊邊偷看；點開／hover 才出現標籤，像飄在上面
     '.cab-main.cab-l,.cab-main.cab-r{opacity:.72;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}' +
     '.cab-main.cab-l>*{transform:translateX(-20px) rotate(12deg)}.cab-main.cab-r>*{transform:translateX(20px) rotate(-12deg)}' +
-    '@media (hover:none),(pointer:coarse){.cab-main.cab-l,.cab-main.cab-r{width:40px}.cab-main.cab-l>*{transform:translateX(-14px) rotate(12deg)}.cab-main.cab-r>*{transform:translateX(14px) rotate(-12deg)}}' + // 手機多露一點，好按
+    // 手機和電腦露一樣多；可點範圍往外加大到約 44×60（Apple 建議至少 44pt）
+    '.cab-main::before{content:"";position:absolute;top:-6px;bottom:-6px;left:-18px;right:-18px}' +
     '.cab-main.cab-press,.cab-main.cab-open,.cab-main:focus-visible{opacity:1;outline:none;background:rgba(102,102,108,.86);' +
     'box-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}' +
     '.cab-main:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #ff3b84}' +
@@ -59,7 +60,7 @@
     // 弧形子按鈕：從頭像中心彈出來（--fx/--fy＝頭像中心相對這顆的位置）
     '.cab-item{position:fixed;z-index:2147483001;display:flex;align-items:center;gap:8px;min-height:44px;border:0;margin:0;padding:0;background:none;cursor:pointer;color:#fff;' +
     FONT + '-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;' +
-    'opacity:0;transform:translate(var(--fx,0),var(--fy,0)) scale(.4);transition:transform .42s cubic-bezier(.22,1.18,.36,1),opacity .28s ease}' +
+    'opacity:0;transform:rotate(var(--rot,-50deg)) scale(.5);transition:transform .45s cubic-bezier(.22,1.12,.36,1),opacity .22s ease}' +
     '.cab-item.cab-in{opacity:1;transform:none}.cab-item.cab-rr{flex-direction:row-reverse}.cab-item:focus-visible{outline:none}' +
     '.cab-dot{width:' + B + 'px;height:' + B + 'px;border-radius:50%;display:grid;place-items:center;flex:none;box-sizing:border-box;border:1px solid rgba(255,255,255,.24);' +
     'background:rgba(88,88,94,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 3px 10px rgba(0,0,0,.18);transition:transform .2s,background .2s,border-color .2s}.cab-dot svg{width:18px;height:18px}' +
@@ -248,7 +249,7 @@
       clear();
       var c = center(), dir = c.side === 'left' ? 1 : -1, list = choices(), n = list.length;
       // 弧上固定至少 3 格（上、中、下），從最上面一格開始放；只有 2 個時下面那格空著，弧形才看得出來
-      var N = Math.max(3, n), R = N > 3 ? 80 : 68, span = Math.min(140, 55 * (N - 1)), lo = B / 2 + 10, hi = innerHeight - B / 2 - 10;
+      var N = Math.max(3, n), R = N > 3 ? 94 : 82, span = Math.min(140, 55 * (N - 1)), lo = B / 2 + 10, hi = innerHeight - B / 2 - 10;
       // 角度：0＝水平朝畫面中間，正＝往下；order 大的在最上面（Brain Dump、音樂、🏠 由上往下）
       var angs = list.map(function (_, i) { return -span / 2 + (n - 1 - i) * span / (N - 1); });
       var bias = 0, fits = function (bs) { return angs.every(function (a) { var y = c.y + R * Math.sin((a + bs) * Math.PI / 180); return y >= lo && y <= hi && Math.abs(a + bs) <= 95; }); };
@@ -262,11 +263,11 @@
         b.querySelector('.cab-lab').textContent = it.label;
         b.style.top = (y - 22) + 'px';
         if (c.side === 'left') b.style.left = (x - B / 2) + 'px'; else b.style.right = (innerWidth - x - B / 2) + 'px';
-        b.style.transformOrigin = (c.side === 'left' ? B / 2 + 'px' : 'calc(100% - ' + B / 2 + 'px)') + ' 50%';
-        b.style.setProperty('--fx', (c.x - x) + 'px'); b.style.setProperty('--fy', (c.y - y) + 'px');
-        b.style.transitionDelay = ((n - 1 - i) * 40 + 20) + 'ms';   // 由上往下依序彈出
+        b.style.setProperty('--rot', (-dir * 55) + 'deg');   // 繞著頭像中心從上面沿弧線滑下來
+        b.style.transitionDelay = ((n - 1 - i) * 45) + 'ms';   // 由上往下依序
         b.addEventListener('click', function () { close(); if (it.onSelect) it.onSelect(); });
         document.body.appendChild(b); nodes.push(b);
+        b.style.transformOrigin = (c.x - b.offsetLeft) + 'px ' + (c.y - b.offsetTop) + 'px';   // offset＝未旋轉前的位置
       });
       requestAnimationFrame(function () { requestAnimationFrame(function () { nodes.forEach(function (n) { n.classList.add('cab-in'); }); }); });
     }
