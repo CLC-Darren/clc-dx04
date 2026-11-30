@@ -74,12 +74,13 @@
   }
   function tick() {
     const now = Date.now();
-    const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 600 && !d.dataset.clcWait && pageWaitDone() && imgsDone() && videosDone() && framesDone();
+    const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 800 && !d.dataset.clcWait && pageWaitDone() && imgsDone() && videosDone() && framesDone();
     if (ok || now - start > 10000) finish(); else setTimeout(tick, 100);
   }
   function begin() {
-    mo = new MutationObserver(() => { last = Date.now(); });
-    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    // class、圖片、隱藏狀態改變也算還在變（不然頁面還在套樣式時就判斷好了，會看到半套樣式的畫面）；自己的蓋板不算
+    mo = new MutationObserver(list => { if (list.some(m => !(m.target.closest && m.target.closest('#clc-site-enter')))) last = Date.now(); });
+    mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'src', 'hidden'] });
     last = Date.now();
     startWait();
     tick();
