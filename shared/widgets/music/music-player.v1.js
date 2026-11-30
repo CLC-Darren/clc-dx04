@@ -44,6 +44,7 @@
     shuffle: ic('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
     list: ic('<path d="M4 6h16M4 12h16M4 18h10"/>'),
     down: ic('<path d="m6 9 6 6 6-6"/>'),
+    check: ic('<path d="m5 12 5 5 9-10"/>'),
     plus: ic('<path d="M12 5v14M5 12h14"/>'),
     edit: ic('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
     trash: ic('<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>'),
@@ -73,9 +74,9 @@
       '<div class="mp-tabs" role="tablist"><button role="tab" data-a="tablist" aria-selected="true">' + I.list + '清單</button>' +
       '<button role="tab" class="mp-lyr" data-a="lyr" aria-selected="false" disabled title="找不到這首的歌詞">' + I.lyr + '歌詞</button></div>' +
       '<div class="mp-lyrics" hidden><div class="mp-lyr-h"><b></b></div><div class="mp-lyr-t"></div></div>' +
-      '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select><small class="mp-count"></small>' +
+      '<div class="mp-lists"><div class="mp-selw"><button class="mp-sel" data-a="selopen" aria-haspopup="listbox" aria-expanded="false" aria-label="切換清單"><span></span>' + I.down + '</button><div class="mp-menu" role="listbox" hidden></div></div><small class="mp-count"></small>' +
       '<button data-a="find" aria-label="搜尋" title="搜尋或貼網址加歌">' + I.find + '</button><button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
-      '<div class="mp-shared-note" hidden>👥 家人共用：大家都看得到，也都能修改</div>' +
+      '<div class="mp-shared-note" hidden>Family Share：大家都看得到，也都能修改</div>' +
       // 搜尋框平常收起來（照 Spotify／Apple Music：搜尋是另外的入口），按 🔍 才展開，✕ 收回
       '<div class="mp-inw" hidden><input class="mp-in" type="search" autocomplete="off" placeholder="打歌名搜 YouTube，也可貼網址"><button data-a="clr" aria-label="關閉搜尋">' + I.x + '</button></div>' +
       '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>' +
@@ -182,9 +183,11 @@
       $('.mp-thumb').hidden = !v; if (v) $('.mp-thumb').src = v.thumb;
       $('.mp-count').textContent = it.length ? (idx + 1) + '／' + it.length : '';
       var d = L.data();
-      var opt = function (x) { return '<option value="' + x.id + '"' + (x.id === d.current ? ' selected' : '') + '>' + esc(x.name) + '</option>'; };
+      var opt = function (x) { var on = x.id === d.current; return '<button role="option" data-a="selpick" data-id="' + esc(x.id) + '" aria-selected="' + on + '"><span>' + esc(x.name) + '</span>' + (on ? I.check : '') + '</button>'; };
       var mine = d.lists.filter(function (x) { return !x.shared; }), fam = d.lists.filter(function (x) { return x.shared; });
-      $('.mp-sel').innerHTML = fam.length ? '<optgroup label="我的清單">' + mine.map(opt).join('') + '</optgroup><optgroup label="家人共用 👥">' + fam.map(opt).join('') + '</optgroup>' : d.lists.map(opt).join('');
+      // 自己畫的選單（原生下拉無法調行高）：照 Apple／Google 選單，每列 44px、分組標題小字淡色、目前這份打勾
+      $('.mp-sel span').textContent = l ? l.name : '';
+      $('.mp-menu').innerHTML = (fam.length ? '<div class="mp-mh">My Playlist</div>' + mine.map(opt).join('') + '<div class="mp-mh">Family Share</div>' + fam.map(opt).join('') : d.lists.map(opt).join(''));
       $('.mp-shared-note').hidden = !(l && l.shared);
       panel.classList.toggle('mp-none', !it.length);
     }
@@ -284,6 +287,8 @@
       if (a === 'sheet') return showSheet(sheet.hidden);
       if (a === 'video') return showVideo(panel.classList.contains('mp-novideo'));
       if (a === 'mode') return setMode(mode === 'all' ? 'one' : mode === 'one' ? 'shuffle' : 'all');
+      if (a === 'selopen') return showMenu($('.mp-menu').hidden);
+      if (a === 'selpick') { showMenu(false); if (b.dataset.id !== L.current().id) { L.select(b.dataset.id); idx = -1; cue(0, false); render(); nowInfo(); } return; }
       if (a === 'clr') return showFind(false);
       if (a === 'find') return showFind($('.mp-inw').hidden);
       if (a === 'view') return viewAdded();
@@ -311,7 +316,16 @@
         cue(i, true); render();
       }
     });
-    $('.mp-sel').addEventListener('change', function (e) { L.select(e.target.value); idx = -1; cue(0, false); render(); nowInfo(); });
+    function showMenu(v) { $('.mp-menu').hidden = !v; $('.mp-sel').setAttribute('aria-expanded', v); if (v) { var c = $('.mp-menu [aria-selected="true"]'); if (c) c.focus(); } }
+    panel.addEventListener('pointerdown', function (e) { if (!$('.mp-menu').hidden && !e.target.closest('.mp-selw')) showMenu(false); });
+    panel.addEventListener('keydown', function (e) {
+      if ($('.mp-menu').hidden) return;
+      if (e.key === 'Escape') { e.stopPropagation(); showMenu(false); $('.mp-sel').focus(); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); var b = [].slice.call($('.mp-menu').querySelectorAll('button')), i = b.indexOf(document.activeElement);
+        (b[Math.max(0, Math.min(b.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))] || b[0]).focus();
+      }
+    }, true);
     input.addEventListener('input', function () {
       ytRes = []; sug = []; say(''); render(); syncClr(); clearTimeout(sugT);
       var q = input.value.trim(); if (!o.suggest || !q || L.parseUrl(q).videoId || L.parseUrl(q).listId) return;
@@ -357,14 +371,14 @@
     panel.addEventListener('contextmenu', function (e) { e.stopPropagation(); });
 
     // 輸入名稱／確認刪除用 <dialog>（value 為 null＝確認框）。回傳 Promise：取消→null；確認框按確定→true。
-    // ask(標題, 預設值 | null＝確認刪除, { note: 提醒文字, share: 顯示「只有我／家人共用」選項 })
+    // ask(標題, 預設值 | null＝確認刪除, { note: 提醒文字, share: 顯示「My Playlist／Family Share」選項 })
     function ask(title, value, x) {
       x = x || {};
       return new Promise(function (res) {
         var d = h('dialog', 'mp-dlg'), isConfirm = value === null;
         d.innerHTML = '<form method="dialog"><b>' + esc(title) + '</b>' + (x.note ? '<p class="mp-dlg-note">' + esc(x.note) + '</p>' : '') +
           (isConfirm ? '' : '<input class="mp-in" value="' + esc(value) + '">') +
-          (x.share ? '<div class="mp-dlg-share" role="radiogroup"><label><input type="radio" name="sh" value="0" checked>只有我</label><label><input type="radio" name="sh" value="1">家人共用 👥</label></div>' : '') +
+          (x.share ? '<div class="mp-dlg-share" role="radiogroup"><label><input type="radio" name="sh" value="0" checked>My Playlist</label><label><input type="radio" name="sh" value="1">Family Share</label></div>' : '') +
           '<div class="mp-dlg-btns"><button value="">取消</button><button value="ok" class="mp-main">' + (isConfirm ? '刪除' : '完成') + '</button></div></form>';
         document.body.appendChild(d);
         d.addEventListener('close', function () {

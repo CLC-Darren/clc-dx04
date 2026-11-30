@@ -169,3 +169,20 @@ html.dark .mp-sel { color-scheme: dark; } html.dark .mp-sel option { background:
 .mp-dlg-share label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 36px; }
 /* 大卡片：縮圖下緣剛好貼齊分隔線，不再超出 */
 .mp-big .mp-sheet { margin-top: 12px; }
+
+/* 清單選單（取代原生下拉）：參照 Apple／Material 選單——列高 44px、左右 12px、字 15px，分組標題 12px 淡色、無圖示，目前項目打勾 */
+.mp-selw { position: relative; flex: 1; min-width: 0; }
+.mp-panel .mp-sel { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: 1px solid var(--mp-line); border-radius: 10px; }
+.mp-sel span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-panel .mp-sel svg { width: 18px; height: 18px; margin: 0; color: var(--mp-muted); }
+.mp-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 5; min-width: 100%; max-width: 280px; max-height: 50vh; overflow: auto; padding: 6px 0;
+  border-radius: 12px; background: #fff; border: 1px solid var(--mp-line); box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+html.dark .mp-menu { background: #1f2b2e; }
+.mp-menu[hidden] { display: none; }
+.mp-mh { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--mp-muted); padding: 10px 16px 4px; }
+.mp-mh:first-child { padding-top: 4px; }
+.mp-panel .mp-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px 0 16px; border-radius: 0; font-size: 15px; text-align: left; }
+.mp-menu button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-panel .mp-menu button svg { width: 18px; height: 18px; margin: 0; color: var(--mp-accent); }
+.mp-menu button[aria-selected="true"] { color: var(--mp-accent); font-weight: 700; }
+.mp-menu button:focus-visible { background: var(--mp-hover); }
