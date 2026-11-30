@@ -94,6 +94,7 @@
     var input = $('.mp-in'), msg = $('.mp-msg'), sheet = $('.mp-sheet');
 
     // 換邊時先關掉動畫再換（不然第一次打開會先從右邊滑過來）
+    var lastRect = null;
     function side(p) {
       var c = panel.className;
       panel.classList.toggle('mp-left', p.side === 'left' && !p.float); panel.classList.toggle('mp-float', !!p.float);
@@ -104,7 +105,9 @@
     if (anchor) try { side(anchor.pos()); } catch (_) {}   // 一開始就放在小助理鈕那一側
 
     function open() {
+      // 小助理鈕打開面板時會藏起來（量到的位置是 0），改用上次量到的位置，收回小 widget 時才會回到鈕旁邊、不會跑到最上面
       var r = dock.rect(), p = dock.pos(); if (anchor) side(p);
+      if (r.width) lastRect = r; else if (lastRect) r = lastRect;
       panel.classList.add('mp-open'); tab.classList.add('mp-hide'); if (o.onOpenChange) o.onOpenChange(true);
       if (panel.classList.contains('mp-big')) { panel.style.top = panel.style.left = ''; ensurePlayer(); return; }
       var top = Math.min(Math.max(12, r.bottom - panel.offsetHeight), innerHeight - panel.offsetHeight - 12);
