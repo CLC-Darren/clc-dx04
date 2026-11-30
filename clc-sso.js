@@ -252,7 +252,7 @@
     const stop = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
     evs.forEach(t => window.addEventListener(t, stop, { capture: true, passive: false }));
     let done, released = false;
-    (window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=6')).then(() => {
+    (window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=7')).then(() => {
       if (!released) done = window.clcVerseWait?.({ timeout: 0 });
     }).catch(() => {});
     return () => {
@@ -446,7 +446,7 @@
       Object.assign(card.style, { position:'absolute', opacity:'1', zIndex:'1', transition:'none', background:'rgba(9,10,15,.72)', backdropFilter:'none', webkitBackdropFilter:'none' });
       return (dragCard = card);
     }
-    if (!window.clcVerseWait) import('/verse-wait.js?v=6').catch(() => {}); // 滑動時要用的經文等待畫面（很小，先載）
+    if (!window.clcVerseWait) import('/verse-wait.js?v=7').catch(() => {}); // 滑動時要用的經文等待畫面（很小，先載）
     // 快照只給手機（觸控）用；電腦版用箭頭換站、視窗大小常變，一律黑卡＋經文等待
     const useShots = !matchMedia('(hover: hover) and (pointer: fine)').matches;
     function warm() { // 先把左右兩站的假頁面排版好（只做一次），滑的時候才不會空白
