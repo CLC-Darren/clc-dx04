@@ -4,6 +4,7 @@
     /ya/*  → https://clc-ya-portal.pages.dev/*
     /sr/*  → https://clc-sr-portal.pages.dev/*
     /api/site-info → 讀取任一網站的名稱與 App 圖示（見下方）
+    /api/yt-search → YouTube 搜歌（金鑰 YT_API_KEY_LF／YT_API_KEY_YA）
     其他   → DX04 自己的靜態檔
   轉送時會拿掉 /ya、/sr 前綴，分站自己的 _worker.js（/api/...）不用修改。
   新增分站時，在這裡登記代理網址，並在 clc-sso.js 的 SITES 登記層級。
@@ -442,12 +443,45 @@ async function handleTranscribe(request, env) {
   return json({ ok: false, error: errors.length ? 'Gemini 辨識失敗｜' + errors.join('｜') : lastError }, 502);
 }
 
+/* ---------- /api/yt-search：YouTube 搜歌（LF 播放器、YA 歌名推薦） ----------
+   金鑰只在這裡：site=lf 用 YT_API_KEY_LF；site=ya 用 YT_API_KEY_YA（沒設就退回 LF 那把）。
+   搜一次 100 單位、每天免費 1 萬，所以同一個關鍵字快取 30 天（各站分開），只接受自家網站呼叫。 */
+const YT_ORIGINS = ['https://clc-dx04.pages.dev', 'https://linfamily.pages.dev', 'https://clc-ya-portal.pages.dev', 'https://clc-sr-portal.pages.dev'];
+async function handleYtSearch(request, env, ctx) {
+  const u = new URL(request.url), origin = request.headers.get('Origin') || '';
+  const ref = request.headers.get('Referer') || '';
+  const okOrigin = YT_ORIGINS.includes(origin) || (!origin && YT_ORIGINS.some(o => ref.startsWith(o + '/')));
+  const headers = { 'content-type': 'application/json; charset=utf-8', 'vary': 'Origin' };
+  if (YT_ORIGINS.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
+  const json = (body, status = 200, cache = 'no-store') => new Response(JSON.stringify(body), { status, headers: { ...headers, 'cache-control': cache } });
+  if (!okOrigin) return json({ error: 'forbidden' }, 403);
+  const q = (u.searchParams.get('q') || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+  const site = u.searchParams.get('site') === 'ya' ? 'ya' : 'lf';
+  if (!q) return json({ items: [] });
+  const key = site === 'ya' ? (env.YT_API_KEY_YA || env.YT_API_KEY_LF) : env.YT_API_KEY_LF;
+  if (!key) return json({ error: 'no-key' }, 503);
+  const cache = caches.default;
+  const cacheKey = new Request(u.origin + '/api/yt-search?v=1&site=' + site + '&q=' + encodeURIComponent(q.toLowerCase()));
+  const hit = await cache.match(cacheKey);
+  if (hit) return json(await hit.json());
+  const api = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=5&regionCode=TW&q=' +
+    encodeURIComponent(q) + '&key=' + key;
+  const r = await fetch(api);
+  if (!r.ok) return json({ error: r.status === 403 ? 'quota' : 'upstream' }, r.status === 403 ? 429 : 502);
+  const dec = t => String(t || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  const items = ((await r.json()).items || []).filter(it => it.id && it.id.videoId)
+    .map(it => ({ id: it.id.videoId, title: dec(it.snippet.title), channel: dec(it.snippet.channelTitle) }));
+  ctx.waitUntil(cache.put(cacheKey, new Response(JSON.stringify({ items }), { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=2592000' } })));
+  return json({ items });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/site-info') return handleSiteInfo(request, ctx);
     if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
+    if (url.pathname === '/api/yt-search') return handleYtSearch(request, env, ctx);
     const site = matchSite(url.pathname);
 
     if (site) {
