@@ -81,6 +81,13 @@
 - **等有自己的網域時才搬，只搬一次**：搬家會改網址，要跟著改 Firebase 登入授權網域、單一登入、Apps Script、書籤和已寄出的連結，提前搬會做兩次。
 - **平常就要配合的事**：共用檔的網址集中在一個設定（不要各檔寫死 `clc-dx04.pages.dev`），程式裡的層級一律照 LF > DX > YA、SR，這樣搬家時只剩改設定、搬檔案、改主控台。
 
+### 4-3. Google API 金鑰限制（遇到 403 先查這裡）
+- LF 的 Firebase Browser key（專案 linfamily-31cb6）已加兩種限制：
+  - **網站限制**：只允許 linfamily.pages.dev、clc-dx04.pages.dev（含子網域）、firebaseapp.com、web.app。
+  - **API 限制**：只允許目前啟用的 25 個 Firebase API。
+- 新功能要用新的 Google API（地圖、Places、Geocoding…）或上新網域時，**先到 Google Cloud → Credentials 把它加進這把金鑰的允許清單**，否則會出現 403 或 `API_KEY_HTTP_REFERRER_BLOCKED`。
+- Claude 要主動提醒：規劃到用新 Google API 或新網域的功能時，開工前就跟 Darren 說要加哪一項；開發中遇到上述錯誤，先檢查這裡。
+
 ## 5. 登入與權限
 - 用 Google 帳號登入（Firebase Authentication）。
 - **單一登入**：層級是 LF（最高）→ DX → YA、SR，新站放在 LF 底下。登入只往下帶（上層登入，下層自動登入）；任一站登出，全部登出。共用的是 DX 的 `clc-sso.js`，新站在它的 `PARENT` 加一行即可。
