@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brain Dump 測試</title>
+<link rel="stylesheet" href="brain-dump.v1.css?v=20261130a">
+<style>body{margin:0;padding:16px;font-family:Arial,"Microsoft JhengHei",sans-serif;background:#eef2f3;color:#17262a}html.dark body{background:#111a1c;color:#e6eef0}button{min-height:44px;padding:0 16px}</style>
+</head>
+<body>
+<p>測試頁：沒有登入，按「存進收件匣」會顯示「請先登入 LinFamily」。正式使用在 LF 小助理鈕 🎙️。</p>
+<button id="open">打開 Brain Dump</button> <button id="dark">切換深色</button>
+<script src="brain-dump.v1.js?v=20261130a"></script>
+<script>
+document.getElementById('open').onclick = function () { CLCDump.open({ getToken: function () { return ''; } }); };
+document.getElementById('dark').onclick = function () { document.documentElement.classList.toggle('dark'); };
+</script>
+</body>
+</html>
