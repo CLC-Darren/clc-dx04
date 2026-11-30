@@ -11,6 +11,7 @@ const FAKE = {
   '/sr/b.html': page('SR b', '<h1>SR b</h1><a id="n" href="/ya/c.html">c</a>'),
   '/ya/c.html': page('YA c', '<h1>YA c</h1>'),
   '/sr/e.html': `<!doctype html><html><head><meta name="viewport" content="width=device-width"><script src="/verse-wait.js?v=t"></script><script src="/clc-site-enter.js?v=t"></script></head><body style="margin:0"><h1>SR e</h1><script>var f=clcVerseWait({});setTimeout(f,900)</script></body></html>`,
+  '/ya/s.html': `<!doctype html><html><head><meta name="viewport" content="width=device-width"><script src="/verse-wait.js?v=t"></script><script src="/clc-site-enter.js?v=t"></script></head><body style="margin:0;background:#123"><h1>YA s</h1><script>var f=clcVerseWait({});setTimeout(f,1500)</script></body></html>`,
   '/sr/w.html': page('SR w', '<h1>SR w</h1><script src="/verse-wait.js?v=t"></script><script>var f=clcVerseWait({delay:0});setTimeout(f,1200)</script>'),
 };
 async function setup(ctx) {

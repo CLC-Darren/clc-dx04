@@ -11,37 +11,38 @@
   d.classList.add('clc-site-entering');
   const st = document.createElement('style');
   st.id = 'clc-site-enter-css';
-  st.textContent = '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}' +
-    // 真頁面不藏起來，只被蓋板蓋住：藏起來的話背景影片不會開始播，就永遠等不到。經文等待（z 更高）疊在蓋板上
-    '#clc-site-enter{position:fixed;inset:0;z-index:2147483645;pointer-events:none;transition:opacity .25s ease-out;}' +
-    '';
+  st.textContent = (info.swap ? '' : '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}') +
+    // 真頁面不藏起來，只被蓋板蓋住：藏起來的話背景影片不會開始播，就永遠等不到
+    '#clc-site-enter{position:fixed;inset:0;z-index:2147483645;pointer-events:none;transition:opacity .3s ease-out;}';
   (document.head || d).appendChild(st);
 
-  const VEIL = 'rgba(9,10,15,.9)'; // 和 clc-sso.js 滑動時、verse-wait.js 換站模式同一個顏色、不模糊
+  // 換站等待的樣子（2026-12-01 Henry 定案）：霧化快照＋暗層＋經文，和 clc-sso.js 滑動時同一組值（SWIPE_DIM）。
+  // 在 LF 框裡（info.swap）：這一頁是在背後載入的新框，舊框還蓋在上面，所以這裡什麼都不畫，只負責判斷「好了沒」再通知 LF。
+  // 直接開：第一個畫面就貼上舊頁帶過來、已經霧化好的小圖片（不用排版，沒有空白的那一下）。
+  // 這個蓋板在的時候，頁面自己的經文等待不會跳出來（verse-wait.js），整個換站只有這一層。
+  const DIM = 'rgba(9,10,15,.45)';
   const cover = document.createElement('div');
   cover.id = 'clc-site-enter';
   cover.setAttribute('aria-hidden', 'true');
-  cover.style.background = info.bg || '#0f1117'; // 沒有快照：黑卡
-  // 暗層一開始就蓋上（跟滑動時舊頁那層同一個樣子），經文卡之後才放進來；不然要等 verse-wait.js 載完暗層才出現，看起來會晚一拍、跳一下
-  const veil = document.createElement('div');
-  veil.style.cssText = 'position:absolute;inset:0;z-index:1;background:' + VEIL + ';';
-  cover.appendChild(veil);
-  d.appendChild(cover);
-  // 新頁不再放快照：快照在新頁要重新排版，會有一下子是空的（2026-12-01 Henry 錄影：進去閃一下）。
-  // 舊頁滑完時已經把快照壓暗成這一層同樣的顏色，新頁從同一個畫面接手，好了才整片淡出露出真頁面。
-  // 共用經文等待（verse-wait.js）：一進來就先在蓋板上放同一段經文（頁面還沒長出 body 時也看得到），
-  // 等頁面自己的經文等待出現（和頁面共用同一個，不會疊兩層）就拿掉蓋板上這張。
-  let doneWait = null, card = null;
-  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=8');
-  vw.then(() => {
-    if (card || !cover.isConnected || !window.clcVerseWait || !window.clcVerseWait.build || document.getElementById('clc-sso-busy')) return;
-    card = window.clcVerseWait.build(info.verse);
-    card.removeAttribute('id'); Object.assign(card.style, { position:'absolute', opacity:'1', zIndex:'2', background:'transparent', backdropFilter:'none', webkitBackdropFilter:'none' });
-    cover.appendChild(card);
-  }, () => {});
-  function startWait() {
-    vw.then(() => { if (cover.isConnected && window.clcVerseWait) doneWait = window.clcVerseWait({ timeout: 0, delay: 0, index: info.verse }); }, () => {});
+  let card = null;
+  if (!info.swap) {
+    cover.style.background = info.bg || '#0f1117';
+    if (info.img) { cover.style.backgroundImage = 'url("' + info.img + '")'; cover.style.backgroundSize = '100% 100%'; }
+    const veil = document.createElement('div');
+    veil.style.cssText = 'position:absolute;inset:0;z-index:1;background:' + DIM + ';';
+    cover.appendChild(veil);
+    const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=9');
+    vw.then(() => {
+      if (card || !cover.isConnected || !window.clcVerseWait || !window.clcVerseWait.build) return;
+      card = window.clcVerseWait.build(info.verse);
+      card.removeAttribute('id'); card.removeAttribute('role'); card.removeAttribute('aria-busy');
+      Object.assign(card.style, { position:'absolute', opacity:'1', zIndex:'2', transition:'none', background:'transparent', backdropFilter:'none', webkitBackdropFilter:'none' });
+      cover.appendChild(card);
+    }, () => {});
   }
+  d.appendChild(cover);
+  const doneWait = null;
+  function startWait() {}
 
   // 畫面穩定＝頁面載完、沒有登入鎖、畫面上的圖片和影片（含 YouTube 等內嵌）都載好、頁面自己的經文等待已結束、0.6 秒內沒有新增或改變內容。頁面可在 <html> 設 data-clc-wait 表示還在等（例如 YA 背景影片開始播放前）。最多等 10 秒。
   const start = Date.now();
@@ -61,22 +62,18 @@
     framesLoaded.has(f) || f.closest('#clc-site-enter') || f.loading === 'lazy' || !onScreen(f));
   function finish() {
     if (mo) mo.disconnect();
-    if (doneWait) doneWait();
     try { sessionStorage.removeItem('clc_verse_next'); } catch (_) {}
-    // 蓋板和經文等待那層同一刻一起淡出，真頁面只在最後慢慢露出來（不然蓋板先消失、暗色模糊層之後才跳掉，看起來會閃一下）
-    let faded = false;
-    const fade = () => {
-      if (faded) return; faded = true;
-      d.classList.remove('clc-site-entering');
-      cover.style.opacity = '0';
-      setTimeout(() => { cover.remove(); st.remove(); }, 300);
-    };
-    if (document.getElementById('clc-sso-busy')) { window.addEventListener('clc-verse-wait-hide', fade, { once: true }); setTimeout(fade, 1500); }
-    else fade();
+    d.classList.remove('clc-site-entering');
+    if (info.swap) { // 通知 LF：新框好了，把蓋在上面的舊框淡出
+      cover.remove(); st.remove();
+      try { parent.lfShellSwapReady(window); } catch (_) {}
+      return;
+    }
+    cover.style.opacity = '0';
+    setTimeout(() => { cover.remove(); st.remove(); }, 320);
   }
   function tick() {
     const now = Date.now();
-    if (document.getElementById('clc-sso-busy')) { if (card) { card.remove(); card = null; } veil.remove(); } // 頁面自己的經文等待（同樣子）接手
     const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 600 && !d.dataset.clcWait && pageWaitDone() && imgsDone() && videosDone() && framesDone();
     if (ok || now - start > 10000) finish(); else setTimeout(tick, 100);
   }

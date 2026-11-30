@@ -34,6 +34,47 @@
     return visible(b) ? b : visible(h) ? h : '';
   }
 
+  // 換站時帶到新頁的「霧化小圖片」（直接開、不在 LF 框裡才用）：瀏覽器不能截圖，所以照畫面上的位置、顏色自己畫一張，
+  // 圖示照原圖畫、文字畫成色塊，最後霧化。新頁不用排版，第一個畫面就能貼上（2026-12-01 Henry 定案）。
+  function paint() {
+    try {
+      const W = innerWidth, H = innerHeight, k = .25;
+      const c = document.createElement('canvas'); c.width = Math.round(W * k); c.height = Math.round(H * k);
+      const g = c.getContext('2d'); g.scale(k, k);
+      g.fillStyle = pageBg() || '#0f1117'; g.fillRect(0, 0, W, H);
+      const offX = document.body.getBoundingClientRect().left; // 滑動中 body 被移動過：扣回來
+      const sameOrigin = src => /^(data:|blob:)/.test(src) || (() => { try { return new URL(src, location.href).origin === location.origin; } catch (_) { return false; } })();
+      const box = (r, rad) => { g.beginPath(); if (g.roundRect) g.roundRect(r.left - offX, r.top, r.width, r.height, rad || 0); else g.rect(r.left - offX, r.top, r.width, r.height); g.fill(); };
+      const all = document.body.querySelectorAll('*');
+      for (let n = 0; n < all.length && n < 4000; n++) {
+        const el = all[n];
+        if (el.closest(DROP) || el.closest('svg') && el.tagName.toLowerCase() !== 'svg') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > H || r.right - offX < 0 || r.left - offX > W) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
+        g.globalAlpha = Math.max(.05, +cs.opacity || 1);
+        const rad = parseFloat(cs.borderTopLeftRadius) || 0;
+        if (visible(cs.backgroundColor)) { g.fillStyle = cs.backgroundColor; box(r, rad); }
+        const tag = el.tagName;
+        if (tag === 'IMG' && el.complete && el.naturalWidth) {
+          if (sameOrigin(el.currentSrc || el.src)) { g.save(); g.beginPath(); if (g.roundRect) g.roundRect(r.left - offX, r.top, r.width, r.height, rad); else g.rect(r.left - offX, r.top, r.width, r.height); g.clip(); g.drawImage(el, r.left - offX, r.top, r.width, r.height); g.restore(); }
+          else { g.fillStyle = 'rgba(128,128,128,.5)'; box(r, rad); } // 外部圖片不能畫進來：色塊
+        } else if (tag.toLowerCase() === 'svg') { g.globalAlpha *= .6; g.fillStyle = cs.color; box(r, Math.min(r.width, r.height) / 4); }
+        for (const t of el.childNodes) { // 文字：畫成淡淡的色塊（霧化後本來就看不清楚）
+          if (t.nodeType !== 3 || !t.textContent.trim()) continue;
+          const rg = document.createRange(); rg.selectNodeContents(t);
+          g.globalAlpha = .35; g.fillStyle = cs.color;
+          for (const q of rg.getClientRects()) g.fillRect(q.left - offX, q.top + q.height * .2, q.width, q.height * .6);
+        }
+      }
+      g.globalAlpha = 1;
+      const out = document.createElement('canvas'); out.width = c.width; out.height = c.height;
+      const o = out.getContext('2d'); o.filter = 'blur(2.5px)'; o.drawImage(c, 0, 0);
+      return out.toDataURL('image/jpeg', .75);
+    } catch (_) { return ''; } // 畫到外部圖片等：沒有圖，新頁改用底色
+  }
+
   // i：0 DX、1 YA、2 SR。bodyCss／htmlOverflow：滑動中 body 被改過時，傳入原本的值。
   function save(i, bodyCss, htmlOverflow) {
     try {
@@ -69,7 +110,7 @@
       head.append(st);
       const html = '<!doctype html>' + doc.outerHTML;
       if (html.length > MAX) return Promise.resolve();
-      const snap = { html, y: Math.round(scrollY), bg: pageBg(), at: Date.now(), w: innerWidth };
+      const snap = { html, y: Math.round(scrollY), bg: pageBg(), at: Date.now(), w: innerWidth, img: paint() };
       return tx('readwrite', s => s.put(snap, KEYS[i])).catch(() => {});
     } catch (_) { return Promise.resolve(); }
   }

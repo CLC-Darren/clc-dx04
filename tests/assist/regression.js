@@ -101,17 +101,42 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await p.waitForTimeout(800);
     ok(tag, '框裡第一次載入：不跳經文等待、骨架等到讀完', !sawVerse && holding && await p.evaluate(() => !document.getElementById('lfShell').classList.contains('lf-loading')));
     await p.goBack(); await p.waitForTimeout(500);
-    // G. 左右滑換站進來：暗層一開始就在，頁面自己的經文等待用同一個樣子（不模糊），不會晚一拍或換一層（2026-12-01 回報）
-    await p.evaluate(() => { sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), bg: '#0f1117', verse: 2, noShot: true })); sessionStorage.setItem('clc_verse_next', '2'); });
-    await p.addInitScript(() => { if (!/\/sr\/e\.html/.test(location.pathname)) return; new MutationObserver((m, o) => { const c = document.getElementById('clc-site-enter'); if (!c) return; window.__veil = [...c.children].some(x => /0\.9\)/.test(x.style.background)); o.disconnect(); }).observe(document, { childList: true, subtree: true }); });
+    // G. 直接開（不在 LF 框）滑換站進來：第一個畫面就是霧化小圖片＋暗層＋經文，蓋板在時頁面自己的經文等待不跳出來，好了一次淡出
+    const IMG = 'data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=';
+    await p.evaluate(img => { sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), bg: '#0f1117', verse: 2, img })); sessionStorage.setItem('clc_verse_next', '2'); }, IMG);
+    await p.addInitScript(() => { if (!/\/sr\/e\.html/.test(location.pathname)) return; window.__busy = false;
+      new MutationObserver((m, o) => { const c = document.getElementById('clc-site-enter'); if (c && window.__first === undefined) window.__first = { img: /gif/.test(c.style.backgroundImage), veil: [...c.children].some(x => /0\.45/.test(x.style.background)) }; if (c && document.getElementById('clc-sso-busy')) window.__busy = true; }).observe(document, { childList: true, subtree: true }); });
     await p.goto(H + '/sr/e.html', { waitUntil: 'commit' });
     await p.waitForSelector('#clc-site-enter', { state: 'attached' });
-    const veilFirst = await p.evaluate(() => window.__veil === true);
-    await p.waitForSelector('#clc-sso-busy', { state: 'attached' });
-    const plainLook = await p.$eval('#clc-sso-busy', el => /0\.9\)/.test(el.style.background) && !el.style.backdropFilter);
-    ok(tag, '換站進來：暗層一開始就在、經文等待同一個樣子', veilFirst && plainLook, veilFirst + ' ' + plainLook);
+    const first = await p.evaluate(() => window.__first || {});
     await p.waitForTimeout(2500);
-    ok(tag, '換站進來：讀完蓋板和等待都收掉', await p.evaluate(() => !document.getElementById('clc-site-enter') && !document.getElementById('clc-sso-busy')));
+    ok(tag, '直接開換站：第一個畫面就有霧化圖＋暗層', first.img && first.veil, JSON.stringify(first));
+    ok(tag, '直接開換站：蓋板在時不跳第二層等待、好了全部收掉', await p.evaluate(() => !window.__busy && !document.getElementById('clc-site-enter') && !document.getElementById('clc-sso-busy')));
+
+    // I. LF 框裡換站：不換頁，新站在背後的框載好前舊框一直蓋著（零時差），好了才淡出；返回回上一站
+    await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);
+    await tap('#go'); await p.waitForTimeout(1200);
+    const swap = await p.evaluate(async () => {
+      const sh = document.getElementById('lfShell'), old = sh.querySelector('iframe:last-of-type');
+      old.contentWindow.sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), swap: true, verse: 1 }));
+      const started = window.lfShellSwap(location.origin + '/ya/s.html');
+      const gaps = []; let revealedAt = 0; const t0 = Date.now();
+      while (Date.now() - t0 < 4500) {
+        await new Promise(r => setTimeout(r, 50));
+        const frames = [...sh.querySelectorAll('iframe')], top = frames[frames.length - 1];
+        if (old.isConnected && top === old && +getComputedStyle(old).opacity < .99 && !revealedAt) revealedAt = Date.now() - t0;
+        if (!frames.some(f => /\/(sr|ya)\//.test(f.contentWindow.location.href) && +getComputedStyle(f).opacity > .99)) gaps.push(Date.now() - t0);
+      }
+      const frames = [...sh.querySelectorAll('iframe')];
+      return { started, revealedAt, gaps: gaps.length, count: frames.length, url: frames[0].contentWindow.location.pathname, busy: !!frames[0].contentDocument.getElementById('clc-sso-busy') };
+    });
+    ok(tag, 'LF 框裡換站：舊框蓋到新站好了才淡出、全程沒有空白', swap.started && swap.revealedAt >= 1400 && !swap.gaps && swap.count === 1 && swap.url === '/ya/s.html' && !swap.busy, JSON.stringify(swap));
+    await p.goBack(); await p.waitForTimeout(1500);
+    ok(tag, 'LF 框裡換站後返回：回上一站', await p.evaluate(() => !document.getElementById('lfShell').hidden && /\/sr\/a\.html/.test(document.querySelector('#lfShell iframe').contentWindow.location.pathname)), p.url().slice(0, 100));
+
+    // J. 一般開頁（不是換站）的經文等待維持原樣（霧化、會出現）
+    await p.goto(H + '/sr/w.html'); await p.waitForTimeout(300);
+    ok(tag, '一般開頁：經文等待照舊（霧化）', await p.evaluate(() => { const b = document.getElementById('clc-sso-busy'); return !!b && /blur/.test(b.style.backdropFilter || b.style.webkitBackdropFilter); }));
     // H. 手機：框裡頁面下拉重新整理（瀏覽器內建的在 iframe 裡不會動，2026-12-01 回報 YA 不能下拉）
     if (mobile) {
       await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);

@@ -252,7 +252,7 @@
     const stop = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
     evs.forEach(t => window.addEventListener(t, stop, { capture: true, passive: false }));
     let done, released = false;
-    (window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=8')).then(() => {
+    (window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=9')).then(() => {
       if (!released) done = window.clcVerseWait?.({ timeout: 0 });
     }).catch(() => {});
     return () => {
@@ -390,7 +390,7 @@
   function installSiteSwipe() {
     if (framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129f'; s.async = true; document.head.appendChild(s);
+      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201a'; s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     const dirtyForms = new Set();
@@ -429,6 +429,7 @@
     const snap = () => window.CLCSiteSnap;
     const neighbors = () => [(currentSite() + 1) % 3, (currentSite() + 2) % 3];
     let warmed = false, warmTries = 0, verseIdx = -1, dragCard = null;
+    const SWIPE_DIM = 'rgba(9,10,15,.45)', SWIPE_BLUR = '10px'; // 換站等待的樣子：和 clc-site-enter.js 同一組值
     // 滑動中的經文卡：只建一次重複用；不用霧面模糊、不在滑動時插入 <style>（每一格都重算會卡）
     function verseCard() {
       if (dragCard) return dragCard;
@@ -443,10 +444,10 @@
       const card = vw.build(verseIdx);
       card.removeAttribute('id'); card.removeAttribute('role'); card.removeAttribute('aria-busy');
       card.querySelectorAll('style').forEach(n => n.remove());
-      Object.assign(card.style, { position:'absolute', opacity:'1', zIndex:'1', transition:'none', background:'rgba(9,10,15,.72)', backdropFilter:'none', webkitBackdropFilter:'none' });
+      Object.assign(card.style, { position:'absolute', opacity:'1', zIndex:'1', transition:'none', background:SWIPE_DIM, backdropFilter:'none', webkitBackdropFilter:'none' });
       return (dragCard = card);
     }
-    if (!window.clcVerseWait) import('/verse-wait.js?v=8').catch(() => {}); // 滑動時要用的經文等待畫面（很小，先載）
+    if (!window.clcVerseWait) import('/verse-wait.js?v=9').catch(() => {}); // 滑動時要用的經文等待畫面（很小，先載）
     // 快照只給手機（觸控）用；電腦版用箭頭換站、視窗大小常變，一律黑卡＋經文等待
     const useShots = !matchMedia('(hover: hover) and (pointer: fine)').matches;
     function warm() { // 先把左右兩站的假頁面排版好（只做一次），滑的時候才不會空白
@@ -549,14 +550,17 @@
       gesture = null;
       commit(g.dx);
     }, { passive:true });
+    // 換站（2026-12-01 Henry 定案）：滑動 → 快照＋霧化＋經文等待 → 新站全部好（含背景影片）才淡出一次，中間不換層、不閃。
+    //  在 LF 框裡：不換頁，LF 在背後另開一個框載新站（lfShellSwap），這一頁的霧化快照一直蓋著，好了才淡出。
+    //  直接開（不在框裡）：一定要換頁，所以把已經霧化的小圖片帶給新頁，新頁第一個畫面就貼上同一張（clc-site-enter.js）。
+    const inShell = () => { try { const f = window.frameElement; return !!(f && f.parentElement && f.parentElement.id === 'lfShell' && typeof parent.lfShellSwap === 'function'); } catch (_) { return false; } };
     function commit(dx) { // dx < 0：往右邊的站（下一站）；dx > 0：往左邊的站（上一站）
       makeVisual(dx);
       if (snap()) snap().save(currentSite(), visual.css, visual.overflow); // 這一站目前的畫面，下次滑回來用
-      // 交給新頁（clc-site-enter.js）：先蓋上同一張假頁面＋旋轉圖示，等新頁全部長好才淡出
-      const shot = visual.frame && visual.frame.snap, enter = { at: Date.now(), bg: shot ? shot.bg : '#0f1117', verse: verseIdx, noShot: !shot };
-      try { if (verseIdx >= 0) sessionStorage.setItem('clc_verse_next', String(verseIdx)); } catch (_) {}
-      try { sessionStorage.setItem('clc_site_enter', JSON.stringify(Object.assign({ html: shot && shot.html, y: shot && shot.y }, enter))); }
-      catch (_) { try { sessionStorage.setItem('clc_site_enter', JSON.stringify(enter)); } catch (_) {} }
+      const shell = inShell();
+      const shot = visual.frame && visual.frame.snap;
+      const enter = { at: Date.now(), bg: shot ? shot.bg : '#0f1117', verse: verseIdx, swap: shell, img: !shell && shot && shot.img || '' };
+      try { sessionStorage.setItem('clc_site_enter', JSON.stringify(enter)); } catch (_) { try { delete enter.img; sessionStorage.setItem('clc_site_enter', JSON.stringify(enter)); } catch (_) {} }
       navigating = true;
       const next = visual.next;
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -565,12 +569,13 @@
       visual.parts.forEach(el => { el.style.transition = transition; });
       document.body.style.transform = `translate3d(${dx < 0 ? -innerWidth : innerWidth}px,0,0)`;
       setParts('translate3d(0,0,0)');
-      if (!reduced) setViewTransition(true); // 新頁準備好之前舊畫面留著，好了再淡入
-      // 滑完先把整片壓暗成新頁一開始的同一個畫面（clc-site-enter.js 的暗層），再換頁：新頁從同一個畫面接手，只出現一次等待
+      const url = withEntry(routes[next]);
       setTimeout(() => {
-        const c = dragCard;
-        if (c && !reduced) { c.style.transition = 'background-color .18s'; c.style.background = 'rgba(9,10,15,.9)'; }
-        setTimeout(() => { location.assign(withEntry(routes[next])); }, reduced ? 0 : 190);
+        // 滑到定位：快照霧化（之後一直維持這個樣子，直到新站好了淡出）
+        if (visual && visual.frame && !reduced) { visual.frame.style.transition = 'filter .2s'; visual.frame.style.filter = 'blur(' + SWIPE_BLUR + ')'; }
+        if (shell && parent.lfShellSwap(url)) return;
+        if (!reduced) setViewTransition(true); // 換頁那一下用跨頁淡入接起來
+        setTimeout(() => { location.assign(url); }, reduced ? 0 : 200);
       }, reduced ? 0 : 210);
     }
 

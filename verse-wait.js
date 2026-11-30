@@ -43,13 +43,12 @@
     event.stopImmediatePropagation();
   }
   // 畫出等待遮罩（不放進頁面）。index：指定第幾段經文（換站時前後兩頁用同一段）。
-  // plain：換站模式，和滑動時舊頁那層一樣（較深、不模糊），前後兩頁接起來看不出換了一層
-  function build(index, plain) {
+  function build(index) {
         const v = VERSES[index >= 0 && index < VERSES.length ? index : Math.floor(Math.random() * VERSES.length)];
         const el = document.createElement('div');
         el.id = 'clc-sso-busy';
         el.setAttribute('role', 'status'); el.setAttribute('aria-busy', 'true');
-        el.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;' + (plain ? 'background:rgba(9,10,15,.9);' : 'background:rgba(9,10,15,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);') + 'opacity:0;transition:opacity .25s;';
+        el.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(9,10,15,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;transition:opacity .25s;';
         el.innerHTML = '<style>@keyframes clcSsoSpin{to{transform:rotate(360deg)}}</style>' +
           '<div style="display:flex;align-items:flex-start;gap:14px;max-width:min(92vw,460px);padding:18px 22px;border-radius:18px;background:#161924;color:#f1f5f9;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 40px rgba(0,0,0,.45);font-family:Arial,&quot;Microsoft JhengHei&quot;,sans-serif;">' +
           '<span style="flex:none;margin-top:3px;width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.25);border-top-color:#00A3B4;animation:clcSsoSpin .8s linear infinite;"></span>' +
@@ -73,12 +72,13 @@
     const held = carry < 0 && !overlay && shellHold(timeout);
     if (held) return held;
     clearTimeout(hideTimer);
-    let plain = false;
-    if (carry >= 0) { delay = 0; plain = true; if (index < 0) index = carry; carry = -1; }
+    if (carry >= 0) { delay = 0; if (index < 0) index = carry; carry = -1; }
     if (++pending === 1 && !overlay) {
       const show = () => {
         if (!document.body) { timer = setTimeout(show, 30); return; }
-        const el = build(index, plain);
+        // 換站的蓋板（clc-site-enter.js）還在：整個換站只用那一層，這裡先不跳出來；蓋板收掉後還在等才出現
+        if (document.getElementById('clc-site-enter')) { timer = setTimeout(show, 100); return; }
+        const el = build(index);
         if (!delay) el.style.opacity = '1';
         document.body.appendChild(el);
         requestAnimationFrame(() => { if (overlay === el) el.style.opacity = '1'; });
