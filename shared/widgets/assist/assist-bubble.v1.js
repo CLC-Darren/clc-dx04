@@ -34,13 +34,16 @@
     '.cab-main[hidden]{display:none}.cab-main>*{display:block;pointer-events:none;flex:none;transition:transform .3s cubic-bezier(.22,1,.36,1)}.cab-main>svg{width:22px;height:22px}' +
     // 探頭：電腦只露 26px（半顆頭：一耳一眼），頭的中心壓在螢幕邊緣外一點
     '.cab-main.cab-l{width:26px;border-radius:0 ' + H / 2 + 'px ' + H / 2 + 'px 0}.cab-main.cab-r{width:26px;border-radius:' + H / 2 + 'px 0 0 ' + H / 2 + 'px}' +
-    '.cab-main.cab-l>*{transform:translateX(-13px)}.cab-main.cab-r>*{transform:translateX(13px)}' +
-    '@media (hover:none),(pointer:coarse){.cab-main.cab-l,.cab-main.cab-r{width:40px}.cab-main.cab-l>*{transform:translateX(-7px)}.cab-main.cab-r>*{transform:translateX(7px)}}' + // 手機多露一點，好按
-    '.cab-main.cab-press,.cab-main.cab-open,.cab-main:focus-visible{opacity:1;outline:none;background:rgba(102,102,108,.86)}' +
+    // 探頭時沒有底下的灰色標籤，頭往畫面裡歪約 12°，像從邊邊偷看；點開／hover 才出現標籤，像飄在上面
+    '.cab-main.cab-l,.cab-main.cab-r{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}' +
+    '.cab-main.cab-l>*{transform:translateX(-13px) rotate(12deg)}.cab-main.cab-r>*{transform:translateX(13px) rotate(-12deg)}' +
+    '@media (hover:none),(pointer:coarse){.cab-main.cab-l,.cab-main.cab-r{width:40px}.cab-main.cab-l>*{transform:translateX(-7px) rotate(12deg)}.cab-main.cab-r>*{transform:translateX(7px) rotate(-12deg)}}' + // 手機多露一點，好按
+    '.cab-main.cab-press,.cab-main.cab-open,.cab-main:focus-visible{opacity:1;outline:none;background:rgba(102,102,108,.86);' +
+    'box-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}' +
     '.cab-main:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #ff3b84}' +
     '.cab-main.cab-l.cab-press,.cab-main.cab-r.cab-press,.cab-main.cab-l.cab-open,.cab-main.cab-r.cab-open,.cab-main.cab-l:focus-visible,.cab-main.cab-r:focus-visible{width:' + W + 'px}' +
     '.cab-main.cab-press>*,.cab-main.cab-open>*,.cab-main:focus-visible>*{transform:none}' +
-    '@media (hover:hover){.cab-main:hover{opacity:1;background:rgba(102,102,108,.86)}.cab-main.cab-l:hover,.cab-main.cab-r:hover{width:' + W + 'px}.cab-main:hover>*{transform:none}}' +
+    '@media (hover:hover){.cab-main:hover{opacity:1;background:rgba(102,102,108,.86);box-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}.cab-main.cab-l:hover,.cab-main.cab-r:hover{width:' + W + 'px}.cab-main:hover>*{transform:none}}' +
     '.cab-main.cab-lift{transition:opacity .2s,transform .15s,box-shadow .15s;opacity:1;width:' + W + 'px;border-radius:' + H / 2 + 'px;transform:scale(1.1);box-shadow:0 6px 18px rgba(0,0,0,.3)}.cab-main.cab-lift>*{transform:none}' +
     // 頭比標籤大一點、往上提，耳朵破格露出標籤上緣；整顆頭輕輕飄（同原型），打開／hover 時開心晃
     '.cab-eve{width:54px;height:48px;margin-top:-9px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.22));animation:cabFloat 3.4s ease-in-out infinite}' +
