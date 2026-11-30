@@ -17,44 +17,22 @@
     '';
   (document.head || d).appendChild(st);
 
-  const VEIL = 'rgba(9,10,15,.72)'; // 和 clc-sso.js 滑動時、verse-wait.js 換站模式同一個顏色、不模糊
+  const VEIL = 'rgba(9,10,15,.9)'; // 和 clc-sso.js 滑動時、verse-wait.js 換站模式同一個顏色、不模糊
   const cover = document.createElement('div');
   cover.id = 'clc-site-enter';
   cover.setAttribute('aria-hidden', 'true');
   cover.style.background = info.bg || '#0f1117'; // 沒有快照：黑卡
-  function addShot(s) {
-    if (!s || !s.html || !cover.isConnected) return;
-    const f = document.createElement('iframe');
-    f.setAttribute('sandbox', 'allow-same-origin'); f.tabIndex = -1;
-    f.style.cssText = 'position:absolute;left:0;top:0;width:100vw;height:100vh;max-width:none;border:0;margin:0;padding:0;display:block;'; // 寫在元素上，各站的 iframe 樣式蓋不掉
-    f.addEventListener('load', () => {
-      try {
-        f.contentWindow.scrollTo(0, s.y || 0);
-        f.contentDocument.querySelectorAll('[data-clc-st],[data-clc-sl]').forEach(el => { el.scrollTop = +el.dataset.clcSt || 0; el.scrollLeft = +el.dataset.clcSl || 0; });
-      } catch (_) {}
-    });
-    f.srcdoc = s.html;
-    if (s.bg) cover.style.background = s.bg;
-    cover.insertBefore(f, veil); // 快照在暗層下面
-  }
   // 暗層一開始就蓋上（跟滑動時舊頁那層同一個樣子），經文卡之後才放進來；不然要等 verse-wait.js 載完暗層才出現，看起來會晚一拍、跳一下
   const veil = document.createElement('div');
   veil.style.cssText = 'position:absolute;inset:0;z-index:1;background:' + VEIL + ';';
   cover.appendChild(veil);
   d.appendChild(cover);
-  if (info.html) addShot(info);
-  else if (!info.noShot) { // 上一頁沒帶畫面過來：自己從 IndexedDB 讀（clc-site-snap.js 存的）
-    try {
-      const key = /^\/ya(\/|$)/.test(location.pathname) ? 'ya' : /^\/sr(\/|$)/.test(location.pathname) ? 'sr' : 'dx';
-      const r = indexedDB.open('clc_site_snap', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('snaps');
-      r.onsuccess = () => { try { const g = r.result.transaction('snaps').objectStore('snaps').get(key); g.onsuccess = () => { const v = g.result; if (v && v.w && Math.abs(v.w - innerWidth) <= 2) addShot(v); r.result.close(); }; } catch (_) {} };
-    } catch (_) {}
-  }
+  // 新頁不再放快照：快照在新頁要重新排版，會有一下子是空的（2026-12-01 Henry 錄影：進去閃一下）。
+  // 舊頁滑完時已經把快照壓暗成這一層同樣的顏色，新頁從同一個畫面接手，好了才整片淡出露出真頁面。
   // 共用經文等待（verse-wait.js）：一進來就先在蓋板上放同一段經文（頁面還沒長出 body 時也看得到），
   // 等頁面自己的經文等待出現（和頁面共用同一個，不會疊兩層）就拿掉蓋板上這張。
   let doneWait = null, card = null;
-  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=7');
+  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=8');
   vw.then(() => {
     if (card || !cover.isConnected || !window.clcVerseWait || !window.clcVerseWait.build || document.getElementById('clc-sso-busy')) return;
     card = window.clcVerseWait.build(info.verse);

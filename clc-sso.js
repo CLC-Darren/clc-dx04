@@ -252,7 +252,7 @@
     const stop = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
     evs.forEach(t => window.addEventListener(t, stop, { capture: true, passive: false }));
     let done, released = false;
-    (window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=7')).then(() => {
+    (window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=8')).then(() => {
       if (!released) done = window.clcVerseWait?.({ timeout: 0 });
     }).catch(() => {});
     return () => {
@@ -446,7 +446,7 @@
       Object.assign(card.style, { position:'absolute', opacity:'1', zIndex:'1', transition:'none', background:'rgba(9,10,15,.72)', backdropFilter:'none', webkitBackdropFilter:'none' });
       return (dragCard = card);
     }
-    if (!window.clcVerseWait) import('/verse-wait.js?v=7').catch(() => {}); // 滑動時要用的經文等待畫面（很小，先載）
+    if (!window.clcVerseWait) import('/verse-wait.js?v=8').catch(() => {}); // 滑動時要用的經文等待畫面（很小，先載）
     // 快照只給手機（觸控）用；電腦版用箭頭換站、視窗大小常變，一律黑卡＋經文等待
     const useShots = !matchMedia('(hover: hover) and (pointer: fine)').matches;
     function warm() { // 先把左右兩站的假頁面排版好（只做一次），滑的時候才不會空白
@@ -566,7 +566,12 @@
       document.body.style.transform = `translate3d(${dx < 0 ? -innerWidth : innerWidth}px,0,0)`;
       setParts('translate3d(0,0,0)');
       if (!reduced) setViewTransition(true); // 新頁準備好之前舊畫面留著，好了再淡入
-      setTimeout(() => { location.assign(withEntry(routes[next])); }, reduced ? 0 : 210);
+      // 滑完先把整片壓暗成新頁一開始的同一個畫面（clc-site-enter.js 的暗層），再換頁：新頁從同一個畫面接手，只出現一次等待
+      setTimeout(() => {
+        const c = dragCard;
+        if (c && !reduced) { c.style.transition = 'background-color .18s'; c.style.background = 'rgba(9,10,15,.9)'; }
+        setTimeout(() => { location.assign(withEntry(routes[next])); }, reduced ? 0 : 190);
+      }, reduced ? 0 : 210);
     }
 
     // 電腦版：滑鼠移到畫面左右邊緣，才淡淡出現 ‹ › 箭頭，點了換站（跟手機左右滑同一套順序與動畫）。

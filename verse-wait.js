@@ -49,7 +49,7 @@
         const el = document.createElement('div');
         el.id = 'clc-sso-busy';
         el.setAttribute('role', 'status'); el.setAttribute('aria-busy', 'true');
-        el.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;' + (plain ? 'background:rgba(9,10,15,.72);' : 'background:rgba(9,10,15,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);') + 'opacity:0;transition:opacity .25s;';
+        el.style.cssText = 'position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;padding:24px;' + (plain ? 'background:rgba(9,10,15,.9);' : 'background:rgba(9,10,15,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);') + 'opacity:0;transition:opacity .25s;';
         el.innerHTML = '<style>@keyframes clcSsoSpin{to{transform:rotate(360deg)}}</style>' +
           '<div style="display:flex;align-items:flex-start;gap:14px;max-width:min(92vw,460px);padding:18px 22px;border-radius:18px;background:#161924;color:#f1f5f9;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 40px rgba(0,0,0,.45);font-family:Arial,&quot;Microsoft JhengHei&quot;,sans-serif;">' +
           '<span style="flex:none;margin-top:3px;width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.25);border-top-color:#00A3B4;animation:clcSsoSpin .8s linear infinite;"></span>' +
