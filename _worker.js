@@ -4,6 +4,7 @@
     /ya/*  → https://clc-ya-portal.pages.dev/*
     /sr/*  → https://clc-sr-portal.pages.dev/*
     /api/site-info → 讀取任一網站的名稱與 App 圖示（見下方）
+    /events/christmas-2026/api/meal-review-notify → 聖誕季餐點修改通知信（Resend）
     /api/yt-search → YouTube 搜歌（金鑰 YT_API_KEY_LF／YT_API_KEY_YA，快取 KV 繫結 YT_CACHE＝namespace yt-cache）
     其他   → DX04 自己的靜態檔
   轉送時會拿掉 /ya、/sr 前綴，分站自己的 _worker.js（/api/...）不用修改。
@@ -479,6 +480,60 @@ async function handleYtSearch(request, env, ctx) {
   return json({ items });
 }
 
+/* ---------- /events/christmas-2026/api/meal-review-notify：聖誕季餐點修改申請 Email 通知（原 Christmas 站的 Pages Function） ----------
+  需要 Cloudflare Pages（clc-dx04）環境變數：RESEND_API_KEY（Secret）、RESEND_FROM。沒設定時回 notConfigured，不影響送出。
+  Mail 本身不能修改資料；審核必須回到網頁並以 Superuser Google 帳號登入。 */
+const XMAS_FIREBASE = { projectId: 'clc-dx04', apiKey: 'AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8' }; // 公開 Web 設定
+const XMAS_NOTIFY_TO = ['darren.lin@twclc.org'];
+const XMAS_SLOTS = {
+  'jiangcui-sunday': '江翠主日', 'jiangcui-youth': '江翠青、晚崇', 'jiangcui-evening': '江翠晚崇',
+  'xinzhuang-sunday': '新莊主日', 'xinzhuang-youth': '新莊青崇',
+  'linkou-sunday': '林口主日', 'linkou-youth': '林口青崇'
+};
+async function handleXmasMealNotify(request, env) {
+  const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+  if (request.method !== 'POST') return reply({ error: 'Method not allowed' }, 405);
+  const str = (r, k) => r?.fields?.[k]?.stringValue ?? r?.fields?.[k]?.integerValue ?? '';
+  const imageCount = r => r?.fields?.images?.arrayValue?.values?.length || 0;
+  const load = async path => {
+    const u = `https://firestore.googleapis.com/v1/projects/${XMAS_FIREBASE.projectId}/databases/(default)/documents/christmas2026/main/${path}?key=${XMAS_FIREBASE.apiKey}`;
+    const r = await fetch(u, { headers: { Accept: 'application/json' } });
+    return r.ok ? r.json() : null;
+  };
+  const origin = new URL(request.url).origin;
+  if (request.headers.get('Origin') && request.headers.get('Origin') !== origin) return reply({ sent: false, error: 'Cross-origin denied' }, 403);
+  if (!env.RESEND_API_KEY || !env.RESEND_FROM) return reply({ sent: false, notConfigured: true });
+  let data; try { data = await request.json(); } catch { return reply({ sent: false, error: 'Invalid JSON' }, 400); }
+  const id = data?.id;
+  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{8,80}$/.test(id)) return reply({ sent: false, error: 'Invalid ID' }, 400);
+  try {
+    const proposal = await load('mealChangeRequests/' + encodeURIComponent(id));
+    if (!proposal || str(proposal, 'status') !== 'pending') return reply({ sent: false, error: 'Not pending' }, 404);
+    const created = Date.parse(proposal?.fields?.submittedAt?.timestampValue || '');
+    if (!Number.isFinite(created) || Math.abs(Date.now() - created) > 20 * 60 * 1000) return reply({ sent: false, error: 'Request expired' }, 410);
+    const slot = str(proposal, 'slotId');
+    if (!Object.hasOwn(XMAS_SLOTS, slot)) return reply({ sent: false, error: 'Invalid slot' }, 400);
+    // 避免短時間對同一份申請重複寄信（每個 POP 盡力去重）。
+    const cache = globalThis.caches?.default;
+    const cacheKey = new Request(origin + '/__xmas-mail-sent/' + encodeURIComponent(id));
+    if (cache && await cache.match(cacheKey)) return reply({ sent: true, duplicate: true });
+    const old = await load('mealSlots/' + encodeURIComponent(slot));
+    const fields = [['餐點名稱', 'mealName'], ['每套單價', 'unitPrice'], ['總預算', 'totalBudget'], ['備註', 'note']];
+    const changes = fields.map(([title, key]) => `${title}\n  原：${old ? String(str(old, key)) : '（既有版本請至網站查看）'}\n  新：${String(str(proposal, key))}`).join('\n\n');
+    const photos = `照片張數：${old ? imageCount(old) : '請至網站查看'} → ${imageCount(proposal)}`;
+    const link = `${origin}/events/christmas-2026/?review=${encodeURIComponent(id)}#meals-showcase`;
+    const payload = {
+      from: env.RESEND_FROM, to: XMAS_NOTIFY_TO,
+      subject: `[CLC 聖誕季] 待審核｜${XMAS_SLOTS[slot]}餐點修改`,
+      text: `2026 CLC 特別聖誕季 · 分堂餐點修改申請\n\n場次：${XMAS_SLOTS[slot]}\n填報人：${String(str(proposal, 'reporter') || '未署名').slice(0, 50)}\n\n${changes}\n\n${photos}\n\n點擊進入網站查看完整照片並核准／退回：\n${link}\n\n安全提醒：此連結不會直接核准，必須先以指定 Superuser 帳號登入。`
+    };
+    const sent = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (!sent.ok) { console.error('Resend error', sent.status); return reply({ sent: false, error: 'Email provider error' }, 502); }
+    if (cache) await cache.put(cacheKey, new Response('1', { headers: { 'Cache-Control': 'public, max-age=86400' } }));
+    return reply({ sent: true });
+  } catch (e) { console.error('Xmas notify error', e); return reply({ sent: false, error: 'Notification service error' }, 502); }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -486,6 +541,7 @@ export default {
     if (url.pathname === '/api/site-info') return handleSiteInfo(request, ctx);
     if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
     if (url.pathname === '/api/yt-search') return handleYtSearch(request, env, ctx);
+    if (url.pathname === '/events/christmas-2026/api/meal-review-notify') return handleXmasMealNotify(request, env);
     const site = matchSite(url.pathname);
 
     if (site) {
