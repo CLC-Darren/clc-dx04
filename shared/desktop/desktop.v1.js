@@ -44,7 +44,7 @@
     root.addEventListener('touchstart', guardTouch, { capture: true, passive: true });
     root.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' && root.classList.contains('dk-touch')) root.classList.remove('dk-touch'); }, { passive: true }); // 觸控筆電：滑鼠一移動就換回電腦的拉邊方式
 
-    function norm(m) { return m ? JSON.stringify(m.__byCols || null) + JSON.stringify(Object.keys(m).filter(function (k) { return k.slice(0, 2) !== '__'; }).sort().map(function (k) { var p = m[k] || {}; return [k, p.x, p.y, p.w, p.h]; })) : ''; }
+    function norm(m) { return m ? JSON.stringify(m.__byW || null) + JSON.stringify(Object.keys(m).filter(function (k) { return k.slice(0, 2) !== '__'; }).sort().map(function (k) { var p = m[k] || {}; return [k, p.x, p.y, p.w, p.h]; })) : ''; }
     // opts.cell[mode]：格子固定寬（px）→ 欄數＝畫面放得下幾格（電腦版 App 大小不隨視窗變）；沒設就用固定欄數 COLS
     var CELL = opts.cell || {}, curCols = 0, temp = {};
     function calcCols() {
@@ -74,13 +74,21 @@
       var c = cols(); return { w: Math.min(c, Math.max(minW(o), o.opt.w || 4)), h: Math.max(minH(o), o.opt.h || 3) };
     }
     // 手機第一次：用電腦版的順序（上到下、左到右）
-    // 每種裝置（電腦／手機）只存一份排列（〈03〉做法 A）：視窗窄放不下的格子暫時往下補、不存，回到寬視窗恢復。
-    // 以前「每種欄數各存一份 __byCols」會讓視窗寬度一變就換成另一份排列（看起來像沒記住），已停用；舊資料的 __byCols 讀取時忽略。
-    var fromBy = false;
+    // 每種視窗寬度（欄數）各記一份排列，存在 __byW { 欄數: 排列 }（直立窄視窗、全螢幕寬視窗各自記住）。
+    // 這個欄數沒調整過：用「最接近、比它窄」的那份（一定放得下，看起來不會亂跳）；都沒有才用比它寬的那份（放不下的暫時往下補）。
+    // 借來的排列不存；使用者在這裡動了才存：還塞得進借來那份的欄數就更新那份，否則另存成這個欄數的一份。
+    // 外層（__ 開頭以外）＝最近一次存的排列，給舊程式（離線清單、手機第一次排序）用。舊資料的 __byCols 已停用、不讀。
+    var fromBy = false, srcCols = 0;
+    function strip(m) { var o = {}; Object.keys(m || {}).forEach(function (k) { if (k.slice(0, 2) !== '__') o[k] = m[k]; }); return o; }
     function currentMap() {
-      var m = layouts[mode]; fromBy = false;
-      if (m && m.__byCols) { m = Object.assign({}, m); delete m.__byCols; }
-      if (m) return m;
+      var m = layouts[mode], c = cols(); fromBy = false; srcCols = 0;
+      if (m) {
+        var by = m.__byW || {}, ks = Object.keys(by).map(Number).filter(function (k) { return k > 0 && by[k]; });
+        if (!ks.length) return strip(m); // 舊資料：只有一份
+        var lo = ks.filter(function (k) { return k <= c; }), k = lo.length ? Math.max.apply(null, lo) : Math.min.apply(null, ks);
+        srcCols = k; fromBy = k !== c;
+        return Object.assign({}, by[k]);
+      }
       if (mode === 'phone' && layouts.desktop) {
         var src = layouts.desktop, ids = Object.keys(src).filter(function (k) { return k.slice(0, 2) !== '__'; }).sort(function (a, b) { return (src[a].y - src[b].y) || (src[a].x - src[b].x); });
         return { __order: ids };
@@ -112,11 +120,12 @@
     function relayout() {
       if (!grid) return;
       flushSave(); // 先把還沒存的排列存掉，再清空重排（原本在 removeAll 之後才存，會把「空白桌面」存進雲端）
+      curCols = calcCols(); // 先定欄數，才知道要用哪一份排列
       var m = currentMap(), ord = m.__order;
-      derived = fromBy; // 照最接近欄數自動排的先不存；先設好：重排時的 change 不要存
+      derived = fromBy; // 借別的欄數的排列先不存；先設好：重排時的 change 不要存
       grid.batchUpdate();
       grid.removeAll(false);
-      curCols = calcCols(); colCss(curCols); temp = {};
+      colCss(curCols); temp = {};
       grid.column(cols(), 'none');
       var ids = order.slice();
       if (ord) ids.sort(function (a, b) { var i = ord.indexOf(a), j = ord.indexOf(b); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); });
@@ -144,13 +153,18 @@
     function doSave() {
       saveT = null;
       {
-        var m = merged();
+        var m = merged(), c = cols(), all = layouts[mode] || {}, by = Object.assign({}, all.__byW || {});
+        // 存到哪一份：借來的那份比較窄、而且現在的排列還塞得進去 → 更新那份；否則存成這個欄數自己的一份
+        var key = srcCols && srcCols < c && Object.keys(m).every(function (k) { return m[k].x + m[k].w <= srcCols; }) ? srcCols : c;
         // 還沒載入的項目（例如待辦卡片比 App 晚到）保留原本存的位置，不要因為「這時候還不在桌面上」就被存掉；真的刪除的在 drop() 已經拿掉
-        var prev = layouts[mode] || {};
-        Object.keys(prev).forEach(function (k) { if (k.slice(0, 2) !== '__' && !(k in m) && !items.has(k)) m[k] = prev[k]; });
+        var prev = by[key] || (Object.keys(by).length ? {} : strip(all));
+        Object.keys(prev).forEach(function (k) { if (!(k in m) && !items.has(k)) m[k] = prev[k]; });
         if (order.length && !Object.keys(m).length) return; // 保險：桌面上明明有東西卻抓到空白排列，不存
-        layouts[mode] = m;
-        if (opts.saveLayout) Promise.resolve(opts.saveLayout(mode, m)).catch(function (e) { console.warn('排列儲存失敗', e); opts.error && opts.error(e); });
+        by[key] = m;
+        var out = Object.assign({}, m, { __byW: by });
+        if (key !== c) { srcCols = key; } else { srcCols = c; fromBy = false; }
+        layouts[mode] = out;
+        if (opts.saveLayout) Promise.resolve(opts.saveLayout(mode, out)).catch(function (e) { console.warn('排列儲存失敗', e); opts.error && opts.error(e); });
       }
     }
     function sizeCells() {
@@ -420,7 +434,12 @@
         var o = items.get(id); if (!o) return;
         if (grid && o.el) grid.removeWidget(o.el, true);
         items.delete(id); order = order.filter(function (x) { return x !== id; });
-        ['desktop', 'phone'].forEach(function (md) { if (layouts[md] && layouts[md][id]) { layouts[md] = Object.assign({}, layouts[md]); delete layouts[md][id]; } }); // 刪掉的不再保留位置
+        ['desktop', 'phone'].forEach(function (md) { // 刪掉的不再保留位置（每個欄數的那份都拿掉）
+          var L = layouts[md]; if (!L) return;
+          L = Object.assign({}, L); delete L[id];
+          if (L.__byW) { var by = {}; Object.keys(L.__byW).forEach(function (k) { by[k] = Object.assign({}, L.__byW[k]); delete by[k][id]; }); L.__byW = by; }
+          layouts[md] = L;
+        });
       },
       has: function (id) { return items.has(id); },
       ids: function () { return order.slice(); },
