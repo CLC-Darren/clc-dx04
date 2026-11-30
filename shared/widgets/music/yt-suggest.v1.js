@@ -12,6 +12,8 @@
  *     search: q => Promise<[{ id, title }]>                 // 可省略：有金鑰（Worker）後再接；沒有就顯示「在 YouTube 搜尋」
  *   });
  *   ys.setSong({ id, title })   // 換歌時呼叫；id 沒有（自己貼的歌）就只能搜尋、不能設定
+ *   ys.pinCurrent()             // 「存為預設排版」時呼叫：目前顯示的搜尋結果存成主要推薦
+ * 一直顯示（沒選歌＝淡色空狀態）；「更多 ▾」在下方展開第 2～5 名；✎ 只給管理者、在右下角。
  * 排序：管理者選定 > 搜尋第一名。
  */
 (function (root) {
@@ -56,6 +58,14 @@
       '.ys button,.ys a.ys-btn{width:40px;height:44px;flex:none;display:grid;place-items:center;border:0;background:transparent;color:inherit;border-radius:var(--mp-r);cursor:pointer}' +
       '.ys .ys-play{color:var(--mp-accent)}.ys svg{width:22px;height:22px}.ys .ys-play svg{width:28px;height:28px}' +
       '@media (hover:hover){.ys button:hover,.ys a.ys-btn:hover{background:var(--mp-hover)}}' +
+      '.ys{position:relative}.ys-off{opacity:.55}.ys button:disabled,.ys .ys-dis{opacity:.4;cursor:default}' +
+      '.ys .ys-more{width:auto;padding:0 10px;font-size:13px;color:var(--mp-muted)}' +
+      '.ys .ys-pin{position:absolute;right:4px;bottom:4px;width:32px;height:32px;color:var(--mp-muted)}.ys .ys-pin svg{width:16px;height:16px}' +
+      '.ys-list{list-style:none;margin:6px 0 0;padding:4px;border:1px solid var(--mp-line);border-radius:12px;display:grid;gap:2px;font-family:inherit}.ys-list[hidden]{display:none}' +
+      '.ys-list li{display:flex;align-items:center;gap:8px;padding:4px;border-radius:8px;cursor:pointer;min-height:44px}.ys-list img{width:64px;height:36px;object-fit:cover;border-radius:6px;flex:none}' +
+      '.ys-list span{flex:1;min-width:0;font-size:13px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}' +
+      '.ys-list button{font:inherit;font-size:12px;border:1px solid var(--mp-line);background:transparent;color:var(--mp-accent);border-radius:14px;padding:4px 10px;cursor:pointer;flex:none}' +
+      '@media (hover:hover){.ys-list li:hover{background:var(--mp-hover)}}' +
       '.ys-video{position:relative;aspect-ratio:16/9;min-height:200px;min-width:200px;border-radius:12px;overflow:hidden;background:#000}' +
       '.ys-video iframe,.ys-video>div{position:absolute;inset:0;width:100%;height:100%}';
     document.head.appendChild(st);
@@ -63,44 +73,59 @@
 
   function mount(o) {
     css();
-    var bar = o.bar, vbox = o.video, song = null, cur = null, player = null, playing = false, seq = 0;
-    bar.classList.add('ys'); bar.hidden = true; vbox.hidden = true;
+    var bar = o.bar, vbox = o.video, song = null, cur = null, player = null, playing = false, seq = 0, list = [], open = false, busy = false;
+    bar.classList.add('ys'); vbox.hidden = true;
+    var mbox = document.createElement('ul'); mbox.className = 'ys-list'; mbox.hidden = true; bar.after(mbox);
     vbox.innerHTML = '<div class="ys-video"><div></div></div>';
     var vEl = vbox.firstChild;
 
-    function draw(sub) {
-      var edit = o.canEdit && o.canEdit() && song && song.id;
-      if (cur) {
-        // 跟浮動播放器收合時同一個樣子：左邊縮圖佔滿高度，右邊上面歌名、下面一排按鍵
-        bar.innerHTML = '<div class="ys-art"><img src="https://i.ytimg.com/vi/' + cur.videoId + '/mqdefault.jpg" alt=""></div>' +
-          '<div class="ys-meta"><b title="' + (cur.pinned ? '主要推薦' : 'YouTube 搜尋第一名') + '">' + esc(cur.title) + '</b><div class="ys-row">' +
-          '<button class="ys-play" data-a="play" aria-label="' + (playing ? '暫停' : '播放') + '">' + (playing ? I.pause : I.play) + '</button>' +
-          '<a class="ys-btn" href="https://www.youtube.com/watch?v=' + cur.videoId + '" target="_blank" rel="noopener" aria-label="在 YouTube 開啟">' + I.out + '</a></div></div>';
-      } else {
-        bar.innerHTML = '<div class="ys-art"></div><div class="ys-meta"><b>YouTube</b><small><a href="https://www.youtube.com/results?search_query=' +
-          encodeURIComponent(song.title) + '" target="_blank" rel="noopener">在 YouTube 搜尋「' + esc(song.title) + '」</a></small></div>';
-      }
-      if (edit) (bar.querySelector('.ys-row') || bar).insertAdjacentHTML('beforeend', '<button data-a="pin" aria-label="設定主要推薦">' + I.edit + '</button>');
-      bar.querySelectorAll('[aria-label]').forEach(function (b) { b.title = b.getAttribute('aria-label'); });
+    // 一直顯示：沒選歌＝淡色空狀態（按鍵灰色）；選歌後帶入影片。✎（管理者）放右下角，跟一般按鍵分開。
+    function draw() {
+      var edit = o.canEdit && o.canEdit() && song && song.id, more = list.filter(function (v) { return !cur || v.id !== cur.videoId; });
+      var off = !cur, vid = cur ? cur.videoId : '';
+      bar.classList.toggle('ys-off', !song);
+      bar.innerHTML = '<div class="ys-art">' + (vid ? '<img src="https://i.ytimg.com/vi/' + vid + '/mqdefault.jpg" alt="">' : '') + '</div>' +
+        '<div class="ys-meta"><b title="' + (cur ? (cur.pinned ? '主要推薦' : 'YouTube 搜尋第一名') : '') + '">' +
+        esc(cur ? cur.title : song ? (busy ? '搜尋中…' : '找不到影片') : 'YouTube（選歌後自動帶出影片）') + '</b><div class="ys-row">' +
+        '<button class="ys-play" data-a="play" aria-label="' + (playing ? '暫停' : '播放') + '"' + (off ? ' disabled' : '') + '>' + (playing ? I.pause : I.play) + '</button>' +
+        (vid ? '<a class="ys-btn" href="https://www.youtube.com/watch?v=' + vid + '" target="_blank" rel="noopener" aria-label="在 YouTube 開啟">' + I.out + '</a>'
+          : '<a class="ys-btn' + (song ? '' : ' ys-dis') + '" href="' + (song ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(song.title) : '#') + '" target="_blank" rel="noopener" aria-label="在 YouTube 搜尋">' + I.out + '</a>') +
+        (more.length ? '<button class="ys-more" data-a="more" aria-expanded="' + open + '">更多 ' + (open ? '▴' : '▾') + '</button>' : '') +
+        '</div></div>' + (edit ? '<button class="ys-pin" data-a="pin" aria-label="設定主要推薦（管理者）">' + I.edit + '</button>' : '');
+      // 更多：第 2～5 名，展開在 widget 下方（有縮圖，不用下拉選單）
+      mbox.hidden = !(open && more.length);
+      mbox.innerHTML = more.map(function (v) {
+        return '<li data-id="' + esc(v.id) + '" data-title="' + esc(v.title) + '"><img src="https://i.ytimg.com/vi/' + esc(v.id) + '/mqdefault.jpg" alt="" loading="lazy"><span>' + esc(v.title) + '</span>' +
+          (edit ? '<button data-a="setmain">設為主要</button>' : '') + '</li>';
+      }).join('');
+      bar.querySelectorAll('[aria-label]').forEach(function (x) { x.title = x.getAttribute('aria-label'); });
     }
 
     function setSong(s) {
       var title = s && String(s.title || '').replace(/^[【《]|[】》]$/g, '').trim();
       var key = s && (s.id || title);
-      if (song && song.key === key) return;
-      stop(); var my = ++seq; cur = null;
+      if (song ? song.key === key : !title) return;
+      stop(); var my = ++seq; cur = null; list = []; open = false; busy = !!title;
       song = title ? { id: s.id || null, title: title, key: key } : null;
-      if (!song) { bar.hidden = true; return; }
-      bar.hidden = false; draw();
+      draw(); if (!song) return;
       (song.id && o.load ? o.load(song.id).catch(function () { return null; }) : Promise.resolve(null)).then(function (p) {
         if (my !== seq) return null;
-        if (p && p.videoId) { cur = { videoId: p.videoId, title: p.title || 'YouTube 影片', pinned: true }; return draw(); }
-        if (!o.search) return null;
-        return o.search(song.title).then(function (list) {
-          if (my !== seq || !list || !list.length) return;
-          cur = { videoId: list[0].id, title: list[0].title, pinned: false }; draw();
-        }).catch(function () {});
+        if (p && p.videoId) { cur = { videoId: p.videoId, title: p.title || 'YouTube 影片', pinned: true }; draw(); }
+        if (!o.search) { busy = false; return draw(); }
+        return o.search(song.title).then(function (r) {
+          if (my !== seq) return;
+          list = (r || []).slice(0, 5);
+          if (!cur && list.length) cur = { videoId: list[0].id, title: list[0].title, pinned: false };
+        }).catch(function () {}).then(function () { if (my === seq) { busy = false; draw(); } });
       });
+    }
+    function save(v) {
+      return o.save(song.id, v).then(function () { var k = song; song = null; setSong({ id: k.id, title: k.title }); });
+    }
+    // 給「存為預設排版」用：目前顯示的是搜尋結果（還沒選定）就存成主要推薦。回傳 Promise<是否有存>
+    function pinCurrent() {
+      if (!cur || cur.pinned || !song || !song.id || !(o.canEdit && o.canEdit())) return Promise.resolve(false);
+      return o.save(song.id, { videoId: cur.videoId, title: cur.title }).then(function () { cur.pinned = true; draw(); return true; });
     }
 
     function stop() { if (player && player.stopVideo) player.stopVideo(); playing = false; vbox.hidden = true; }
@@ -142,11 +167,21 @@
     }
 
     bar.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.a === 'play') { if (playing) { player.pauseVideo(); } else if (player && player.getVideoData && (player.getVideoData() || {}).video_id === cur.videoId) { vbox.hidden = false; player.playVideo(); } else play(); }
-      if (b.dataset.a === 'pin') pin();
+      var b = e.target.closest('button, a'); if (!b) return;
+      if (b.classList.contains('ys-dis')) { e.preventDefault(); return; }
+      var a = b.dataset.a;
+      if (a === 'play' && cur) { if (playing) { player.pauseVideo(); } else if (player && player.getVideoData && (player.getVideoData() || {}).video_id === cur.videoId) { vbox.hidden = false; player.playVideo(); } else play(); }
+      if (a === 'pin') pin();
+      if (a === 'more') { open = !open; draw(); }
     });
-    return { setSong: setSong, refresh: function () { if (song) draw(); } };
+    mbox.addEventListener('click', function (e) {
+      var li = e.target.closest('li'); if (!li) return;
+      var v = { videoId: li.dataset.id, title: li.dataset.title };
+      if (e.target.closest('[data-a="setmain"]')) { save(v).catch(function (x) { alert('儲存失敗：' + (x.message || x)); }); return; }
+      cur = { videoId: v.videoId, title: v.title, pinned: false }; open = false; draw(); play();   // 先播這首（不改主要推薦）
+    });
+    draw();
+    return { setSong: setSong, pinCurrent: pinCurrent, refresh: function () { draw(); } };
   }
   root.CLCYtSuggest = { version: 1, mount: mount };
 })(typeof window !== 'undefined' ? window : this);
