@@ -35,9 +35,9 @@
     // 探頭：電腦只露 26px（半顆頭：一耳一眼），頭的中心壓在螢幕邊緣外一點
     '.cab-main.cab-l{width:26px;border-radius:0 ' + H / 2 + 'px ' + H / 2 + 'px 0}.cab-main.cab-r{width:26px;border-radius:' + H / 2 + 'px 0 0 ' + H / 2 + 'px}' +
     // 探頭時沒有底下的灰色標籤，頭往畫面裡歪約 12°，像從邊邊偷看；點開／hover 才出現標籤，像飄在上面
-    '.cab-main.cab-l,.cab-main.cab-r{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}' +
-    '.cab-main.cab-l>*{transform:translateX(-13px) rotate(12deg)}.cab-main.cab-r>*{transform:translateX(13px) rotate(-12deg)}' +
-    '@media (hover:none),(pointer:coarse){.cab-main.cab-l,.cab-main.cab-r{width:40px}.cab-main.cab-l>*{transform:translateX(-7px) rotate(12deg)}.cab-main.cab-r>*{transform:translateX(7px) rotate(-12deg)}}' + // 手機多露一點，好按
+    '.cab-main.cab-l,.cab-main.cab-r{opacity:.72;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}' +
+    '.cab-main.cab-l>*{transform:translateX(-17px) rotate(12deg)}.cab-main.cab-r>*{transform:translateX(17px) rotate(-12deg)}' +
+    '@media (hover:none),(pointer:coarse){.cab-main.cab-l,.cab-main.cab-r{width:40px}.cab-main.cab-l>*{transform:translateX(-11px) rotate(12deg)}.cab-main.cab-r>*{transform:translateX(11px) rotate(-12deg)}}' + // 手機多露一點，好按
     '.cab-main.cab-press,.cab-main.cab-open,.cab-main:focus-visible{opacity:1;outline:none;background:rgba(102,102,108,.86);' +
     'box-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}' +
     '.cab-main:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #ff3b84}' +
@@ -100,7 +100,8 @@
       '<pattern id="' + p + 'L" width="4" height="1.65" patternUnits="userSpaceOnUse"><rect width="4" height=".95" fill="#fff"/><rect y=".95" width="4" height=".7" fill="#fff" opacity=".28"/></pattern>' +
       '<mask id="' + p + 'M"><rect width="120" height="106" fill="' + u('L') + '"/></mask>' +
       '<clipPath id="' + p + 'V"><path d="M14 68 C14 50 34 33 60 33 C86 33 106 50 106 68 C106 84 89 90 60 90 C31 90 14 84 14 68Z"/></clipPath>' +
-      '<clipPath id="' + p + 'EL"><path d="M0 0H51L51 23Q29 30 15 56L0 56Z"/></clipPath><clipPath id="' + p + 'ER"><path d="M69 0H120V56H105Q91 30 69 23Z"/></clipPath>' +
+      // 耳朵只切到和頭殼的交界線（不帶到頭殼），耳根轉動時會藏到頭殼後面，不會冒出尖角
+      '<clipPath id="' + p + 'EL"><path d="M0 0H44V14Q22 21 8 48H0Z"/></clipPath><clipPath id="' + p + 'ER"><path d="M76 0V14Q98 21 112 48H120V0Z"/></clipPath>' +
       '<clipPath id="' + p + 'S"><path d="M0 0H120V106H0Z M0 0V48H8Q22 21 44 14V0Z M76 0V14Q98 21 112 48H120V0Z" clip-rule="evenodd"/></clipPath></defs>' +
       '<g data-e="head" transform="translate(60 56)"><g transform="translate(-60 -56)">' +
       ear(25, 'M9 28 Q14 18 26 20 L48 32 L33 53 Q19 59 13 45Z', 'EL') + ear(95, 'M111 28 Q106 18 94 20 L72 32 L87 53 Q101 59 107 45Z', 'ER') + img('S') +
@@ -147,7 +148,7 @@
       else if (earSide === 3) { la = -9; ra = 9; }
       var tk = talking || m === 'talk';
       if (tk) { var t = Math.abs(Math.sin(now * 0.025)) * 5; la -= t; ra += t; }
-      earL.setAttribute('transform', 'rotate(' + (la * 0.35).toFixed(2) + ')'); earR.setAttribute('transform', 'rotate(' + (ra * 0.35).toFixed(2) + ')');
+      earL.setAttribute('transform', 'rotate(' + (la * 0.7).toFixed(2) + ')'); earR.setAttribute('transform', 'rotate(' + (ra * 0.7).toFixed(2) + ')');
       var sy = 1;
       if (expr !== 'happy' && expr !== 'success' && expr !== 'love') {
         if (now >= nextBlink && now <= nextBlink + 170) sy = Math.max(0.08, 1 - Math.sin((now - nextBlink) / 170 * Math.PI) * 0.92);
