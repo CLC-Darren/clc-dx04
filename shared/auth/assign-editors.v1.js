@@ -29,7 +29,7 @@
  *   設定多存 mode: 'auto'|'custom'、autoFrom、autoTo；沒有 mode、start/end 都空、有 autoFrom ＝ 自動。規則範本見 SR firestore.rules rosterTimeOk。
  *   CLCAssign.quarterWindow(now, from, to) → { start: Date, end: Date }（現在這季的；已過就給下一季）
  *   CLCAssign.itemsFor(config, email)   // → 這個人「現在」能改的項目（時間外＝[]）
- *   CLCAssign.inWindow(config)          // → 現在是否在可編輯時間內
+ *   CLCAssign.inWindow(config)          // → 現在是否在可編輯時間內（alwaysOpen: true ＝ 一直開放，不管時間）
  *
  * Firestore 規則範本：
  *   function assignCan(key) {
@@ -59,6 +59,7 @@
   }
   function inWindow(c, now) {
     now = now || Date.now();
+    if (c && c.alwaysOpen === true) return true;
     if (isAuto(c)) { var qw = quarterWindow(now, c.autoFrom, c.autoTo); return now >= qw.start.getTime() && now <= qw.end.getTime(); }
     var a = ms(c && c.start), b = ms(c && c.end);
     return (a == null || now >= a) && (b == null || now <= b);
@@ -253,13 +254,14 @@
         var cat = this;
         c = c || {};
         var leaders = (c.leaders || []).map(function (l) { return { name: l.name || '', email: l.email || '', items: (l.items || []).slice() }; });
-        var start = ms(c.start), end = ms(c.end);
+        var start = ms(c.start), end = ms(c.end), alwaysOpen = c.alwaysOpen === true;
         var auto = o.auto ? { mode: isAuto(c) ? 'auto' : 'custom', from: c.autoFrom || o.auto.from || 16, to: c.autoTo || o.auto.to || 20 } : null;
         if (auto && auto.mode === 'auto') { start = end = null; }
         var fmt = function (d) { return (d.getMonth() + 1) + '/' + d.getDate(); };
         var labelsOf = function (l) { return l.items.map(function (k) { return items[k] || k; }).join('、') || '（還沒勾選項目）'; };
         var cfg = function () {
           var x = toConfig(leaders, start == null ? null : new Date(start), end == null ? null : new Date(end));
+          if (alwaysOpen) x.alwaysOpen = true; // 沒開就不存（舊規則不認得這欄）
           if (auto) { x.mode = auto.mode; x.autoFrom = auto.from; x.autoTo = auto.to; if (auto.mode === 'auto') { x.start = null; x.end = null; } }
           return x;
         };
@@ -269,12 +271,14 @@
         }
         function draw() {
           box.innerHTML =
-            '<div class="lfa-card"><div class="lfa-card-head"><div class="lfa-card-title">可編輯時間</div><div class="lfa-card-sub"></div></div>' +
+            '<div class="lfa-card"><div class="lfa-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div class="lfa-card-title">可編輯時間</div><div class="lfa-card-sub"></div></div>' +
+            '<div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span class="lfa-label">一直開放</span><label class="lfa-switch"><input type="checkbox" data-f="alwaysOpen"' + (alwaysOpen ? ' checked' : '') + '><span class="lfa-slider"></span></label></div></div>' +
+            '<div data-r="times"' + (alwaysOpen ? ' hidden' : '') + '>' +
             (auto ? '<div class="lfa-row"><div class="lfa-row-info"><div class="lfa-label">方式</div><div class="lfa-hint" data-r="autoHint"></div></div>' +
               '<div class="lfa-ctrl"><div class="lfa-seg"><button type="button" data-mode="auto">每季自動</button><button type="button" data-mode="custom">自訂</button></div></div></div>' : '') +
             '<div class="lfa-row" data-r="custom"><div class="lfa-row-info"><div class="lfa-label">開始 ～ 結束</div><div class="lfa-hint">留空＝不限制</div></div>' +
             '<div class="lfa-ctrl" style="flex-wrap:wrap"><input type="datetime-local" class="lfa-input" data-f="start" style="width:auto"><span>～</span>' +
-            '<input type="datetime-local" class="lfa-input" data-f="end" style="width:auto"><button type="button" class="lfa-btn lfa-btn-primary" data-a="time">儲存</button></div></div></div>' +
+            '<input type="datetime-local" class="lfa-input" data-f="end" style="width:auto"><button type="button" class="lfa-btn lfa-btn-primary" data-a="time">儲存</button></div></div></div></div>' +
             '<div class="lfa-card"><div class="lfa-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="lfa-card-title">負責人</div>' +
             '<button type="button" class="lfa-btn lfa-btn-primary lfa-btn-sm" data-a="add">＋ 新增負責人</button></div>' +
             (leaders.length ? leaders.map(function (l, i) {
@@ -286,7 +290,7 @@
           si.value = localVal(start); ei.value = localVal(end);
           if (auto) {
             var qw = quarterWindow(Date.now(), auto.from, auto.to), open = Date.now() >= qw.start.getTime();
-            box.querySelector('[data-r=autoHint]').textContent = '每季第 2 個月 ' + auto.from + ' 日 ～ 第 3 個月 ' + auto.to + ' 日。' +
+            box.querySelector('[data-r=autoHint]').textContent = '每季第 2 個月 ' + auto.from + ' 日 ～ 第 3 個月 ' + auto.to + ' 日，排下一季。' +
               (auto.mode === 'auto' ? (open ? '現在開放中，到 ' + fmt(qw.end) + '。' : '下次：' + fmt(qw.start) + ' ～ ' + fmt(qw.end) + '。') : '');
             box.querySelectorAll('[data-mode]').forEach(function (b) {
               b.classList.toggle('lfa-on', b.getAttribute('data-mode') === auto.mode);
@@ -294,7 +298,12 @@
                 var m = b.getAttribute('data-mode'); if (m === auto.mode) return;
                 var old = auto.mode; auto.mode = m;
                 if (m === 'auto') { var os = start, oe = end; start = end = null; if (!(await write())) { auto.mode = old; start = os; end = oe; } }
-                else if (!(await write())) auto.mode = old;
+                else {
+                  // 切到自訂：沒設時間就先帶入這次（或下次）的每季開放時間，再自己改
+                  var ps = start, pe = end;
+                  if (start == null && end == null) { start = qw.start.getTime(); end = qw.end.getTime(); }
+                  if (!(await write())) { auto.mode = old; start = ps; end = pe; }
+                }
                 draw();
               };
             });
@@ -311,6 +320,11 @@
             if (!(await write())) { start = oa; end = ob; }
           };
           box.querySelector('[data-a=time]').onclick = saveTime;
+          box.querySelector('[data-f=alwaysOpen]').onchange = async function () {
+            var v = this.checked; alwaysOpen = v;
+            if (!(await write(v ? '已開放，負責人隨時可改' : '已關閉，照可編輯時間'))) alwaysOpen = !v;
+            draw();
+          };
           [si, ei].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); saveTime(); } }); });
           box.querySelector('[data-a=add]').onclick = function () { edit(-1); };
           box.querySelectorAll('.lfa-item[data-i]').forEach(function (r) {
