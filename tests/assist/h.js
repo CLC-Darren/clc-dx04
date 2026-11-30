@@ -1,0 +1,24 @@
+// 回歸測試框架：把 clc-dx04.pages.dev 導到本機兩個 repo（/lf/ → linfamily），測小助理鈕與 LF 外殼
+const { chromium, devices } = require('playwright'); const fs = require('fs'), path = require('path');
+const DX = path.resolve(__dirname, '../..'), LF = path.resolve(process.env.LF_DIR || path.join(DX, '../linfamily'));
+const types = { '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.html': 'text/html' };
+const page = (t, body) => `<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>${t}</title></head><body style="margin:0;height:2000px">${body}
+<script src="/lf-back.js?v=20" data-home="https://clc-dx04.pages.dev/lf/t.html"></script></body></html>`;
+const FAKE = {
+  '/lf/t.html': `<!doctype html><html><head><meta name="viewport" content="width=device-width"><title>LF</title></head><body style="height:1500px"><h1>LF desk</h1><a id="go" href="/sr/a.html">SR a</a>
+   <script src="/lf/js/lf-music.js?v=t"></script></body></html>`,
+  '/sr/a.html': page('SR a', '<h1>SR a</h1><a id="n" href="/sr/b.html">b</a>'),
+  '/sr/b.html': page('SR b', '<h1>SR b</h1><a id="n" href="/ya/c.html">c</a>'),
+  '/ya/c.html': page('YA c', '<h1>YA c</h1>'),
+};
+async function setup(ctx) {
+  await ctx.route('**/*', async r => {
+    const u = new URL(r.request().url());
+    if (u.hostname !== 'clc-dx04.pages.dev') return r.abort();
+    if (FAKE[u.pathname]) return r.fulfill({ contentType: 'text/html; charset=utf-8', body: FAKE[u.pathname] });
+    const f = u.pathname.startsWith('/lf/') ? path.join(LF, u.pathname.slice(4)) : path.join(DX, u.pathname);
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) return r.fulfill({ contentType: types[path.extname(f)] || 'text/plain', body: fs.readFileSync(f) });
+    r.fulfill({ status: 404, body: '' });
+  });
+}
+module.exports = { chromium, devices, setup };

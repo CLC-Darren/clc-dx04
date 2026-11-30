@@ -1,0 +1,91 @@
+// 小助理鈕＋LF 外殼回歸測試（電腦、手機各跑一次）
+const { chromium, devices, setup } = require('./h');
+const H = 'https://clc-dx04.pages.dev';
+let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; console.log((cond ? '✓ ' : '✗ ') + tag + ' ' + name + (extra ? '  ' + extra : '')); };
+(async () => {
+  const b = await chromium.launch();
+  for (const mobile of [false, true]) {
+    const tag = mobile ? '[手機]' : '[電腦]';
+    const ctx = await b.newContext(mobile ? devices['iPhone 13'] : { viewport: { width: 1200, height: 800 } }); await setup(ctx);
+    const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+    const tap = (sel, f = p) => mobile ? f.tap(sel) : f.click(sel);
+    const items = () => p.$$eval('.cab-item', n => n.length);
+    const fr = () => p.frame({ url: /\/(sr|ya)\// });
+    const extra = () => p.evaluate(() => { const a = CLCAssist.get({ key: 'clc_assist' }); window.hits = [];
+      a.add({ id: 'music', order: 1, label: '音樂', icon: '♪', onSelect: () => hits.push('music') });
+      a.add({ id: 'dump', order: 2, label: 'Brain Dump', icon: 'M', onSelect: () => hits.push('dump') }); });
+
+    // A. LF 外殼：點連結開框、框裡換兩頁
+    await p.goto(H + '/lf/t.html'); await p.waitForTimeout(1200);
+    await tap('#go'); await p.waitForTimeout(1000);
+    ok(tag, '點連結開框', await p.evaluate(() => !document.getElementById('lfShell').hidden));
+    await tap('#n', fr()); await p.waitForTimeout(800); await tap('#n', fr()); await p.waitForTimeout(800);
+    await extra(); await p.waitForTimeout(200);
+    await tap('.cab-main'); await p.waitForTimeout(400);
+    ok(tag, '框裡：選單展開 3 顆', (await items()) === 3);
+    await tap('h1', fr()); await p.waitForTimeout(400);
+    ok(tag, '框裡：點頁面空白處收回選單', (await items()) === 0);
+    await tap('.cab-main'); await p.waitForTimeout(400);
+    await tap('.cab-item >> nth=1'); await p.waitForTimeout(300);
+    ok(tag, '框裡：選單點 🎵 有反應', (await p.evaluate(() => hits.join())) === 'music');
+    await tap('.cab-main'); await p.waitForTimeout(400);
+    await tap('.cab-item >> nth=2'); await p.waitForTimeout(300);
+    ok(tag, '框裡：選單點 🎙 有反應', (await p.evaluate(() => hits.join())) === 'music,dump');
+    await tap('.cab-main'); await p.waitForTimeout(400);
+    await tap('.cab-item >> nth=0'); await p.waitForTimeout(800);
+    ok(tag, '框裡換過頁後 🏠 回 LF 桌面', await p.evaluate(() => document.getElementById('lfShell').hidden), p.url());
+    await tap('.cab-main'); await p.waitForTimeout(400);
+    await tap('h1'); await p.waitForTimeout(300);
+    ok(tag, 'LF 桌面：點外面收回選單', (await items()) === 0);
+
+    // B. 帶 ?app= 一進來就開框，🏠 關框
+    await p.goto(H + '/lf/t.html?app=' + encodeURIComponent(H + '/sr/a.html')); await p.waitForTimeout(1500);
+    ok(tag, '?app= 一進來就開框', await p.evaluate(() => !document.getElementById('lfShell').hidden));
+    await tap('.cab-main'); await p.waitForTimeout(800);
+    ok(tag, '?app= 開的框按 🏠 關框', await p.evaluate(() => document.getElementById('lfShell').hidden));
+
+    // C. 單獨開的 SR 頁（lf-back.js）：🏠 🎵，點外面收回，🏠 回 LF
+    await p.goto(H + '/sr/a.html?lfhome=' + encodeURIComponent(H + '/lf/')); await p.waitForTimeout(1200);
+    await tap('.cab-main'); await p.waitForTimeout(400);
+    ok(tag, 'SR 單頁：選單有 🏠🎵', (await items()) >= 2);
+    await tap('h1'); await p.waitForTimeout(300);
+    ok(tag, 'SR 單頁：點外面收回', (await items()) === 0);
+    await tap('.cab-main'); await p.waitForTimeout(400);
+    await tap('.cab-item >> nth=1'); await p.waitForTimeout(800);
+    ok(tag, 'SR 單頁：🎵 回 LF 並把這頁開在框裡', /\/lf\//.test(p.url()) && await p.evaluate(() => !!document.getElementById('lfShell') && !document.getElementById('lfShell').hidden), p.url().slice(0, 90));
+    await p.goto(H + '/sr/a.html?lfhome=' + encodeURIComponent(H + '/lf/')); await p.waitForTimeout(1200);
+    await tap('.cab-main'); await p.waitForTimeout(400);
+    await tap('.cab-item >> nth=0'); await p.waitForTimeout(800);
+    ok(tag, 'SR 單頁：🏠 回 LF', /\/lf\/(t\.html)?(\?|$)/.test(p.url()) && await p.evaluate(() => !document.getElementById('lfShell') || document.getElementById('lfShell').hidden), p.url().slice(0, 90));
+
+    // D. 拖曳到右邊、還原位置
+    await p.goto(H + '/sr/a.html?lfhome=' + encodeURIComponent(H + '/lf/')); await p.waitForTimeout(1200);
+    const r = await p.$eval('.cab-main', e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    const vw = p.viewportSize().width;
+    if (mobile) {
+      const cdp = await ctx.newCDPSession(p);
+      const t = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await t('touchStart', r.x, r.y); await p.waitForTimeout(450);
+      for (let i = 1; i <= 10; i++) { await t('touchMove', r.x + (vw - 20 - r.x) * i / 10, r.y - 100 * i / 10); await p.waitForTimeout(20); }
+      await t('touchEnd'); await p.waitForTimeout(600);
+    } else {
+      await p.mouse.move(r.x, r.y); await p.mouse.down();
+      for (let i = 1; i <= 10; i++) await p.mouse.move(r.x + (vw - 20 - r.x) * i / 10, r.y - 100 * i / 10);
+      await p.mouse.up(); await p.waitForTimeout(600);
+    }
+    const saved = await p.evaluate(() => localStorage.getItem('clc_assist'));
+    ok(tag, '拖曳到右邊並記住', !!saved && /right/.test(saved), saved);
+    await tap('.cab-main'); await p.waitForTimeout(400);
+    ok(tag, '拖曳後點一下仍可展開', (await items()) >= 2);
+    await tap('h1'); await p.waitForTimeout(300);
+    if (!mobile) {
+      await p.click('.cab-main', { button: 'right' }); await p.waitForTimeout(300);
+      const c = await p.$('.cab-ctx'); if (c) await c.click(); await p.waitForTimeout(400);
+      ok(tag, '右鍵還原位置', !(await p.evaluate(() => localStorage.getItem('clc_assist'))));
+    }
+    ok(tag, '沒有 JS 錯誤', !errs.length, errs.join(' | ').slice(0, 200));
+    await ctx.close();
+  }
+  await b.close();
+  console.log(fail ? '❌ 失敗 ' + fail + ' 項' : '✅ 全部通過'); process.exit(fail ? 1 : 0);
+})();
