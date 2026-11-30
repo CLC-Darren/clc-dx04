@@ -2,8 +2,9 @@
  * CLC 共用：PINKY-L（小助理鈕，浮動快捷選單）v1 — clc-dx04/shared/widgets/assist/assist-bubble.v1.js
  * 貓耳 EVE 頭像，貼在左右邊緣「探頭」：電腦只露半顆頭（一耳一眼），滑鼠移過去整顆滑出；手機多露一點好按。
  * 點一下，子按鈕沿著頭像外側排成弧形冒出來，旁邊有文字；拖曳、吸邊照 iPhone AssistiveTouch。點外面、按 Esc 收起（點的東西照常有作用）。
- * 表情：打開選單／滑鼠移過去＝開心笑眼；setActive(true)（音樂播放中）＝跟著節奏點頭、眼睛發亮；
- *   setTalking(true)（Brain Dump 錄音中）＝說話閃動；emote('happy'|'curious', ms) 臨時表情；其他時間隨機看看、眨眼、抖耳朵。
+ * 臉是插畫 pinky-l.webp（同資料夾），眼睛、耳朵、頭的動作用 SVG 疊上去；表情庫見下面 FACES（ab.faces() 列出全部）。
+ * 表情：打開選單／滑鼠移過去＝開心；音樂播放中＝點頭；Brain Dump 錄音＝專心聆聽、上傳＝處理任務中、存好＝完成任務、失敗＝難過；
+ *   其他時間隨機（眨眼、張望、歪頭、想睡、愛心…）。
  *   - 只有一個選項時，點一下直接執行，圓鈕顯示那個項目的圖示（例如別站只有 🏠）。
  *   - 手機按住約 0.3 秒、電腦直接拖；放開時一律吸到最近的左／右邊（同 iPhone AssistiveTouch）。位置記在這台裝置（同網域共用一份）。
  *   - 還原預設：拖的時候，預設位置會出現虛線圓框，拖到框附近放開就吸回原位。
@@ -13,7 +14,8 @@
  *     key：位置存在 localStorage 的名字（預設 clc_assist）；side：預設貼哪邊；bottom：預設時圓鈕中心離畫面底部幾 px（數字或函式，預設 100＋安全區）
  *   ab.add({ id, label, icon: '<svg…>', onSelect() {}, order: 0, hidden: false })   ab.update(id, { hidden: true, … })   ab.remove(id)
  *   ab.setActive(true|false)   // 音樂播放中：EVE 跟著節奏點頭
- *   ab.setTalking(true|false)  ab.emote('happy'|'curious'|'think', ms)
+ *   ab.emote(name, ms)   // 臨時表情，例如 emote('success', 2000)
+ *   ab.mood(name|'')     // 長時間狀態（例如 'listening'），傳 '' 取消；ab.setTalking(true|false) 說話閃動
  *   ab.hide(true|false)  ab.open()  ab.close()  ab.rect()  ab.pos() → { side: 'left'|'right', float, top, left }  ab.el
  * 全部選項都藏起來（或還沒加）時，整顆鈕不顯示。
  */
@@ -40,7 +42,7 @@
     '.cab-main.cab-press>*,.cab-main.cab-open>*,.cab-main:focus-visible>*{transform:none}' +
     '@media (hover:hover){.cab-main:hover{opacity:1;background:rgba(102,102,108,.86)}.cab-main.cab-l:hover,.cab-main.cab-r:hover{width:' + W + 'px}.cab-main:hover>*{transform:none}}' +
     '.cab-main.cab-lift{transition:opacity .2s,transform .15s,box-shadow .15s;opacity:1;width:' + W + 'px;border-radius:' + H / 2 + 'px;transform:scale(1.1);box-shadow:0 6px 18px rgba(0,0,0,.3)}.cab-main.cab-lift>*{transform:none}' +
-    '.cab-eve{width:54px;height:44px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.22))}' +
+    '.cab-eve{width:46px;height:41px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.22))}' +
     '.cab-ghost{position:fixed;z-index:2147482999;width:' + W + 'px;height:' + H + 'px;box-sizing:border-box;border-radius:' + H / 2 + 'px;border:2px dashed rgba(120,120,120,.75);' +
     'background:rgba(255,255,255,.18);pointer-events:none;opacity:0;transition:opacity .15s,transform .15s,border-color .15s}' +
     '.cab-ghost.cab-show{opacity:1}.cab-ghost.cab-near{transform:scale(1.15);border-color:#ff3b84;background:rgba(255,59,132,.12)}' +
@@ -60,51 +62,58 @@
     '.cab-item:active .cab-dot{transform:scale(.94)}' +
     '@media (prefers-reduced-motion:reduce){.cab-main,.cab-main>*,.cab-item{transition:none}}';
 
-  // ---------- PINKY-L 的臉：貓耳 EVE（SVG＋表情動畫） ----------
-  var EYE = {
-    nl: 'M -13 2 C -13 -5.5, 13 -4.5, 13 2 C 13 7.5, -13 7.5, -13 2 Z',
-    nr: 'M -13 2 C -13 -4.5, 13 -5.5, 13 2 C 13 7.5, -13 7.5, -13 2 Z',
-    happy: 'M -13 4 C -10 -5.5, 10 -5.5, 13 4 C 9 -0.5, -9 -0.5, -13 4 Z',
-    squint: 'M -13 1.5 C -13 -2, 13 -2, 13 1.5 C 13 4, -13 4, -13 1.5 Z'
+  // ---------- PINKY-L 的臉：貓耳 EVE（插畫 pinky-l.webp＋SVG 眼睛／耳朵動畫） ----------
+  var ART = (function () {
+    var s = document.currentScript && document.currentScript.src;
+    try { return new URL('pinky-l.webp?v=1', s || 'https://clc-dx04.pages.dev/shared/widgets/assist/').href; } catch (_) { return 'https://clc-dx04.pages.dev/shared/widgets/assist/pinky-l.webp?v=1'; }
+  })();
+  var oval = 'M -13 0 A 13 10 0 1 0 13 0 A 13 10 0 1 0 -13 0 Z', smile = 'M -13 4 Q 0 -16 13 4 Q 0 -5 -13 4 Z', narrow = 'M -13 1 Q 0 -5 13 1 Q 0 7 -13 1 Z',
+    wide = 'M -11 0 A 11 13 0 1 0 11 0 A 11 13 0 1 0 -11 0 Z', heart = 'M 0 11 C -26 -6 -9 -18 0 -7 C 9 -18 26 -6 0 11 Z', sad = 'M -13 -2 Q 0 7 13 -2 Q 0 15 -13 -2 Z';
+  // 表情庫（同 Henry 的原型）：l/r 眼形、x/y 視線、tilt 歪頭、ear 耳朵（1 左抖 2 右抖 3 雙耳豎起）、motion 動作
+  var FACES = {
+    neutral: { l: oval, r: oval }, happy: { l: smile, r: smile, tilt: -3, ear: 3 },
+    curious: { l: oval, r: narrow, x: 3, y: -1, tilt: 7, ear: 1 }, wink: { l: narrow, r: oval, tilt: -3 },
+    surprise: { l: wide, r: wide, y: -2, motion: 'bounce', ear: 3 }, thinking: { l: oval, r: narrow, x: 4, y: -5, tilt: 5, motion: 'think' },
+    listening: { l: oval, r: oval, tilt: -6, ear: 2, motion: 'listen' }, working: { l: narrow, r: narrow, motion: 'scan' },
+    success: { l: smile, r: smile, motion: 'bounce', ear: 3 }, error: { l: sad, r: sad, motion: 'shake' },
+    sleepy: { l: narrow, r: narrow, y: 3, tilt: 4, motion: 'sleep' }, love: { l: heart, r: heart, motion: 'bounce' },
+    nod: { l: oval, r: oval, motion: 'nod' }, alert: { l: wide, r: wide, motion: 'shake', ear: 3 },
+    earTwitch: { l: oval, r: oval, ear: 1, motion: 'ear' }, talking: { l: oval, r: oval, motion: 'talk' }, lookAround: { l: oval, r: oval, motion: 'scan' }
   };
+  var IDLE = ['happy', 'curious', 'wink', 'surprise', 'sleepy', 'earTwitch', 'lookAround', 'nod', 'love'];
   function makeEve() {
     var p = 'cabEve' + Math.random().toString(36).slice(2, 7), u = function (n) { return 'url(#' + p + n + ')'; };
-    var shell = u('S');
-    var ear = function (x, d1, d2) { return '<g transform="translate(' + x + ',31)"><g data-e="' + (x < 60 ? 'l' : 'r') + '"><g transform="translate(' + -x + ',-31)">' +
-      '<path d="' + d1 + '" fill="' + shell + '" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/><path d="' + d2 + '" fill="' + u('P') + '"/></g></g></g>'; };
-    var visor = 'M 16 58 C 16 38, 36 33, 60 33 C 84 33, 104 38, 104 58 C 104 74, 86 79, 60 79 C 34 79, 16 74, 16 58 Z';
+    var img = function (clip) { return '<image href="' + ART + '" width="120" height="106" preserveAspectRatio="none" clip-path="' + u(clip) + '"/>'; };
+    var ear = function (x, d, clip) { return '<g transform="translate(' + x + ' 30)"><g data-e="' + (x < 60 ? 'l' : 'r') + '"><g transform="translate(' + -x + ' -30)"><path d="' + d + '" fill="#e1e3ea"/>' + img(clip) + '</g></g></g>'; };
+    var eye = function (k, x) { return '<g data-e="' + k + 'e" transform="translate(' + x + ' 64)"><path data-e="' + k + 'p" d="' + oval + '" fill="#ff3b84"/></g>'; };
     var wrap = document.createElement('span');
     wrap.setAttribute('aria-hidden', 'true');
-    wrap.innerHTML = '<svg class="cab-eve" viewBox="0 0 120 96" focusable="false"><defs>' +
-      '<radialGradient id="' + p + 'S" cx="42%" cy="28%" r="74%"><stop offset="0%" stop-color="#fff"/><stop offset="56%" stop-color="#f6f8fb"/><stop offset="88%" stop-color="#dfe4ec"/><stop offset="100%" stop-color="#c3cbd8"/></radialGradient>' +
-      '<linearGradient id="' + p + 'P" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffdce8"/><stop offset="100%" stop-color="#ffb0cc"/></linearGradient>' +
-      '<filter id="' + p + 'G" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
-      '<pattern id="' + p + 'L" width="4" height="2.5" patternUnits="userSpaceOnUse"><rect width="4" height="1.6" fill="#fff"/><rect y="1.6" width="4" height=".9" fill="#fff" fill-opacity=".28"/></pattern>' +
-      '<mask id="' + p + 'M"><rect width="120" height="96" fill="' + u('L') + '"/></mask><clipPath id="' + p + 'C"><path d="' + visor + '"/></clipPath></defs>' +
-      '<g data-e="head" transform="translate(60,56)"><g transform="translate(-60,-56)">' +
-      ear(33, 'M 21 38 C 17 22, 19 8, 25 6 C 31 5, 41 16, 46 27 Z', 'M 24 33 C 22 22, 23 13, 26.5 12 C 30.5 11, 37 19, 41 26 Z') +
-      ear(87, 'M 99 38 C 103 22, 101 8, 95 6 C 89 5, 79 16, 74 27 Z', 'M 96 33 C 98 22, 97 13, 93.5 12 C 89.5 11, 83 19, 79 26 Z') +
-      '<path d="M 6 58 C 6 30, 31 20, 60 20 C 89 20, 114 30, 114 58 C 114 78, 92 85, 60 85 C 28 85, 6 78, 6 58 Z" fill="' + shell + '" stroke="#fff" stroke-width="1.2"/>' +
-      '<ellipse cx="52" cy="27" rx="22" ry="3.8" transform="rotate(-5 52 27)" fill="#fff" opacity=".88"/>' +
-      '<path d="' + visor + '" fill="#0b0b0f" stroke="#23252e" stroke-width="1.2"/>' +
-      '<g clip-path="' + u('C') + '"><g data-e="eyes" filter="' + u('G') + '" mask="' + u('M') + '">' +
-      '<g data-e="le" transform="translate(41,56)"><path data-e="lp" d="' + EYE.nl + '" fill="#ff3b84"/></g>' +
-      '<g data-e="re" transform="translate(79,56)"><path data-e="rp" d="' + EYE.nr + '" fill="#ff3b84"/></g></g>' +
-      '<path d="M 28 41 Q 60 35 92 41" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".16"/></g></g></g></svg>';
+    wrap.innerHTML = '<svg class="cab-eve" viewBox="0 0 120 106" focusable="false"><defs>' +
+      '<filter id="' + p + 'G" x="-70%" y="-90%" width="240%" height="280%"><feGaussianBlur stdDeviation="2.3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
+      '<pattern id="' + p + 'L" width="4" height="1.65" patternUnits="userSpaceOnUse"><rect width="4" height=".95" fill="#fff"/><rect y=".95" width="4" height=".7" fill="#fff" opacity=".28"/></pattern>' +
+      '<mask id="' + p + 'M"><rect width="120" height="106" fill="' + u('L') + '"/></mask>' +
+      '<clipPath id="' + p + 'V"><path d="M14 68 C14 50 34 33 60 33 C86 33 106 50 106 68 C106 84 89 90 60 90 C31 90 14 84 14 68Z"/></clipPath>' +
+      '<clipPath id="' + p + 'EL"><path d="M0 0H51L51 23Q29 30 15 56L0 56Z"/></clipPath><clipPath id="' + p + 'ER"><path d="M69 0H120V56H105Q91 30 69 23Z"/></clipPath>' +
+      '<clipPath id="' + p + 'S"><path d="M0 0H120V106H0Z M0 0V48H8Q22 21 44 14V0Z M76 0V14Q98 21 112 48H120V0Z" clip-rule="evenodd"/></clipPath></defs>' +
+      '<g data-e="head" transform="translate(60 56)"><g transform="translate(-60 -56)">' +
+      ear(25, 'M9 28 Q14 18 26 20 L48 32 L33 53 Q19 59 13 45Z', 'EL') + ear(95, 'M111 28 Q106 18 94 20 L72 32 L87 53 Q101 59 107 45Z', 'ER') + img('S') +
+      '<g clip-path="' + u('V') + '"><g data-e="eyes" filter="' + u('G') + '" mask="' + u('M') + '">' + eye('l', 42) + eye('r', 79) + '</g></g></g></g></svg>';
     var q = function (k) { return wrap.querySelector('[data-e="' + k + '"]'); };
     var head = q('head'), eyes = q('eyes'), le = q('le'), re = q('re'), lp = q('lp'), rp = q('rp'), earL = q('l'), earR = q('r');
     var reduce = root.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
-    var expr = 'neutral', exprEnd = 0, talking = false, music = false, last = 0, raf = 0;
-    var cx = 0, cy = 0, tx = 0, ty = 0, tilt = 0, tTilt = 0, nextLook = 0, nextBlink = 0, nextEar = 0, earSide = 0, earEnd = 0;
-    function shape(l, r) { lp.setAttribute('d', l); rp.setAttribute('d', r); }
-    function emote(type, ms) {
+    var expr = 'neutral', exprStart = 0, exprEnd = 0, hold = '', talking = false, music = false, last = 0, raf = 0;
+    var cx = 0, cy = 0, tx = 0, ty = 0, tilt = 0, tTilt = 0, nextLook = performance.now() + 3500, nextBlink = 0, nextEar = 0, earSide = 0, earEnd = 0;
+    // 播一個表情；ms＝0 表示一直維持（直到下一個）
+    function play(type, ms) {
+      var f = FACES[type]; if (!f) return false;
       var now = performance.now();
-      expr = type; exprEnd = now + (ms || 1500);
-      if (type === 'happy') { shape(EYE.happy, EYE.happy); tx = 0; ty = -1.2; tTilt = -3.5; earSide = 3; earEnd = exprEnd; }
-      else if (type === 'curious') { shape(EYE.nl, EYE.squint); tx = 4.2; ty = -1.5; tTilt = 7.5; earSide = Math.random() > 0.5 ? 1 : 2; earEnd = exprEnd; }
-      else if (type === 'think') { shape(EYE.squint, EYE.squint); tx = -3; ty = -2.5; tTilt = -5; }   // 上傳中：瞇眼往上想
-      else { expr = 'neutral'; shape(EYE.nl, EYE.nr); tTilt = 0; }
+      expr = type; exprStart = now; exprEnd = ms === 0 ? Infinity : now + Math.max(100, ms || 2400);
+      lp.setAttribute('d', f.l); rp.setAttribute('d', f.r);
+      tx = f.x || 0; ty = f.y || 0; tTilt = f.tilt || 0; earSide = f.ear || 0; earEnd = now + 650;
+      nextLook = now + Math.max(3000, ms || 0) + 1800 + Math.random() * 3500;
+      wake(); return true;
     }
+    function rest() { play(hold || (music ? 'nod' : 'neutral'), 0); }   // 臨時表情結束後回到的狀態
     function frame(now) {
       raf = 0;
       if (!wrap.isConnected || document.hidden) return;   // 不在畫面上就停；回來時 wake() 再開
@@ -112,48 +121,52 @@
       if (now - last < 32) return;   // 約 30fps，省電
       last = now;
       var still = reduce && reduce.matches;
-      if (expr !== 'neutral' && now >= exprEnd) emote(music ? 'happy' : 'neutral', music ? 1e9 : 0);
-      if (expr === 'neutral' && now >= nextLook) {   // 待機：隨機看看、偶爾開心或歪頭
-        var roll = Math.random();
-        if (roll < 0.14 && !talking) emote('happy', 1900);
-        else if (roll < 0.28 && !talking) emote('curious', 2100);
-        else { var a = Math.random() * Math.PI * 2, d = 1.8 + Math.random() * 5.2; tx = Math.cos(a) * d; ty = Math.sin(a) * d * 0.6; tTilt = tx / 7 * 4.5; }
-        nextLook = now + 1500 + Math.random() * 1800;
-      }
-      if (now >= nextEar && earSide === 0) { earSide = Math.random() > 0.45 ? 1 : 2; earEnd = now + 380; nextEar = now + 2200 + Math.random() * 3200; }
-      if (earSide && now >= earEnd) earSide = 0;
+      if (now >= exprEnd) rest();
+      if (expr === 'neutral' && !hold && !talking && now >= nextLook) play(IDLE[Math.floor(Math.random() * IDLE.length)], 1300 + Math.random() * 900);   // 待機隨機
+      var m = still ? '' : FACES[expr].motion, el = (now - exprStart) / 1000, bob = 0, dx = 0, sh = 0;
+      if (m === 'bounce') bob = -4 * Math.abs(Math.sin(el * 7));
+      else if (m === 'nod') bob = 3 * Math.sin(el * (music ? 6.3 : 8));   // 音樂：約 120 BPM 點頭
+      else if (m === 'shake') sh = 4 * Math.sin(el * 11);
+      else if (m === 'scan') dx = 4 * Math.sin(el * 3);
+      else if (m === 'think') dx = 2 * Math.sin(el * 2);
+      else if (m === 'sleep') bob = 2 * Math.sin(el * 2);
+      else if (m === 'listen') sh = 1.5 * Math.sin(el * 3);
+      if (expr === 'neutral' && !hold && now >= nextEar && earSide === 0) { earSide = Math.random() > 0.45 ? 1 : 2; earEnd = now + 380; nextEar = now + 2200 + Math.random() * 3200; }
+      if (earSide && earSide !== 3 && now >= earEnd) earSide = 0;
+      if (earSide === 3 && now >= exprEnd - 50) earSide = 0;
       var w = still ? 0 : Math.sin(now * 0.0028) * 2.2, la = -w, ra = w;
       if (earSide === 1) la = -13 + Math.sin(now * 0.045) * 5;
       else if (earSide === 2) ra = 13 - Math.sin(now * 0.045) * 5;
       else if (earSide === 3) { la = -9; ra = 9; }
-      var bob = 0;
-      if (music && !still) { var beat = Math.sin(now * 0.0126); bob = beat * 2.2; la -= Math.abs(beat) * 6; ra += Math.abs(beat) * 6; }   // 約 120 BPM 點頭
-      if (talking) { var t = Math.abs(Math.sin(now * 0.025)) * 5; la -= t; ra += t; }
-      earL.setAttribute('transform', 'rotate(' + la.toFixed(2) + ')'); earR.setAttribute('transform', 'rotate(' + ra.toFixed(2) + ')');
+      var tk = talking || m === 'talk';
+      if (tk) { var t = Math.abs(Math.sin(now * 0.025)) * 5; la -= t; ra += t; }
+      earL.setAttribute('transform', 'rotate(' + (la * 0.35).toFixed(2) + ')'); earR.setAttribute('transform', 'rotate(' + (ra * 0.35).toFixed(2) + ')');
       var sy = 1;
-      if (expr !== 'happy' && expr !== 'think') {
+      if (expr !== 'happy' && expr !== 'success' && expr !== 'love') {
         if (now >= nextBlink && now <= nextBlink + 170) sy = Math.max(0.08, 1 - Math.sin((now - nextBlink) / 170 * Math.PI) * 0.92);
         else if (now > nextBlink + 170) nextBlink = now + 2400 + Math.random() * 2400;
       }
       var sx = 1, col = '#ff3b84';
-      if (talking) { var wv = Math.sin(now * 0.022) * 0.5 + Math.sin(now * 0.037) * 0.5; sx = 1 + wv * 0.08; sy *= 1 + Math.abs(wv) * 0.22; col = wv > 0.15 ? '#ff75ab' : '#ff2a78'; }
-      else if (music) col = Math.sin(now * 0.0126) > 0.3 ? '#ff75ab' : '#ff3b84';
+      if (tk) { var wv = Math.sin(now * 0.022) * 0.5 + Math.sin(now * 0.037) * 0.5; sx = 1 + wv * 0.08; sy *= 1 + Math.abs(wv) * 0.22; col = wv > 0.15 ? '#ff75ab' : '#ff2a78'; }
+      else if (music && expr === 'nod') col = Math.sin(el * 6.3) > 0.3 ? '#ff75ab' : '#ff3b84';
       lp.setAttribute('fill', col); rp.setAttribute('fill', col);
       var k = still ? 1 : 0.13;   // 每 32ms 的阻尼
       cx += (tx - cx) * k; cy += (ty - cy) * k; tilt += (tTilt - tilt) * (still ? 1 : 0.1);
-      var fl = still ? 0 : Math.sin(now * 0.00185) * 1;   // 輕輕漂浮
-      head.setAttribute('transform', 'translate(60,' + (56 + fl + bob).toFixed(2) + ') rotate(' + tilt.toFixed(2) + ')');
-      eyes.setAttribute('transform', 'translate(' + cx.toFixed(2) + ',' + cy.toFixed(2) + ')');
-      var s = sx.toFixed(3) + ',' + sy.toFixed(3);
-      le.setAttribute('transform', 'translate(41,56) rotate(-6) scale(' + s + ')');
-      re.setAttribute('transform', 'translate(79,56) rotate(6) scale(' + s + ')');
+      head.setAttribute('transform', 'translate(60 ' + (56 + bob).toFixed(2) + ') rotate(' + (tilt + sh).toFixed(2) + ')');
+      eyes.setAttribute('transform', 'translate(' + (cx + dx).toFixed(2) + ' ' + cy.toFixed(2) + ')');
+      var s = sx.toFixed(3) + ' ' + sy.toFixed(3);
+      le.setAttribute('transform', 'translate(42 64) rotate(-6) scale(' + s + ')');
+      re.setAttribute('transform', 'translate(79 64) rotate(6) scale(' + s + ')');
     }
     function wake() { if (!raf && wrap.isConnected && !document.hidden) raf = requestAnimationFrame(frame); }
     document.addEventListener('visibilitychange', wake);
     return {
-      el: wrap, wake: wake, emote: function (t, ms) { emote(t, ms); wake(); },
-      talk: function (v) { if (talking === !!v) return; talking = !!v; emote(v ? 'happy' : 'neutral', v ? 700 : 0); wake(); },
-      music: function (v) { if (music === !!v) return; music = !!v; emote(music ? 'happy' : 'neutral', music ? 1e9 : 0); wake(); }
+      el: wrap, wake: wake, list: function () { return Object.keys(FACES); },
+      emote: function (t, ms) { if (t === 'think') t = 'working'; play(t, ms); },
+      // 長時間狀態（錄音中＝聆聽、上傳中＝處理中…）：設了就一直維持，傳空字串取消
+      hold: function (t) { t = FACES[t] ? t : ''; if (hold === t) return; hold = t; rest(); },
+      talk: function (v) { if (talking === !!v) return; talking = !!v; if (v) play('talking', 0); else rest(); },
+      music: function (v) { if (music === !!v) return; music = !!v; if (!hold) rest(); }
     };
   }
 
@@ -224,9 +237,10 @@
     function layout() {
       clear();
       var c = center(), dir = c.side === 'left' ? 1 : -1, list = choices(), n = list.length;
-      var R = n > 3 ? 80 : 68, span = n < 2 ? 0 : Math.min(140, 55 * (n - 1)), lo = B / 2 + 10, hi = innerHeight - B / 2 - 10;
-      // 弧上的角度（0＝水平朝畫面中間，正＝往下）；order 小的在最下面（🏠 靠拇指），和原本由下往上長一樣
-      var angs = list.map(function (_, i) { return n < 2 ? 0 : span / 2 - i * span / (n - 1); });
+      // 弧上固定至少 3 格（上、中、下），從最上面一格開始放；只有 2 個時下面那格空著，弧形才看得出來
+      var N = Math.max(3, n), R = N > 3 ? 80 : 68, span = Math.min(140, 55 * (N - 1)), lo = B / 2 + 10, hi = innerHeight - B / 2 - 10;
+      // 角度：0＝水平朝畫面中間，正＝往下；order 大的在最上面（Brain Dump、音樂、🏠 由上往下）
+      var angs = list.map(function (_, i) { return -span / 2 + (n - 1 - i) * span / (N - 1); });
       var bias = 0, fits = function (bs) { return angs.every(function (a) { var y = c.y + R * Math.sin((a + bs) * Math.PI / 180); return y >= lo && y <= hi && Math.abs(a + bs) <= 95; }); };
       for (var t = 0; t <= 90; t += 5) { if (fits(c.y > innerHeight / 2 ? -t : t)) { bias = c.y > innerHeight / 2 ? -t : t; break; } if (fits(c.y > innerHeight / 2 ? t : -t)) { bias = c.y > innerHeight / 2 ? t : -t; break; } }
       list.forEach(function (it, i) {
@@ -362,6 +376,8 @@
       setActive: function (v) { active = !!v; render(); return this; },
       setTalking: function (v) { eve.talk(v); return this; },
       emote: function (type, ms) { eve.emote(type, ms); return this; },
+      mood: function (type) { eve.hold(type); return this; },
+      faces: function () { return eve.list(); },
       hide: function (v) { hidden = !!v; if (hidden) close(); render(); return this; },
       open: function () { open(false); }, close: close,
       rect: function () { return main.getBoundingClientRect(); },
