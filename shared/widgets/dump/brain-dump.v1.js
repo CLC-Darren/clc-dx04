@@ -139,7 +139,7 @@
       .then(function (d) {
         if (!d.ok) throw new Error(d.error || '存檔失敗');
         setClip(null); $('.bd-text').value = ''; store(null); tag = '';
-        toast('已存進收件匣' + (d.title ? '：' + d.title : ''));
+        toast('已存進收件匣' + (d.title ? '：' + d.title : '') + (d.full ? '（本月錄音已滿，只存文字）' : ''));
       })
       .catch(function (e) { toast((e && e.message) || '存檔失敗，請再試一次'); })
       .then(function () { busy = false; btn.textContent = '存進收件匣'; refresh(); });

@@ -494,6 +494,7 @@ async function handleYtSearch(request, env, ctx) {
 const DUMP_ORIGINS = ['https://clc-dx04.pages.dev', 'https://linfamily.pages.dev'];
 const DUMP_FB = 'linfamily-31cb6';
 const DUMP_REPO = 'DX04L/ideas-incubator', DUMP_FILE = 'INBOX.md';
+const DUMP_MONTH_MAX = 300;
 const DUMP_TAGS = { devotion: '靈修', idea: '想法／待辦' };
 const DUMP_PROMPT = [
   '你是我的語音筆記轉寫助手。請聽這段錄音，只輸出 JSON：{"title":"","tag":"","text":"","todos":[]}',
@@ -572,7 +573,7 @@ async function handleDump(request, env, url) {
   const audio = String(b.audio || '').trim(), typed = String(b.text || '').trim().slice(0, 20000);
   if (!audio && !typed) return json({ ok: false, error: '沒有內容' }, 400);
   if (audio.length > 14 * 1024 * 1024) return json({ ok: false, error: '錄音太長（上限約 10 分鐘）' }, 413);
-  let tag = DUMP_TAGS[b.tag] ? b.tag : '', title = '', text = '', todos = [], link = '';
+  let tag = DUMP_TAGS[b.tag] ? b.tag : '', title = '', text = '', todos = [], link = '', full = false;
   const tw = new Date(Date.now() + 8 * 3600000).toISOString(); // 台灣時間
 
   if (audio) {
@@ -580,9 +581,13 @@ async function handleDump(request, env, url) {
     if (!env.GEMINI_API_KEY) return json({ ok: false, error: '尚未在 Cloudflare 設定 GEMINI_API_KEY' }, 500);
     const mime = String(b.mimeType || 'audio/webm').split(';')[0].trim();
     const ext = { 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/wav': 'wav' }[mime] || 'webm';
-    const key = tw.slice(0, 7) + '/' + crypto.randomUUID() + '.' + ext;
-    await env.DUMP_BUCKET.put(key, dumpB64.bytes(audio), { httpMetadata: { contentType: mime } });
-    link = url.origin + '/api/dump/audio/' + key;
+    // 停止鍵：每月最多存 DUMP_MONTH_MAX 段錄音（約 1.5GB，永遠在 R2 免費 10GB 內）；超過就只轉文字、不存原檔
+    const month = tw.slice(0, 7) + '/', listed = await env.DUMP_BUCKET.list({ prefix: month, limit: DUMP_MONTH_MAX });
+    if (listed.objects.length < DUMP_MONTH_MAX) {
+      const key = month + crypto.randomUUID() + '.' + ext;
+      await env.DUMP_BUCKET.put(key, dumpB64.bytes(audio), { httpMetadata: { contentType: mime } });
+      link = url.origin + '/api/dump/audio/' + key;
+    } else full = true;
     const r = await geminiAudio(env.GEMINI_API_KEY, audio, mime, DUMP_PROMPT, { json: true, timeout: 60000, maxTokens: 8192 });
     if (r.ok) {
       try {
@@ -596,10 +601,10 @@ async function handleDump(request, env, url) {
   const one = s => String(s).replace(/\s*[\r\n]+\s*/g, ' ／ ').trim();
   const body = [typed, text].filter(Boolean).map(one).join(' ／ ');
   const line = '- 🎙️ ' + tw.slice(0, 16).replace('T', ' ') + '｜' + (DUMP_TAGS[tag] || '未分類') + '｜' + (title ? '**' + one(title) + '**：' : '') + body +
-    (todos.length ? ' ／ 待辦：' + todos.map(one).join('；') : '') + (link ? ' [錄音](' + link + ')' : '');
+    (todos.length ? ' ／ 待辦：' + todos.map(one).join('；') : '') + (link ? ' [錄音](' + link + ')' : full ? '（本月錄音已滿 ' + DUMP_MONTH_MAX + ' 段，沒存原音）' : '');
   const err = await dumpAppend(env.GH_INBOX_TOKEN, line);
   if (err) return json({ ok: false, error: err, audioSaved: !!link }, 502);
-  return json({ ok: true, title: one(title || body).slice(0, 20), tag });
+  return json({ ok: true, title: one(title || body).slice(0, 20), tag, full });
 }
 
 export default {
