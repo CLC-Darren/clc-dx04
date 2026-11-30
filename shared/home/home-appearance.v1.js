@@ -194,13 +194,28 @@
         iframe.className = 'home-appearance-youtube-frame';
         iframe.setAttribute('aria-hidden', 'true');
         iframe.tabIndex = -1;
-        iframe.src = `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${ytId}&playsinline=1&rel=0&showinfo=0&iv_load_policy=3&modestbranding=1&disablekb=1&fs=0`;
+        iframe.src = `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${ytId}&playsinline=1&rel=0&showinfo=0&iv_load_policy=3&modestbranding=1&disablekb=1&fs=0&enablejsapi=1&origin=${encodeURIComponent(location.origin)}`;
         iframe.allow = 'autoplay; encrypted-media';
-        iframe.onload = () => {
-          if (version !== playbackVersion) return;
-          setTimeout(pageReady, 1200); // YouTube 外框載好後影片還要一下才會開始播
+        // 等影片「真的開始播」才顯示背景、才算頁面好了（換站的等待畫面才不會先收掉、影片之後才跳出來）
+        let shown = false;
+        const showVideo = () => {
+          if (shown || version !== playbackVersion) return;
+          shown = true; window.removeEventListener('message', onYT);
           background.dataset.playing = 'true';
           document.body.classList.add('home-appearance-playing');
+          setTimeout(pageReady, 250);
+        };
+        const onYT = event => {
+          if (event.source !== iframe.contentWindow) return;
+          let d; try { d = typeof event.data === 'string' ? JSON.parse(event.data) : event.data; } catch (_) { return; }
+          const state = d && (d.event === 'onStateChange' ? d.info : d.event === 'infoDelivery' && d.info ? d.info.playerState : undefined);
+          if (state === 1) showVideo();
+        };
+        window.addEventListener('message', onYT);
+        iframe.onload = () => {
+          if (version !== playbackVersion) return;
+          try { iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (_) {}
+          setTimeout(showVideo, 6000); // 收不到播放訊息（例如被擋）：最多等 6 秒
         };
         background.insertBefore(iframe, shade);
         return;
