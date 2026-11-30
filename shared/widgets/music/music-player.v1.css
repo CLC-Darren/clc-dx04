@@ -167,3 +167,5 @@ html.dark .mp-sel { color-scheme: dark; } html.dark .mp-sel option { background:
 .mp-dlg-note { margin: 0; font-size: 13px; color: #b45309; }
 .mp-dlg-share { display: flex; gap: 16px; font-size: 14px; }
 .mp-dlg-share label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 36px; }
+/* 大卡片：縮圖下緣剛好貼齊分隔線，不再超出 */
+.mp-big .mp-sheet { margin-top: 12px; }
