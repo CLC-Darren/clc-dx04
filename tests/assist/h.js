@@ -10,6 +10,7 @@ const FAKE = {
   '/sr/a.html': page('SR a', '<h1>SR a</h1><a id="n" href="/sr/b.html">b</a>'),
   '/sr/b.html': page('SR b', '<h1>SR b</h1><a id="n" href="/ya/c.html">c</a>'),
   '/ya/c.html': page('YA c', '<h1>YA c</h1>'),
+  '/sr/w.html': page('SR w', '<h1>SR w</h1><script src="/verse-wait.js?v=t"></script><script>var f=clcVerseWait({delay:0});setTimeout(f,1200)</script>'),
 };
 async function setup(ctx) {
   await ctx.route('**/*', async r => {

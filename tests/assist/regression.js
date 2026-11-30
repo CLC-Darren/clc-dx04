@@ -93,6 +93,14 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await tap('#go'); await p.waitForTimeout(900); await tap('#n', fr()); await p.waitForTimeout(900);
     await p.goBack(); await p.waitForTimeout(700);
     ok(tag, '框裡換頁後返回一次回上一頁', /\/sr\/a\.html/.test(fr()?.url() || '') && await p.evaluate(() => !document.getElementById('lfShell').hidden), fr()?.url());
+    // F. 框裡頁面一開始就在讀取：只留 LF 的骨架，不另外跳經文等待（不閃兩次）
+    await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);
+    await p.evaluate(() => { const a = document.createElement('a'); a.id = 'gw'; a.href = '/sr/w.html'; a.textContent = 'w'; document.body.prepend(a); });
+    await tap('#gw'); let sawVerse = false, holding = false;
+    for (let i = 0; i < 10; i++) { await p.waitForTimeout(100); const f = p.frame({ url: /\/sr\/w/ }); if (f && await f.$('#clc-sso-busy').catch(() => null)) sawVerse = true; if (i === 8) holding = await p.evaluate(() => document.getElementById('lfShell').classList.contains('lf-loading')); }
+    await p.waitForTimeout(800);
+    ok(tag, '框裡第一次載入：不跳經文等待、骨架等到讀完', !sawVerse && holding && await p.evaluate(() => !document.getElementById('lfShell').classList.contains('lf-loading')));
+    await p.goBack(); await p.waitForTimeout(500);
     ok(tag, '沒有 JS 錯誤', !errs.length, errs.join(' | ').slice(0, 200));
     await ctx.close();
   }
