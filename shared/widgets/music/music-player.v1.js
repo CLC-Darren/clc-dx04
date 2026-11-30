@@ -74,8 +74,10 @@
       '<button role="tab" class="mp-lyr" data-a="lyr" aria-selected="false" disabled title="找不到這首的歌詞">' + I.lyr + '歌詞</button></div>' +
       '<div class="mp-lyrics" hidden><div class="mp-lyr-h"><small>歌詞</small><b></b></div><div class="mp-lyr-t"></div></div>' +
       '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select><small class="mp-count"></small>' +
-      '<button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
-      '<div class="mp-inw"><input class="mp-in" type="search" autocomplete="off" placeholder="打歌名找清單，按 Enter 搜 YouTube；也可貼網址"><button data-a="clr" aria-label="清除" hidden>' + I.x + '</button></div>' +
+      '<button data-a="find" aria-label="搜尋" title="搜尋或貼網址加歌">' + I.find + '</button><button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
+      '<div class="mp-shared-note" hidden>👥 家人共用：大家都看得到，也都能修改</div>' +
+      // 搜尋框平常收起來（照 Spotify／Apple Music：搜尋是另外的入口），按 🔍 才展開，✕ 收回
+      '<div class="mp-inw" hidden><input class="mp-in" type="search" autocomplete="off" placeholder="打歌名搜 YouTube，也可貼網址"><button data-a="clr" aria-label="關閉搜尋">' + I.x + '</button></div>' +
       '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>' +
       '<div class="mp-toast" role="status" hidden><span></span><button data-a="view">查看</button></div>';
     document.body.appendChild(tab); document.body.appendChild(panel);
@@ -132,11 +134,15 @@
       t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 4000);
     }
     function viewAdded() {
-      $('.mp-toast').hidden = true; input.value = ''; ytRes = []; sug = []; showLyrics(false); render(); syncClr();
+      $('.mp-toast').hidden = true; showFind(false); showLyrics(false);
       var i = items().map(function (x) { return x.id; }).indexOf(lastAdded), li = $('.mp-items li[data-i="' + i + '"]');
       if (li) { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li.classList.add('mp-flash'); setTimeout(function () { li.classList.remove('mp-flash'); }, 1500); }
     }
-    function syncClr() { $('[data-a="clr"]').hidden = !input.value; }
+    function syncClr() {}
+    function showFind(v) {
+      $('.mp-inw').hidden = !v; $('[data-a="find"]').setAttribute('aria-pressed', v);
+      if (v) input.focus(); else { input.value = ''; ytRes = []; sug = []; say(''); render(); }
+    }
 
     function items() { return L.current().items; }
     function ensurePlayer() {
@@ -176,7 +182,10 @@
       $('.mp-thumb').hidden = !v; if (v) $('.mp-thumb').src = v.thumb;
       $('.mp-count').textContent = it.length ? (idx + 1) + '／' + it.length : '';
       var d = L.data();
-      $('.mp-sel').innerHTML = d.lists.map(function (x) { return '<option value="' + x.id + '"' + (x.id === d.current ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
+      var opt = function (x) { return '<option value="' + x.id + '"' + (x.id === d.current ? ' selected' : '') + '>' + esc(x.name) + '</option>'; };
+      var mine = d.lists.filter(function (x) { return !x.shared; }), fam = d.lists.filter(function (x) { return x.shared; });
+      $('.mp-sel').innerHTML = fam.length ? '<optgroup label="我的清單">' + mine.map(opt).join('') + '</optgroup><optgroup label="家人共用 👥">' + fam.map(opt).join('') + '</optgroup>' : d.lists.map(opt).join('');
+      $('.mp-shared-note').hidden = !(l && l.shared);
       panel.classList.toggle('mp-none', !it.length);
     }
 
@@ -266,14 +275,22 @@
       if (a === 'sheet') return showSheet(sheet.hidden);
       if (a === 'video') return showVideo(panel.classList.contains('mp-novideo'));
       if (a === 'mode') return setMode(mode === 'all' ? 'one' : mode === 'one' ? 'shuffle' : 'all');
-      if (a === 'clr') { input.value = ''; input.dispatchEvent(new Event('input')); return input.focus(); }
+      if (a === 'clr') return showFind(false);
+      if (a === 'find') return showFind($('.mp-inw').hidden);
       if (a === 'view') return viewAdded();
       if (a === 'play') { if (!ready) return cue(Math.max(idx, 0), true); return isPlaying ? player.pauseVideo() : (idx < 0 ? cue(0, true) : player.playVideo()); }
       if (a === 'prev') return cue(idx - 1, true);
       if (a === 'next') return cue(nextIdx(1), true);
-      if (a === 'newlist') return ask('新增清單', '').then(function (n) { if (n != null) { L.addList(n.trim()); idx = -1; render(); nowInfo(); } });
-      if (a === 'rename') return ask('清單名稱', L.current().name).then(function (n) { if (n) { L.renameList(L.current().id, n.trim()); render(); nowInfo(); } });
-      if (a === 'dellist') return ask('刪除「' + L.current().name + '」？', null).then(function (ok) { if (ok) { L.removeList(L.current().id); idx = -1; cue(0, false); render(); } });
+      var cl = L.current(), SH = '這是家人共用清單，';
+      if (a === 'newlist') return ask('新增清單', '', { share: !!o.sharedLists }).then(function (n) {
+        if (n == null) return; var sh = typeof n === 'object' && n.shared; if (typeof n === 'object') n = n.value;
+        L.addList(n.trim() || (sh ? '家人共用' : ''), sh); idx = -1; render(); nowInfo();
+      });
+      if (a === 'rename') return ask('清單名稱', cl.name, cl.shared ? { note: SH + '改名後大家都會看到新名字。' } : null).then(function (n) { if (n) { L.renameList(cl.id, n.trim()); render(); nowInfo(); } });
+      if (a === 'dellist') {
+        if (cl.shared && o.canDeleteList && !o.canDeleteList(cl)) return say('共用清單只有建立的人或 Superuser 可以刪除');
+        return ask('刪除「' + cl.name + '」？', null, cl.shared ? { note: SH + '刪掉後大家都看不到了。' } : null).then(function (ok) { if (ok) { L.removeList(cl.id); idx = -1; cue(0, false); render(); } });
+      }
       if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title).then(function (it) { added(it); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
       if (a === 'grip') return;
       if (li && li.dataset.q != null) { input.value = li.dataset.q; sug = []; return ytSearch(li.dataset.q); }
@@ -331,15 +348,20 @@
     panel.addEventListener('contextmenu', function (e) { e.stopPropagation(); });
 
     // 輸入名稱／確認刪除用 <dialog>（value 為 null＝確認框）。回傳 Promise：取消→null；確認框按確定→true。
-    function ask(title, value) {
+    // ask(標題, 預設值 | null＝確認刪除, { note: 提醒文字, share: 顯示「只有我／家人共用」選項 })
+    function ask(title, value, x) {
+      x = x || {};
       return new Promise(function (res) {
         var d = h('dialog', 'mp-dlg'), isConfirm = value === null;
-        d.innerHTML = '<form method="dialog"><b>' + esc(title) + '</b>' + (isConfirm ? '' : '<input class="mp-in" value="' + esc(value) + '">') +
+        d.innerHTML = '<form method="dialog"><b>' + esc(title) + '</b>' + (x.note ? '<p class="mp-dlg-note">' + esc(x.note) + '</p>' : '') +
+          (isConfirm ? '' : '<input class="mp-in" value="' + esc(value) + '">') +
+          (x.share ? '<div class="mp-dlg-share" role="radiogroup"><label><input type="radio" name="sh" value="0" checked>只有我</label><label><input type="radio" name="sh" value="1">家人共用 👥</label></div>' : '') +
           '<div class="mp-dlg-btns"><button value="">取消</button><button value="ok" class="mp-main">' + (isConfirm ? '刪除' : '完成') + '</button></div></form>';
         document.body.appendChild(d);
         d.addEventListener('close', function () {
           var ok = d.returnValue === 'ok', inp = d.querySelector('input'); d.remove();
-          res(!ok ? null : isConfirm ? true : inp.value);
+          var sh = d.querySelector('[name=sh]:checked');
+          res(!ok ? null : isConfirm ? true : x.share ? { value: inp.value, shared: !!sh && sh.value === '1' } : inp.value);
         });
         d.showModal(); var inp = d.querySelector('input'); if (inp) inp.select();
       });
