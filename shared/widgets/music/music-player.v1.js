@@ -57,14 +57,14 @@
     var panel = h('div', 'mp-panel mp-novideo');
     panel.innerHTML =
       '<div class="mp-video"><div id="mp-yt"></div><div class="mp-empty">貼上 YouTube 網址加第一首歌</div></div>' +
-      '<div class="mp-now"><img class="mp-thumb" alt="" hidden><div class="mp-meta"><b class="mp-title" data-a="sheet">還沒有歌</b>' +
-      '<small class="mp-sub"><label class="mp-lname"><span></span> ▾<select class="mp-sel" aria-label="切換清單"></select></label><span class="mp-count"></span></small></div>' +
-      '<button class="mp-sr" data-a="close">縮回去</button></div>' +
+      // 收合（參考 Android 媒體 widget）：左邊縮圖佔滿高度，右邊上面歌名、下面一排按鍵；清單在大卡片裡
+      '<div class="mp-now"><div class="mp-art">' + NOTE + '<img class="mp-thumb" alt="" hidden></div><div class="mp-meta"><b class="mp-title" data-a="sheet">還沒有歌</b>' +
       '<div class="mp-ctl"><button data-a="prev" aria-label="上一首">' + I.prev + '</button><button class="mp-main" data-a="play" aria-label="播放">' + I.play + '</button>' +
       '<button data-a="next" aria-label="下一首">' + I.next + '</button><button data-a="video" aria-label="顯示畫面" aria-pressed="false">' + I.video + '</button>' +
-      '<button data-a="full" aria-label="全螢幕">' + I.full + '</button><button data-a="sheet" aria-label="展開大卡片" aria-expanded="false">' + I.list + '</button></div>' +
+      '<button data-a="full" aria-label="全螢幕">' + I.full + '</button><button data-a="sheet" aria-label="展開大卡片" aria-expanded="false">' + I.list + '</button></div></div>' +
+      '<button class="mp-sr" data-a="close">縮回去</button></div>' +
       '<div class="mp-sheet" hidden>' +
-      '<div class="mp-lists"><b class="mp-lt">清單</b>' +
+      '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select><small class="mp-count"></small>' +
       '<button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
       '<input class="mp-in" type="search" autocomplete="off" placeholder="貼上 YouTube 網址，或搜尋清單裡的歌">' +
       '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>';
@@ -144,8 +144,7 @@
       var it = items(), v = it[idx], l = L.current();
       $('.mp-title').textContent = v ? v.title : '還沒有歌';
       $('.mp-thumb').hidden = !v; if (v) $('.mp-thumb').src = v.thumb;
-      $('.mp-lname span').textContent = l.name;
-      $('.mp-count').textContent = it.length ? '・' + (idx + 1) + '／' + it.length : '';
+      $('.mp-count').textContent = it.length ? (idx + 1) + '／' + it.length : '';
       var d = L.data();
       $('.mp-sel').innerHTML = d.lists.map(function (x) { return '<option value="' + x.id + '"' + (x.id === d.current ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
       panel.classList.toggle('mp-none', !it.length);
