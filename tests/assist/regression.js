@@ -101,6 +101,17 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await p.waitForTimeout(800);
     ok(tag, '框裡第一次載入：不跳經文等待、骨架等到讀完', !sawVerse && holding && await p.evaluate(() => !document.getElementById('lfShell').classList.contains('lf-loading')));
     await p.goBack(); await p.waitForTimeout(500);
+    // G. 左右滑換站進來：暗層一開始就在，頁面自己的經文等待用同一個樣子（不模糊），不會晚一拍或換一層（2026-12-01 回報）
+    await p.evaluate(() => { sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), bg: '#0f1117', verse: 2, noShot: true })); sessionStorage.setItem('clc_verse_next', '2'); });
+    await p.addInitScript(() => { if (!/\/sr\/e\.html/.test(location.pathname)) return; new MutationObserver((m, o) => { const c = document.getElementById('clc-site-enter'); if (!c) return; window.__veil = [...c.children].some(x => /0\.72/.test(x.style.background)); o.disconnect(); }).observe(document, { childList: true, subtree: true }); });
+    await p.goto(H + '/sr/e.html', { waitUntil: 'commit' });
+    await p.waitForSelector('#clc-site-enter', { state: 'attached' });
+    const veilFirst = await p.evaluate(() => window.__veil === true);
+    await p.waitForSelector('#clc-sso-busy', { state: 'attached' });
+    const plainLook = await p.$eval('#clc-sso-busy', el => /0\.72/.test(el.style.background) && !el.style.backdropFilter);
+    ok(tag, '換站進來：暗層一開始就在、經文等待同一個樣子', veilFirst && plainLook, veilFirst + ' ' + plainLook);
+    await p.waitForTimeout(2500);
+    ok(tag, '換站進來：讀完蓋板和等待都收掉', await p.evaluate(() => !document.getElementById('clc-site-enter') && !document.getElementById('clc-sso-busy')));
     ok(tag, '沒有 JS 錯誤', !errs.length, errs.join(' | ').slice(0, 200));
     await ctx.close();
   }

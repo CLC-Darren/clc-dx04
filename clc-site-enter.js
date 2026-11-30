@@ -17,6 +17,7 @@
     '';
   (document.head || d).appendChild(st);
 
+  const VEIL = 'rgba(9,10,15,.72)'; // 和 clc-sso.js 滑動時、verse-wait.js 換站模式同一個顏色、不模糊
   const cover = document.createElement('div');
   cover.id = 'clc-site-enter';
   cover.setAttribute('aria-hidden', 'true');
@@ -34,8 +35,12 @@
     });
     f.srcdoc = s.html;
     if (s.bg) cover.style.background = s.bg;
-    cover.appendChild(f);
+    cover.insertBefore(f, veil); // 快照在暗層下面
   }
+  // 暗層一開始就蓋上（跟滑動時舊頁那層同一個樣子），經文卡之後才放進來；不然要等 verse-wait.js 載完暗層才出現，看起來會晚一拍、跳一下
+  const veil = document.createElement('div');
+  veil.style.cssText = 'position:absolute;inset:0;z-index:1;background:' + VEIL + ';';
+  cover.appendChild(veil);
   d.appendChild(cover);
   if (info.html) addShot(info);
   else if (!info.noShot) { // 上一頁沒帶畫面過來：自己從 IndexedDB 讀（clc-site-snap.js 存的）
@@ -49,11 +54,11 @@
   // 共用經文等待（verse-wait.js）：一進來就先在蓋板上放同一段經文（頁面還沒長出 body 時也看得到），
   // 等頁面自己的經文等待出現（和頁面共用同一個，不會疊兩層）就拿掉蓋板上這張。
   let doneWait = null, card = null;
-  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=6');
+  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=7');
   vw.then(() => {
     if (card || !cover.isConnected || !window.clcVerseWait || !window.clcVerseWait.build || document.getElementById('clc-sso-busy')) return;
     card = window.clcVerseWait.build(info.verse);
-    card.removeAttribute('id'); card.style.position = 'absolute'; card.style.opacity = '1'; card.style.zIndex = '1';
+    card.removeAttribute('id'); Object.assign(card.style, { position:'absolute', opacity:'1', zIndex:'2', background:'transparent', backdropFilter:'none', webkitBackdropFilter:'none' });
     cover.appendChild(card);
   }, () => {});
   function startWait() {
@@ -93,7 +98,7 @@
   }
   function tick() {
     const now = Date.now();
-    if (card && document.getElementById('clc-sso-busy')) { card.remove(); card = null; }
+    if (document.getElementById('clc-sso-busy')) { if (card) { card.remove(); card = null; } veil.remove(); } // 頁面自己的經文等待（同樣子）接手
     const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 600 && !d.dataset.clcWait && pageWaitDone() && imgsDone() && videosDone() && framesDone();
     if (ok || now - start > 10000) finish(); else setTimeout(tick, 100);
   }
