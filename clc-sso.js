@@ -483,12 +483,13 @@
       if (!frame && useShots && snap()) snap().frame(next).then(f => {
         if (!f || !visual || visual.layer !== layer || visual.frame) return;
         visual.frame = f; visual.parts.unshift(f);
-        f.style.transition = layer.style.transition; f.style.transform = layer.style.transform; f.style.visibility = 'visible';
+        f.style.transition = layer.style.transition; f.style.transform = layer.style.transform; f.style.filter = 'blur(' + SWIPE_BLUR + ')'; f.style.visibility = 'visible';
         layer.style.background = 'transparent';
       });
       visual = { layer, frame, next, parts: frame ? [frame, layer] : [layer], css: prev ? prev.css : { transform:body.style.transform, transition:body.style.transition, position:body.style.position, zIndex:body.style.zIndex, willChange:body.style.willChange }, overflow: prev ? prev.overflow : document.documentElement.style.overflowX };
       document.documentElement.appendChild(layer);
-      if (frame) { frame.style.transition = 'none'; frame.style.visibility = 'visible'; }
+      // 快照一出現就是霧化的（滑進來時就霧化，不是停下來才變；2026-12-01 Henry）
+      if (frame) { frame.style.transition = 'none'; frame.style.filter = 'blur(' + SWIPE_BLUR + ')'; frame.style.visibility = 'visible'; }
       document.documentElement.style.overflowX = 'hidden';
       body.style.position = 'relative'; body.style.zIndex = '1'; body.style.willChange = 'transform'; body.style.transition = 'none';
     }
@@ -504,7 +505,7 @@
         Object.assign(document.body.style, visual.css);
         document.documentElement.style.overflowX = visual.overflow;
       }
-      if (visual.frame) { visual.frame.style.visibility = 'hidden'; visual.frame.style.transition = 'none'; visual.frame.style.transform = ''; }
+      if (visual.frame) { visual.frame.style.visibility = 'hidden'; visual.frame.style.transition = 'none'; visual.frame.style.transform = ''; visual.frame.style.filter = ''; }
       visual.layer.remove(); visual = null;
     }
     function cancel() {
@@ -571,8 +572,6 @@
       setParts('translate3d(0,0,0)');
       const url = withEntry(routes[next]);
       setTimeout(() => {
-        // 滑到定位：快照霧化（之後一直維持這個樣子，直到新站好了淡出）
-        if (visual && visual.frame && !reduced) { visual.frame.style.transition = 'filter .2s'; visual.frame.style.filter = 'blur(' + SWIPE_BLUR + ')'; }
         if (shell && parent.lfShellSwap(url)) return;
         if (!reduced) setViewTransition(true); // 換頁那一下用跨頁淡入接起來
         setTimeout(() => { location.assign(url); }, reduced ? 0 : 200);
