@@ -332,7 +332,7 @@
         if (save && n && n !== cl.name) { L.renameList(cl.id, n); render(); nowInfo(); }
         $('.mp-sel').focus();
       }
-      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
       inp.addEventListener('blur', function () { end(true); });
     }
     function showMenu(v) { $('.mp-menu').hidden = !v; $('.mp-sel').setAttribute('aria-expanded', v); if (v) { var c = $('.mp-menu [aria-selected="true"]'); if (c) c.focus(); } }
@@ -404,11 +404,13 @@
           '<div class="mp-dlg-btns"><button value="">取消</button><button value="ok" class="mp-main">' + (isConfirm ? '刪除' : '完成') + '</button></div></form>';
         document.body.appendChild(d);
         d.addEventListener('close', function () {
-          var ok = d.returnValue === 'ok', inp = d.querySelector('input'); d.remove();
+          var ok = d.returnValue === 'ok', inp = d.querySelector('.mp-in'); d.remove();
           var sh = d.querySelector('[name=sh]:checked');
           res(!ok ? null : isConfirm ? true : x.share ? { value: inp.value, shared: !!sh && sh.value === '1' } : inp.value);
         });
-        d.showModal(); var inp = d.querySelector('input'); if (inp) inp.select();
+        d.showModal(); var inp = d.querySelector('.mp-in'); if (inp) inp.select();
+        // 表單裡第一顆是「取消」，瀏覽器預設 Enter 會按到它；改成 Enter＝完成、Esc＝取消
+        d.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') { e.preventDefault(); d.close('ok'); } });
       });
     }
 
