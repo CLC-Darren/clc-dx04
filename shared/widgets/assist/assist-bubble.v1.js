@@ -222,6 +222,10 @@
       if (ctx && e.target !== ctx && !ctx.contains(e.target)) hideCtx();
       if (isOpen && e.target !== main && nodes.indexOf(e.target.closest && e.target.closest('.cab-item')) < 0) close();
     }, true);
+    // 點到頁面裡的 iframe（影片、嵌入的頁面）時，點擊不會傳到這一頁；焦點跑進 iframe 也算點外面
+    addEventListener('blur', function () {
+      setTimeout(function () { var a = document.activeElement; if (a && a.tagName === 'IFRAME') { hideCtx(); if (isOpen) close(); } }, 0);
+    });
     document.addEventListener('keydown', function (e) {
       if (ctx && e.key === 'Escape') { hideCtx(); main.focus(); return; }
       if (!isOpen) return;
