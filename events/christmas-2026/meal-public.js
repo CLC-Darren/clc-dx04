@@ -239,7 +239,6 @@ function readForm(){if(!state.currentSlot)throw Error('請先選擇分堂場次'
  if(!Number.isInteger(unitPrice)||unitPrice<0||unitPrice>100000||!Number.isInteger(totalBudget)||totalBudget<0||totalBudget>5000000)throw Error('金額格式不正確');
  if(!state.images.length)throw Error('請至少上傳一張餐點照片');return {mealName,unitPrice,totalBudget,note};
 }
-async function notifyRevision(id){try{const response=await fetch('./api/meal-review-notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})});if(!response.ok)return false;return !!(await response.json()).sent}catch(e){console.warn('mail notification not delivered',e);return false}}
 async function submitRevision(slot,data){
  const change={...data,slotId:slot,reporter:$('mealReporter').value.trim(),status:'pending',submittedAt:serverTimestamp()};
  const requests=collection(state.db,'christmas2026','main','mealChangeRequests');
@@ -262,7 +261,7 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(state.busy||state
  try{shortStatus('正在壓縮照片並送出…');const images=await prepareImageList();const data={...record,imageData:images[0],images};
  if(!existing){try{await setDoc(slotRef(slot),{...data,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});shortStatus('首次餐點已直接公開！');clearDraft(slot);dialog.close();renderCards()}
   catch(e){if(e.code==='permission-denied'){shortStatus('這個場次剛剛已有其他人完成首次填寫，請關閉後重新開啟修改；資料未被覆蓋。',true)}else throw e} }
- else{const proposalId=await submitRevision(slot,data);clearDraft(slot);dialog.close();if(!proposalId){showToast('餐點修改已公開。');return}const sent=await notifyRevision(proposalId);shortStatus(sent?'修改已提交待管理者審核，通知郵件已寄出。':'修改已提交待管理者審核；通知郵件尚未成功寄送，請告知管理者登入網站查看。',!sent);showToast(sent?'修改申請已提交，已通知管理者。':'修改申請已保存，請提醒管理者查看紅點。')}
+ else{const proposalId=await submitRevision(slot,data);clearDraft(slot);dialog.close();if(!proposalId){showToast('餐點修改已公開。');return}shortStatus('修改已提交，待管理者審核。',false);showToast(sent?'修改申請已提交，已通知管理者。':'修改申請已保存，請提醒管理者查看紅點。')}
  }catch(err){console.error('meal save error',err);shortStatus('送出失敗：'+(err.code||err.message||'請稍後再試'),true)}finally{state.busy=false;$('submitPublicMeals').disabled=false}
 });
 $('mealDialogClose').addEventListener('click',()=>dialog.close());
