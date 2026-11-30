@@ -106,7 +106,6 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-lyr-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: -4px; background: var(--mp-glass); padding: 6px 0; }
 .mp-lyr-h { flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0 10px; margin-bottom: 6px; border-bottom: 1px solid var(--mp-line); }
 /* 歌名當標題（大、粗、主色），上面一行小字「歌詞」；歌詞本文一般字重，兩者一眼分得開 */
-.mp-lyr-h small { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--mp-muted); }
 .mp-lyr-h b { font-size: 20px; line-height: 1.35; color: var(--mp-accent); }
 /* 歌詞：靠左、適合閱讀的字級（電腦 17px，手機 18px），段落間空行保留 */
 .mp-lyr-t { white-space: pre-wrap; font-size: 17px; line-height: 1.85; text-align: left; padding: 4px 0 8px; letter-spacing: .02em; }
