@@ -29,7 +29,7 @@
   var FONT = 'font:500 14px/1.2 "CLC Arial",Arial,"Microsoft JhengHei","PingFang TC",sans-serif;';
   var CSS = '.cab-main{position:fixed;z-index:2147483000;width:' + W + 'px;height:' + H + 'px;border-radius:' + H / 2 + 'px;border:0;margin:0;padding:0;display:grid;place-items:center;' +
     'background:rgba(118,118,122,.72);color:#fff;opacity:.9;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);' +
-    'cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overflow:hidden;font:inherit;' +
+    'cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overflow:visible;font:inherit;' +
     'transition:opacity .2s,width .3s cubic-bezier(.22,1,.36,1),border-radius .2s ease,left .25s ease,top .25s ease,transform .15s,box-shadow .15s,background .2s}' +
     '.cab-main[hidden]{display:none}.cab-main>*{display:block;pointer-events:none;flex:none;transition:transform .3s cubic-bezier(.22,1,.36,1)}.cab-main>svg{width:22px;height:22px}' +
     // 探頭：電腦只露 26px（半顆頭：一耳一眼），頭的中心壓在螢幕邊緣外一點
@@ -42,7 +42,11 @@
     '.cab-main.cab-press>*,.cab-main.cab-open>*,.cab-main:focus-visible>*{transform:none}' +
     '@media (hover:hover){.cab-main:hover{opacity:1;background:rgba(102,102,108,.86)}.cab-main.cab-l:hover,.cab-main.cab-r:hover{width:' + W + 'px}.cab-main:hover>*{transform:none}}' +
     '.cab-main.cab-lift{transition:opacity .2s,transform .15s,box-shadow .15s;opacity:1;width:' + W + 'px;border-radius:' + H / 2 + 'px;transform:scale(1.1);box-shadow:0 6px 18px rgba(0,0,0,.3)}.cab-main.cab-lift>*{transform:none}' +
-    '.cab-eve{width:46px;height:41px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.22))}' +
+    // 頭比標籤大一點、往上提，耳朵破格露出標籤上緣；整顆頭輕輕飄（同原型），打開／hover 時開心晃
+    '.cab-eve{width:54px;height:48px;margin-top:-9px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.22));animation:cabFloat 3.4s ease-in-out infinite}' +
+    '@keyframes cabFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-2px) rotate(1.2deg)}}' +
+    '.cab-main.cab-open .cab-eve,.cab-main.cab-press .cab-eve{animation:cabBob .9s ease-in-out infinite}@media (hover:hover){.cab-main:hover .cab-eve{animation:cabBob .9s ease-in-out infinite}}' +
+    '@keyframes cabBob{0%,100%{transform:translateY(0) scale(1.03)}50%{transform:translateY(-2.5px) scale(1.05)}}' +
     '.cab-ghost{position:fixed;z-index:2147482999;width:' + W + 'px;height:' + H + 'px;box-sizing:border-box;border-radius:' + H / 2 + 'px;border:2px dashed rgba(120,120,120,.75);' +
     'background:rgba(255,255,255,.18);pointer-events:none;opacity:0;transition:opacity .15s,transform .15s,border-color .15s}' +
     '.cab-ghost.cab-show{opacity:1}.cab-ghost.cab-near{transform:scale(1.15);border-color:#ff3b84;background:rgba(255,59,132,.12)}' +
@@ -60,7 +64,7 @@
     '.cab-item:focus-visible .cab-dot{outline:2px solid #fff;outline-offset:2px;border-color:#ff8ab6}' +
     '@media (hover:hover){.cab-item:hover .cab-dot{background:rgba(65,65,72,.95);border-color:#ff8ab6;transform:scale(1.08)}.cab-item:hover .cab-lab{background:rgba(42,42,48,.96)}}' +
     '.cab-item:active .cab-dot{transform:scale(.94)}' +
-    '@media (prefers-reduced-motion:reduce){.cab-main,.cab-main>*,.cab-item{transition:none}}';
+    '@media (prefers-reduced-motion:reduce){.cab-main,.cab-main>*,.cab-item{transition:none}.cab-eve{animation:none!important}}';
 
   // ---------- PINKY-L 的臉：貓耳 EVE（插畫 pinky-l.webp＋SVG 眼睛／耳朵動畫） ----------
   var ART = (function () {
