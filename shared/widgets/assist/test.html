@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>小助理鈕測試</title>
+<style>
+  body { margin: 0; padding: 16px; font-family: "CLC Arial", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif; background: #eef2f3; color: #17262a; min-height: 150vh; }
+  .msgr { position: fixed; right: 17px; bottom: calc(17px + env(safe-area-inset-bottom, 0px)); width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(135deg, #0a7cff, #a033ff); }
+  label { display: block; margin: 10px 0; font-size: 16px; }
+  #log { font-size: 14px; color: #456; }
+</style>
+</head>
+<body>
+<h1 style="font-size:18px">小助理鈕測試頁</h1>
+<p>點左下的半圓鈕。手機按住 0.3 秒可以拖，電腦直接拖，放開會吸到最近的邊。拖的時候預設位置有虛線圓框，拖回框附近放開就還原。</p>
+<label><input type="checkbox" id="music" checked> 有 🎵 音樂（取消＝只剩 🏠，點一下直接執行）</label>
+<label><input type="checkbox" id="playing"> 播放中（圓鈕顯示音波）</label>
+<p id="log"></p>
+<div class="msgr" title="Messenger（模擬）"></div>
+<script src="assist-bubble.v1.js?v=1"></script>
+<script>
+  const SV = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+  const log = t => document.getElementById('log').textContent = new Date().toLocaleTimeString() + '：' + t;
+  const ab = CLCAssist.get({ key: 'clc_assist_test' });
+  ab.add({ id: 'home', order: 0, label: '回主畫面', icon: SV('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/>'), onSelect: () => log('🏠 回主畫面') });
+  ab.add({ id: 'music', order: 1, label: '音樂', icon: SV('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'), onSelect: () => log('🎵 打開音樂') });
+  document.getElementById('music').onchange = e => ab.update('music', { hidden: !e.target.checked });
+  document.getElementById('playing').onchange = e => ab.setActive(e.target.checked);
+</script>
+</body>
+</html>
