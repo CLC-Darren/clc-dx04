@@ -12,6 +12,8 @@
  *     onPlayingChange: playing => {}        // 各站用來決定要不要開外殼模式
  *   });
  *   findLyrics: name => Promise<{ title, lyrics }|null>  // 可省略：有就在大卡片顯示歌詞鈕（LF 接 YA 歌詞庫）
+ *   anchor: { rect(), pos(), focus() }  // 可省略：交給別的鈕打開（例如小助理鈕 shared/widgets/assist），就不建自己的把手；pos()＝{ side, float }
+ *   onOpenChange: open => {}             // 可省略：面板打開／收起時通知（例如打開時把小助理鈕藏起來）
  *   mp.playing()  mp.open()  mp.close()  mp.hideTab(true|false)
  * 同一頁只會有一個播放器（重複 mount 會回傳同一個）。預設只放聲音（▭ 顯示畫面時至少 200px 高，符合 YouTube 最小尺寸）。
  * v1.1：收合＝小 widget（縮圖＋歌名／清單名▾＋一排按鍵）；☰ 或點歌名＝大卡片；Esc／點外面縮回。
@@ -83,17 +85,21 @@
       '<div class="mp-inw" hidden><input class="mp-in" type="search" autocomplete="off" placeholder="打歌名搜 YouTube，也可貼網址"><button data-a="clr" aria-label="關閉搜尋">' + I.x + '</button></div>' +
       '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>' +
       '<div class="mp-toast" role="status" hidden><span></span><button data-a="view">查看</button></div>';
-    document.body.appendChild(tab); document.body.appendChild(panel);
+    var anchor = o.anchor;
+    if (!anchor) document.body.appendChild(tab);
+    document.body.appendChild(panel);
     var $ = function (s) { return panel.querySelector(s); };
     // 電腦滑鼠移上去顯示按鈕名稱（只有圖示的按鈕看不出用途）
     panel.querySelectorAll('button[aria-label]').forEach(function (b) { b.title = b.getAttribute('aria-label'); });
     var input = $('.mp-in'), msg = $('.mp-msg'), sheet = $('.mp-sheet');
 
-    var dock = CLCMusicDock.create(tab, { key: o.key || 'clc_music_dock', avoid: o.avoid, onOpen: open,
-      onMove: function (p) { panel.classList.toggle('mp-left', p.side === 'left' && !p.float); panel.classList.toggle('mp-float', !!p.float); } });
+    function side(p) { panel.classList.toggle('mp-left', p.side === 'left' && !p.float); panel.classList.toggle('mp-float', !!p.float); }
+    var dock = anchor ? { rect: anchor.rect, pos: anchor.pos, refresh: function () {} }
+      : CLCMusicDock.create(tab, { key: o.key || 'clc_music_dock', avoid: o.avoid, onOpen: open, onMove: side });
 
     function open() {
-      var r = dock.rect(), p = dock.pos(); panel.classList.add('mp-open'); tab.classList.add('mp-hide');
+      var r = dock.rect(), p = dock.pos(); if (anchor) side(p);
+      panel.classList.add('mp-open'); tab.classList.add('mp-hide'); if (o.onOpenChange) o.onOpenChange(true);
       if (panel.classList.contains('mp-big')) { panel.style.top = panel.style.left = ''; ensurePlayer(); return; }
       var top = Math.min(Math.max(12, r.bottom - panel.offsetHeight), innerHeight - panel.offsetHeight - 12);
       panel.style.top = top + 'px';
@@ -102,9 +108,10 @@
       ensurePlayer();
     }
     function close() {
-      var had = panel.contains(document.activeElement);
+      var had = panel.contains(document.activeElement), was = panel.classList.contains('mp-open');
       panel.classList.remove('mp-open'); tab.classList.remove('mp-hide'); showSheet(false);
-      if (had) tab.focus();   // 焦點回到把手（鍵盤、讀螢幕軟體）
+      if (was && o.onOpenChange) o.onOpenChange(false);
+      if (had) { if (anchor) { if (anchor.focus) anchor.focus(); } else tab.focus(); }   // 焦點回到把手（鍵盤、讀螢幕軟體）
     }
     // 收合＝小 widget；☰ 或點歌名＝展開大卡片（電腦右側滑出、手機全螢幕），清單管理、匯入、搜尋都在大卡片裡
     function showSheet(v) {
