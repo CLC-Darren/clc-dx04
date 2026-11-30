@@ -20,6 +20,31 @@
  */
 (function (root) {
   'use strict';
+  // 大卡片（mp-big，手機滿版）共用：打開時推一筆瀏覽紀錄，按「上一頁」／手勢＝收回大卡片，不會動到底下的網頁；
+  // 手機滿版時鎖住底下網頁的捲動（底下只有在小 widget 時才能操作）。音樂和 Brain Dump 共用同一份（root.CLCBigBack）。
+  var BigBack = root.CLCBigBack || (root.CLCBigBack = (function () {
+    var cur = null, skip = 0, prevOv = null, de = document.documentElement;
+    function lock(v) {
+      if (v && innerWidth <= 600 && prevOv === null) { prevOv = de.style.overflow; de.style.overflow = 'hidden'; }
+      else if (!v && prevOv !== null) { de.style.overflow = prevOv; prevOv = null; }
+    }
+    addEventListener('popstate', function () {
+      if (skip) { skip--; return; }
+      if (cur) { var f = cur; cur = null; lock(false); f(); }
+    });
+    return {
+      on: function (fn) {
+        if (cur) { cur = fn; return; }
+        cur = fn; lock(true);
+        try { history.pushState(Object.assign({}, history.state, { clcBig: 1 }), ''); } catch (_) {}
+      },
+      off: function (fn) {
+        if (cur !== fn) return;
+        cur = null; lock(false);
+        if (history.state && history.state.clcBig) { skip++; history.back(); }
+      }
+    };
+  })());
   var inst = null, ytReady = null;
   function loadYT() {
     if (ytReady) return ytReady;
@@ -123,8 +148,10 @@
       if (had) { if (anchor) { if (anchor.focus) anchor.focus(); } else tab.focus(); }   // 焦點回到把手（鍵盤、讀螢幕軟體）
     }
     // 收合＝小 widget；☰ 或點歌名＝展開大卡片（電腦右側滑出、手機全螢幕），清單管理、匯入、搜尋都在大卡片裡
+    function bigClose() { showSheet(false); }
     function showSheet(v) {
       sheet.hidden = !v; panel.classList.toggle('mp-big', !!v);
+      if (v) BigBack.on(bigClose); else BigBack.off(bigClose);
       panel.querySelector('.mp-ctl [data-a="sheet"]').setAttribute('aria-expanded', !!v);
       if (v) { render(); open(); } else if (panel.classList.contains('mp-open')) open();
     }

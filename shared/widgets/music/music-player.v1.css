@@ -86,7 +86,7 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
   background: transparent; box-sizing: border-box; width: 100%; min-width: 0; -webkit-user-select: text; user-select: text; }
 .mp-sel option { color: #17262a; }
 /* 大卡片：電腦從貼邊那一側滑出整面（約 400px），手機全螢幕；霧面半透明，下面的桌面還隱約看得到 */
-.mp-panel.mp-big { top: 0 !important; bottom: 0; height: 100dvh; max-height: none; width: min(400px, 100vw); border-radius: 0;
+.mp-panel.mp-big { top: 0 !important; bottom: 0; height: 100dvh; max-height: none; width: min(400px, 100vw); border-radius: 0; overscroll-behavior: contain;
   display: flex; flex-direction: column; padding-top: calc(12px + env(safe-area-inset-top, 0px)); padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .mp-panel.mp-big.mp-float { left: auto !important; right: 0; border-radius: 0; }
 .mp-big .mp-sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; }

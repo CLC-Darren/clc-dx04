@@ -18,6 +18,31 @@
 (function (root) {
   'use strict';
   if (root.CLCDump) return;
+  // 大卡片（mp-big，手機滿版）共用：打開時推一筆瀏覽紀錄，按「上一頁」／手勢＝收回大卡片，不會動到底下的網頁；
+  // 手機滿版時鎖住底下網頁的捲動（底下只有在小 widget 時才能操作）。音樂和 Brain Dump 共用同一份（root.CLCBigBack）。
+  var BigBack = root.CLCBigBack || (root.CLCBigBack = (function () {
+    var cur = null, skip = 0, prevOv = null, de = document.documentElement;
+    function lock(v) {
+      if (v && innerWidth <= 600 && prevOv === null) { prevOv = de.style.overflow; de.style.overflow = 'hidden'; }
+      else if (!v && prevOv !== null) { de.style.overflow = prevOv; prevOv = null; }
+    }
+    addEventListener('popstate', function () {
+      if (skip) { skip--; return; }
+      if (cur) { var f = cur; cur = null; lock(false); f(); }
+    });
+    return {
+      on: function (fn) {
+        if (cur) { cur = fn; return; }
+        cur = fn; lock(true);
+        try { history.pushState(Object.assign({}, history.state, { clcBig: 1 }), ''); } catch (_) {}
+      },
+      off: function (fn) {
+        if (cur !== fn) return;
+        cur = null; lock(false);
+        if (history.state && history.state.clcBig) { skip++; history.back(); }
+      }
+    };
+  })());
   function ic(d, fill) { return '<svg viewBox="0 0 24 24" aria-hidden="true" ' + (fill ? 'fill="currentColor" stroke="none"' : 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') + '>' + d + '</svg>'; }
   var I = {
     mic: ic('<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1"/><path d="M12 18v4"/>'),
@@ -182,8 +207,10 @@
     panel.style.top = Math.min(Math.max(12, r.bottom - panel.offsetHeight), innerHeight - panel.offsetHeight - 12) + 'px';
     panel.style.left = p.float ? Math.max(12, Math.min(r.left + r.width / 2 - panel.offsetWidth / 2, innerWidth - panel.offsetWidth - 12)) + 'px' : '';
   }
+  function bigClose() { showSheet(false); }
   function showSheet(v) {
     $('.bd-sheet').hidden = !v; panel.classList.toggle('mp-big', !!v);
+    if (v) BigBack.on(bigClose); else BigBack.off(bigClose);
     $('.mp-ctl [data-a="sheet"]').setAttribute('aria-expanded', String(!!v));
     place();
     if (v) $('.bd-text').focus();
