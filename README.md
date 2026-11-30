@@ -35,7 +35,7 @@
 | **CLC DX04**（總控台） | `CLC-Darren/clc-dx04` | public | `https://clc-dx04.pages.dev` | `clc-dx04` | 所有分站的統一入口；`/ya/*`、`/sr/*` 轉送到分站 |
 | **CLC YA**（主站） | `CLC-Darren/clc-ya-portal` | private | `https://clc-ya-portal.pages.dev`（DX04 下為 `/ya/`） | `clc-ya-portal` | 場地登記、權限管理、**歌詞系統（共用）**、首頁影片 |
 | **CLC SR** | `CLC-Darren/clc-sr-portal` | public | `https://clc-sr-portal.pages.dev`（DX04 下為 `/sr/`） | `clc-sr-portal` | 組員通訊錄、名單後台、新朋友登記；歌詞頁以 iframe 嵌入 YA |
-| **CLC Christmas** | `CLC-Darren/2026clc-christmas` | 依 GitHub 設定 | Cloudflare Pages（見該 repo README） | `clc-christmas` | 2026 聖誕季；寄信用 Resend |
+| **CLC Christmas** | 已併入 `clc-dx04` 的 `events/christmas-2026/` | public | `https://clc-dx04.pages.dev/events/christmas-2026/` | `clc-dx04`（共用） | 2026 聖誕季；寄信用 Resend。舊 repo `2026clc-christmas`／舊專案 `clc-christmas` 待退役 |
 | 素材站 | `CLC-Darren/clc-assets` | 依 GitHub 設定 | 獨立 Pages 專案 | — | YA 首頁背景影片 `videos/*.mp4` |
 
 **各站獨立：** repo、Firebase 專案、業務資料彼此分開。SR 的歌詞功能直接使用 YA 的歌詞系統（YA 改了 SR 自動跟著變）。
@@ -73,7 +73,7 @@
 - `HYMN_LIBRARY`（KV，選用）
 
 **CLC SR：** `GITHUB_TOKEN`、`GITHUB_OWNER`、`GITHUB_BRANCH`、`GITHUB_VIDEO_TOKEN`
-**CLC Christmas：** `FIREBASE_PROJECT_ID`、`FIREBASE_WEB_API_KEY`、`RESEND_API_KEY`、`RESEND_FROM`
+**CLC DX04：** `RESEND_API_KEY`、`RESEND_FROM`（聖誕季 `/events/christmas-2026/` 寄信用；舊 Christmas 站的 `FIREBASE_PROJECT_ID`、`FIREBASE_WEB_API_KEY` 不再需要）
 
 > Firebase 的「Web Config」（apiKey、projectId…）寫在各站前端是正常的，不算機密；真正要保護的是上面的 Token／API Key。
 
