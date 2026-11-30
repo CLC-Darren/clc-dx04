@@ -49,11 +49,11 @@
     if (document.getElementById('ys-css')) return;
     var st = document.createElement('style'); st.id = 'ys-css';
     st.textContent =
-      '.ys{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--mp-line);border-radius:var(--mp-r);font-family:"CLC Arial",Arial,"Microsoft JhengHei","PingFang TC",sans-serif;color:var(--mp-fg)}' +
-      '.ys[hidden],.ys-video[hidden]{display:none}.ys img{width:44px;height:44px;border-radius:10px;object-fit:cover;flex:none}' +
-      '.ys-meta{flex:1;min-width:0}.ys-meta b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.ys{display:flex;align-items:stretch;gap:10px;padding:8px 8px 8px 0;border:1px solid var(--mp-line);border-radius:calc(var(--mp-r) + 4px);overflow:hidden;font-family:"CLC Arial",Arial,"Microsoft JhengHei","PingFang TC",sans-serif;color:var(--mp-fg)}' +
+      '.ys[hidden],.ys-video[hidden]{display:none}.ys-art{width:84px;flex:none;margin:-8px 0;background:var(--mp-hover);position:relative}.ys-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.ys-row{display:flex;gap:4px;margin-top:2px}' +
+      '.ys-meta{flex:1;min-width:0}.ys-meta b{display:block;font-size:14px;padding-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '.ys-meta small{font-size:12px;color:var(--mp-muted)}.ys-meta a{color:var(--mp-accent);font-weight:700;text-decoration:none}' +
-      '.ys button,.ys a.ys-btn{width:44px;height:44px;flex:none;display:grid;place-items:center;border:0;background:transparent;color:inherit;border-radius:var(--mp-r);cursor:pointer}' +
+      '.ys button,.ys a.ys-btn{width:40px;height:44px;flex:none;display:grid;place-items:center;border:0;background:transparent;color:inherit;border-radius:var(--mp-r);cursor:pointer}' +
       '.ys .ys-play{color:var(--mp-accent)}.ys svg{width:22px;height:22px}.ys .ys-play svg{width:28px;height:28px}' +
       '@media (hover:hover){.ys button:hover,.ys a.ys-btn:hover{background:var(--mp-hover)}}' +
       '.ys-video{position:relative;aspect-ratio:16/9;min-height:200px;min-width:200px;border-radius:12px;overflow:hidden;background:#000}' +
@@ -71,15 +71,16 @@
     function draw(sub) {
       var edit = o.canEdit && o.canEdit() && song && song.id;
       if (cur) {
-        bar.innerHTML = '<img src="https://i.ytimg.com/vi/' + cur.videoId + '/mqdefault.jpg" alt="">' +
-          '<div class="ys-meta"><b>' + esc(cur.title) + '</b><small>' + esc(sub || (cur.pinned ? '主要推薦' : 'YouTube 搜尋第一名')) + '</small></div>' +
+        // 跟浮動播放器收合時同一個樣子：左邊縮圖佔滿高度，右邊上面歌名、下面一排按鍵
+        bar.innerHTML = '<div class="ys-art"><img src="https://i.ytimg.com/vi/' + cur.videoId + '/mqdefault.jpg" alt=""></div>' +
+          '<div class="ys-meta"><b title="' + (cur.pinned ? '主要推薦' : 'YouTube 搜尋第一名') + '">' + esc(cur.title) + '</b><div class="ys-row">' +
           '<button class="ys-play" data-a="play" aria-label="' + (playing ? '暫停' : '播放') + '">' + (playing ? I.pause : I.play) + '</button>' +
-          '<a class="ys-btn" href="https://www.youtube.com/watch?v=' + cur.videoId + '" target="_blank" rel="noopener" aria-label="在 YouTube 開啟">' + I.out + '</a>';
+          '<a class="ys-btn" href="https://www.youtube.com/watch?v=' + cur.videoId + '" target="_blank" rel="noopener" aria-label="在 YouTube 開啟">' + I.out + '</a></div></div>';
       } else {
-        bar.innerHTML = '<div class="ys-meta"><b>YouTube</b><small><a href="https://www.youtube.com/results?search_query=' +
+        bar.innerHTML = '<div class="ys-art"></div><div class="ys-meta"><b>YouTube</b><small><a href="https://www.youtube.com/results?search_query=' +
           encodeURIComponent(song.title) + '" target="_blank" rel="noopener">在 YouTube 搜尋「' + esc(song.title) + '」</a></small></div>';
       }
-      if (edit) bar.insertAdjacentHTML('beforeend', '<button data-a="pin" aria-label="設定主要推薦">' + I.edit + '</button>');
+      if (edit) (bar.querySelector('.ys-row') || bar).insertAdjacentHTML('beforeend', '<button data-a="pin" aria-label="設定主要推薦">' + I.edit + '</button>');
       bar.querySelectorAll('[aria-label]').forEach(function (b) { b.title = b.getAttribute('aria-label'); });
     }
 
