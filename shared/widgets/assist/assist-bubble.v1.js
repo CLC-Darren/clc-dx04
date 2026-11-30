@@ -11,7 +11,7 @@
  *     另外電腦按右鍵、手機長按不動放開，會跳出小選單「回到預設位置」（長按後一移動就變拖曳，同 iPhone 主畫面圖示）。
  *
  *   const ab = CLCAssist.get({ key, side: 'left', bottom, color });  // 同一頁只有一顆；之後再呼叫回傳同一個（以第一次的設定為準）
- *     key：位置存在 localStorage 的名字（預設 clc_assist）；side：預設貼哪邊；bottom：預設時圓鈕中心離畫面底部幾 px（數字或函式，預設 100＋安全區）
+ *     key：位置存在 localStorage 的名字（預設 clc_assist）；side：預設貼哪邊；bottom：預設時圓鈕中心離畫面底部幾 px（數字或函式，預設 130＋安全區）
  *   ab.add({ id, label, icon: '<svg…>', onSelect() {}, order: 0, hidden: false })   ab.update(id, { hidden: true, … })   ab.remove(id)
  *   ab.setActive(true|false)   // 音樂播放中：EVE 跟著節奏點頭
  *   ab.emote(name, ms)   // 臨時表情，例如 emote('success', 2000)
@@ -192,7 +192,7 @@
     var DEF_EDGE = o.side === 'right' ? 'right' : 'left';
     var items = [], active = false, hidden = false, isOpen = false, nodes = [];
     var sb = safeBottom();
-    function defBottom() { var b = o.bottom; return b == null ? 100 + sb : typeof b === 'function' ? b() : b; }
+    function defBottom() { var b = o.bottom; return b == null ? 130 + sb : typeof b === 'function' ? b() : b; }   // 130：展開的弧形整條放得下，最下面那顆不會貼底
     // pos：edge＝'left'|'right'（吸邊）或 ''（浮動，用 x）；y＝圓心高度占畫面比例；y＝null＝預設高度
     var pos = { edge: DEF_EDGE, y: null };
     try {
@@ -249,7 +249,7 @@
       clear();
       var c = center(), dir = c.side === 'left' ? 1 : -1, list = choices(), n = list.length;
       // 弧上固定至少 3 格（上、中、下），從最上面一格開始放；只有 2 個時下面那格空著，弧形才看得出來
-      var N = Math.max(3, n), R = N > 3 ? 94 : 82, span = Math.min(140, 55 * (N - 1)), lo = B / 2 + 10, hi = innerHeight - B / 2 - 10;
+      var N = Math.max(3, n), R = N > 3 ? 88 : 75, span = Math.min(140, 55 * (N - 1)), lo = B / 2 + 16, hi = innerHeight - B / 2 - 32 - sb;   // 底部多留一點（含 iPhone 安全區），太貼底不自然
       // 角度：0＝水平朝畫面中間，正＝往下；order 大的在最上面（Brain Dump、音樂、🏠 由上往下）
       var angs = list.map(function (_, i) { return -span / 2 + (n - 1 - i) * span / (N - 1); });
       var bias = 0, fits = function (bs) { return angs.every(function (a) { var y = c.y + R * Math.sin((a + bs) * Math.PI / 180); return y >= lo && y <= hi && Math.abs(a + bs) <= 95; }); };
