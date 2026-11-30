@@ -49,7 +49,7 @@
   // 共用經文等待（verse-wait.js）：一進來就先在蓋板上放同一段經文（頁面還沒長出 body 時也看得到），
   // 等頁面自己的經文等待出現（和頁面共用同一個，不會疊兩層）就拿掉蓋板上這張。
   let doneWait = null, card = null;
-  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=4');
+  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=5');
   vw.then(() => {
     if (card || !cover.isConnected || !window.clcVerseWait || !window.clcVerseWait.build || document.getElementById('clc-sso-busy')) return;
     card = window.clcVerseWait.build(info.verse);
@@ -80,9 +80,16 @@
     if (mo) mo.disconnect();
     if (doneWait) doneWait();
     try { sessionStorage.removeItem('clc_verse_next'); } catch (_) {}
-    d.classList.remove('clc-site-entering');
-    cover.style.opacity = '0';
-    setTimeout(() => { cover.remove(); st.remove(); }, 300);
+    // 蓋板和經文等待那層同一刻一起淡出，真頁面只在最後慢慢露出來（不然蓋板先消失、暗色模糊層之後才跳掉，看起來會閃一下）
+    let faded = false;
+    const fade = () => {
+      if (faded) return; faded = true;
+      d.classList.remove('clc-site-entering');
+      cover.style.opacity = '0';
+      setTimeout(() => { cover.remove(); st.remove(); }, 300);
+    };
+    if (document.getElementById('clc-sso-busy')) { window.addEventListener('clc-verse-wait-hide', fade, { once: true }); setTimeout(fade, 1500); }
+    else fade();
   }
   function tick() {
     const now = Date.now();

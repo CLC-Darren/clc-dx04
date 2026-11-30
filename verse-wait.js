@@ -84,10 +84,13 @@
       if (--pending) return;
       clearTimeout(timer);
       if (overlay) {
+        // 淡出再拿掉（直接 remove 的話，暗色＋模糊那層會「跳」掉；換站的快照蓋板跟著同一刻一起淡出，見 clc-site-enter.js）
         hideTimer = setTimeout(() => {
+          const el = overlay; overlay = null;
           blockedEvents.forEach(type => window.removeEventListener(type, blockInteraction, true));
-          overlay.remove();
-          overlay = null;
+          window.dispatchEvent(new Event('clc-verse-wait-hide'));
+          el.style.opacity = '0';
+          setTimeout(() => el.remove(), 260);
         }, Math.max(0, 1000 - (Date.now() - shownAt)));
       }
     }
