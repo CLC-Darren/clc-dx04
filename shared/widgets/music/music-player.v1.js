@@ -45,9 +45,10 @@
     plus: ic('<path d="M12 5v14M5 12h14"/>'),
     edit: ic('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
     trash: ic('<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>'),
-    up: ic('<path d="m6 15 6-6 6 6"/>'),
+    grip: ic('<path d="M5 9h14M5 15h14"/>'),
+    find: ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'),
     x: ic('<path d="M6 6l12 12M18 6 6 18"/>'),
-    lyr: ic('<path d="M4 6h11M4 10h11M4 14h7M4 18h5"/><circle cx="17" cy="18" r="2"/><path d="M19 18V10l2-1"/>')
+    lyr: ic('<path d="M13 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l4 4v4"/><path d="M14 3v4h4M8 11h6M8 15h4"/><circle cx="16" cy="19" r="2"/><path d="M18 19v-6l3 1.5"/>')
   };
   var NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 
@@ -156,7 +157,7 @@
     }
 
     // ---- 歌詞：從 YouTube 標題抓歌名（【】內、- 或 | 前），交給各站 findLyrics 比對；有才顯示歌詞鈕。比錯可按「不對？」改，記在這台裝置 ----
-    var ytRes = [], lyr = null, lyrFor = '', lyrOpen = false, MAPK = (o.key || 'clc_music') + '_lyrics';
+    var ytRes = [], sug = [], sugT = 0, lyr = null, lyrFor = '', lyrOpen = false, MAPK = (o.key || 'clc_music') + '_lyrics';
     function getMap() { try { return JSON.parse(localStorage.getItem(MAPK) || '{}'); } catch (_) { return {}; } }
     function setMap(id, n) { var m = getMap(); m[id] = n; try { localStorage.setItem(MAPK, JSON.stringify(m)); } catch (_) {} }
     function songName(t) {
@@ -191,8 +192,10 @@
       }
       $('.mp-items').innerHTML = rows.map(function (r) {
         return '<li data-i="' + r.i + '"' + (r.i === idx ? ' class="mp-cur"' : '') + '><img src="' + r.v.thumb + '" alt="" loading="lazy"><span>' + esc(r.v.title) + '</span>' +
-          (q ? '' : '<button data-a="up" aria-label="往上">' + I.up + '</button>') + '<button data-a="del" aria-label="移除">' + I.x + '</button></li>';
-      }).join('') + (q && ytRes.length ? '<li class="mp-yt-head">YouTube</li>' + ytRes.map(function (v) {
+          (q ? '' : '<button data-a="grip" class="mp-grip" aria-label="拖曳排序（也可按上下鍵）" title="拖曳排序">' + I.grip + '</button>') + '<button data-a="del" aria-label="移除">' + I.x + '</button></li>';
+      }).join('') + (q && !ytRes.length && o.searchYouTube && !L.parseUrl(q).videoId && !L.parseUrl(q).listId ? [q].concat(sug.filter(function (t) { return t !== q; })).map(function (t) {
+        return '<li class="mp-sug" data-q="' + esc(t) + '">' + I.find + '<span>' + esc(t) + '</span></li>';
+      }).join('') : '') + (q && ytRes.length ? '<li class="mp-yt-head">YouTube</li>' + ytRes.map(function (v) {
         return '<li data-yt="' + esc(v.id) + '" data-title="' + esc(v.title) + '"><img src="' + CLCMusicLists.thumb(v.id) + '" alt=""><span>' + esc(v.title) + '</span><button data-a="add" aria-label="加入">' + I.plus + '</button></li>';
       }).join('') : '');
     }
@@ -245,17 +248,57 @@
       if (a === 'rename') return ask('清單名稱', L.current().name).then(function (n) { if (n) { L.renameList(L.current().id, n.trim()); render(); nowInfo(); } });
       if (a === 'dellist') return ask('刪除「' + L.current().name + '」？', null).then(function (ok) { if (ok) { L.removeList(L.current().id); idx = -1; cue(0, false); render(); } });
       if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title).then(function (it) { say(it ? '已加入' : '這首已經在清單裡'); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
+      if (a === 'grip') return;
+      if (li && li.dataset.q != null) { input.value = li.dataset.q; sug = []; return ytSearch(li.dataset.q); }
       if (a === 'lyr') return showLyrics(!lyrOpen);
       if (a === 'lyrfix') return ask('改成哪一首歌的歌詞？', lyr && lyr.title || '').then(function (n) { if (n && n.trim()) { setMap(lyrFor, n.trim()); lyrFor = ''; lookLyrics(); } });
       if (li && li.dataset.i != null) {
         var i = +li.dataset.i;
         if (a === 'del') { L.removeVideo(items()[i].id); if (i < idx) idx--; else if (i === idx) idx = Math.min(idx, items().length - 1); render(); nowInfo(); return; }
-        if (a === 'up') { L.move(i, i - 1); if (idx === i) idx--; else if (idx === i - 1) idx++; render(); return; }
         cue(i, true); render();
       }
     });
     $('.mp-sel').addEventListener('change', function (e) { L.select(e.target.value); idx = -1; cue(0, false); render(); nowInfo(); });
-    input.addEventListener('input', function () { ytRes = []; say(''); render(); });
+    input.addEventListener('input', function () {
+      ytRes = []; sug = []; say(''); render(); clearTimeout(sugT);
+      var q = input.value.trim(); if (!o.suggest || !q || L.parseUrl(q).videoId || L.parseUrl(q).listId) return;
+      sugT = setTimeout(function () {
+        o.suggest(q).then(function (l) { if (input.value.trim() === q && !ytRes.length) { sug = (l || []).slice(0, 6); render(); } }).catch(function () {});
+      }, 250);
+    });
+    // 拖曳排序：按住 ≡ 拖（滑鼠、手指都可），鍵盤在 ≡ 上按上下鍵
+    function moveTo(from, to) {
+      if (to === from || to < 0 || to >= items().length) return;
+      L.move(from, to);
+      if (idx === from) idx = to; else if (from < idx && idx <= to) idx--; else if (to <= idx && idx < from) idx++;
+      render();
+    }
+    var ul = $('.mp-items'), drag = null;
+    ul.addEventListener('pointerdown', function (e) {
+      var g = e.target.closest('[data-a="grip"]'); if (!g) return;
+      e.preventDefault(); var li = g.closest('li');
+      drag = { li: li, g: g, from: +li.dataset.i, to: +li.dataset.i, y0: e.clientY, s0: ul.scrollTop, h: li.offsetHeight + 2, lis: [].slice.call(ul.querySelectorAll('li[data-i]')) };
+      g.setPointerCapture(e.pointerId); ul.classList.add('mp-dragging'); li.classList.add('mp-drag');
+    });
+    ul.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var r = ul.getBoundingClientRect();
+      if (e.clientY < r.top + 24) ul.scrollTop -= 8; else if (e.clientY > r.bottom - 24) ul.scrollTop += 8;
+      var dy = e.clientY - drag.y0 + ul.scrollTop - drag.s0, f = drag.from, t = Math.max(0, Math.min(drag.lis.length - 1, f + Math.round(dy / drag.h)));
+      drag.to = t; drag.li.style.transform = 'translateY(' + dy + 'px)';
+      drag.lis.forEach(function (x) { var j = +x.dataset.i; if (x !== drag.li) x.style.transform = f < j && j <= t ? 'translateY(-' + drag.h + 'px)' : t <= j && j < f ? 'translateY(' + drag.h + 'px)' : ''; });
+    });
+    function endDrag() {
+      if (!drag) return; var d = drag; drag = null; ul.classList.remove('mp-dragging');
+      d.lis.forEach(function (x) { x.style.transform = ''; x.classList.remove('mp-drag'); });
+      moveTo(d.from, d.to);
+    }
+    ul.addEventListener('pointerup', endDrag); ul.addEventListener('pointercancel', endDrag);
+    ul.addEventListener('keydown', function (e) {
+      var g = e.target.closest('[data-a="grip"]'); if (!g || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault(); var i = +g.closest('li').dataset.i, t = i + (e.key === 'ArrowUp' ? -1 : 1);
+      moveTo(i, t); var ng = ul.querySelector('li[data-i="' + t + '"] [data-a="grip"]'); if (ng) ng.focus();
+    });
     input.addEventListener('paste', function () { setTimeout(function () { if (L.parseUrl(input.value).videoId || L.parseUrl(input.value).listId) addFromInput(); }, 0); });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addFromInput(); } });
     panel.addEventListener('contextmenu', function (e) { e.stopPropagation(); });
