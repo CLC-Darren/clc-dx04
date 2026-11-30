@@ -104,7 +104,10 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-lyrics[hidden] { display: none; }
 .mp-big .mp-lyrics { flex: 1; min-height: 0; max-height: none; }
 .mp-lyr-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: -4px; background: var(--mp-glass); padding: 6px 0; }
-.mp-lyr-h b { font-size: 16px; } .mp-lyr-h button { font-size: 12px; color: var(--mp-muted) !important; padding: 4px 8px; }
+.mp-lyr-h { flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0 10px; margin-bottom: 6px; border-bottom: 1px solid var(--mp-line); }
+/* 歌名當標題（大、粗、主色），上面一行小字「歌詞」；歌詞本文一般字重，兩者一眼分得開 */
+.mp-lyr-h small { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--mp-muted); }
+.mp-lyr-h b { font-size: 20px; line-height: 1.35; color: var(--mp-accent); }
 /* 歌詞：靠左、適合閱讀的字級（電腦 17px，手機 18px），段落間空行保留 */
 .mp-lyr-t { white-space: pre-wrap; font-size: 17px; line-height: 1.85; text-align: left; padding: 4px 0 8px; letter-spacing: .02em; }
 @media (max-width: 600px) { .mp-lyr-t { font-size: 18px; } }
@@ -138,3 +141,22 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-items.mp-dragging .mp-grip { cursor: grabbing; }
 .mp-items li.mp-sug { min-height: 40px; padding-left: 12px; }
 .mp-items li.mp-sug svg { width: 18px; height: 18px; flex: none; color: var(--mp-muted); }
+
+/* 搜尋框自己的 ✕（各瀏覽器一致）、加歌提示、播放方式鈕、清單下拉對比 */
+.mp-inw { position: relative; }
+.mp-inw .mp-in { padding-right: 40px; }
+.mp-inw .mp-in::-webkit-search-cancel-button { display: none; }
+.mp-inw button { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; color: var(--mp-muted); }
+.mp-inw button svg { width: 18px; height: 18px; }
+.mp-inw button[hidden] { display: none; }
+.mp-toast { position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: flex; align-items: center; gap: 8px;
+  padding: 6px 6px 6px 14px; border-radius: 10px; background: #263238; color: #fff; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+.mp-toast[hidden] { display: none; }
+.mp-toast span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-panel .mp-toast button { color: #7fdbe3; font-weight: 700; padding: 8px 12px; }
+html.dark .mp-toast { background: #e6eef0; color: #17262a; } html.dark .mp-panel .mp-toast button { color: #007E8A; }
+.mp-items li.mp-flash { background: var(--mp-hover); box-shadow: inset 3px 0 0 var(--mp-accent); }
+.mp-ctl .mp-act { color: var(--mp-accent); }
+.mp-sel { background: var(--mp-glass); }
+.mp-sel option { background: #fff; color: #17262a; }
+html.dark .mp-sel { color-scheme: dark; } html.dark .mp-sel option { background: #1a2427; color: #e6eef0; }
