@@ -212,23 +212,28 @@
     function getMap() { try { return JSON.parse(localStorage.getItem(MAPK) || '{}'); } catch (_) { return {}; } }
     function setMap(id, n) { var m = getMap(); m[id] = n; try { localStorage.setItem(MAPK, JSON.stringify(m)); } catch (_) {} }
     function songName(t) {
+      // 影片標題猜歌名（沒有搜尋歌名時才用）：【】「」《》裡的優先，否則在「|、-」分開的段落裡挑中文字最多的那段（避開「CLC 敬拜」這種頻道名）
       var m = String(t || '').match(/[【「《]([^】」》]+)[】」》]/), s = m ? m[1] : String(t || '');
-      s = s.split(/\s[-–—|｜]\s|[|｜]/)[0].split(/\s*\/\s*/)[0];
-      return s.replace(/[(（\[].*?[)）\]]/g, '').replace(/official|music video|mv|lyrics?|歌詞版?|live/ig, '').trim();
+      var cjk = function (x) { return (x.replace(/[(（\[].*?[)）\]]/g, '').match(/[\u4e00-\u9fff]/g) || []).length; };
+      s = s.split(/\s[-–—|｜]\s|[|｜]/).reduce(function (a, b) { return cjk(b) > cjk(a) ? b : a; }).split(/\s*\/\s*/)[0];
+      return s.replace(/[(（\[].*?[)）\]]/g, '').replace(/[(（].*$/, '').replace(/official|music video|mv|lyrics?|歌詞版?|live|敬拜/ig, '').trim();
     }
     function lookLyrics() {
       var v = items()[idx], btn = $('.mp-lyr');
-      if (!o.findLyrics || !v) { btn.disabled = true; showLyrics(false); return; }
+      if (!o.findLyrics || !v) { btn.disabled = true; showLyrics(false); return; }   // 沒有歌時歌詞分頁才變灰
       if (lyrFor === v.id) return;
-      lyrFor = v.id; lyr = null; btn.disabled = true;
-      var name = getMap()[v.id] || songName(v.title);
+      lyrFor = v.id; lyr = null; btn.disabled = false;
+      // 先用搜尋時打的歌名，沒有才從影片標題猜；找不到就顯示「暫無歌詞」
+      var name = getMap()[v.id] || v.song || songName(v.title);
+      var none = function () { if (lyrFor !== v.id) return; $('.mp-lyr-h b').textContent = name || v.title; $('.mp-lyr-t').textContent = ''; $('.mp-lyrics').classList.add('mp-nolyr'); };
+      none();
       if (!name) return;
       o.findLyrics(name).then(function (r) {
         if (lyrFor !== v.id) return;
-        lyr = r && r.lyrics ? r : null; btn.disabled = !lyr; btn.title = lyr ? '' : '找不到這首的歌詞';
-        if (lyr) { $('.mp-lyr-h b').textContent = lyr.title; $('.mp-lyr-t').textContent = cleanLyrics(lyr.lyrics); }
-        showLyrics(lyrOpen && !!lyr);
-      }).catch(function () {});
+        lyr = r && r.lyrics ? r : null;
+        if (!lyr) return none();
+        $('.mp-lyrics').classList.remove('mp-nolyr'); $('.mp-lyr-h b').textContent = lyr.title; $('.mp-lyr-t').textContent = cleanLyrics(lyr.lyrics);
+      }).catch(none);
     }
     // 拿掉段落標記（Chorus、Chrous、Verse 2、[副歌]、主歌一、Bridge…拼錯的也算），多餘空行合成一個段落間隔
     var TAG = /^\s*[\[(（【<]?\s*(pre[\s-]*)?(ch?(o?r|r?o)u?s|v(e?r|r?e)se?|bridge|intro|outro|tag|ending|interlude|refrain|coda|hook|[vcbp]|副歌|主歌|橋段|間奏|前奏|尾奏|結尾|導歌|過門)\s*[0-9０-９一二三四五六七八九十ivx]*\s*[\])）】>]?\s*[:：.、]?\s*/i;
@@ -286,7 +291,9 @@
           } } });
       });
     }
+    var lastQ = '';
     function ytSearch(q) {
+      lastQ = q;
       say('搜尋中…');
       o.searchYouTube(q).then(function (list) {
         say(list.length ? '' : 'YouTube 找不到'); ytRes = list; render();
@@ -322,7 +329,7 @@
         if (cl.shared && o.canDeleteList && !o.canDeleteList(cl)) return say('共用清單只有建立的人或 Superuser 可以刪除');
         return ask('刪除「' + cl.name + '」？', null, cl.shared ? { note: SH + '刪掉後大家都看不到了。' } : null).then(function (ok) { if (ok) { L.removeList(cl.id); idx = -1; cue(0, false); render(); } });
       }
-      if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title).then(function (it) { added(it); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
+      if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title, lastQ).then(function (it) { added(it); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
       if (a === 'grip') return;
       if (li && li.dataset.q != null) { input.value = li.dataset.q; sug = []; return ytSearch(li.dataset.q); }
       if (a === 'lyr') return showLyrics(true);
