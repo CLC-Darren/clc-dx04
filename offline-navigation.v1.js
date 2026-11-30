@@ -46,15 +46,12 @@ function installOfflineNavigation(config) {
     if (/^(api|__|admin)/i.test(section) || (config.exclude || []).includes(section)) return;
 
     event.respondWith((async () => {
-      const abort = new AbortController();
-      const timer = setTimeout(() => abort.abort(), 5000);
+      // 網路慢不算離線：不設時間上限，真的連不上（fetch 失敗）才顯示離線頁（2026-12-01：5 秒就判離線，DX 被誤判）
       try {
-        const online = await fetch(request, { signal: abort.signal, cache: 'no-cache' });
+        const online = await fetch(request, { cache: 'no-cache' });
         if (online.status < 500) return online;
       } catch (_) {
         // 網路失敗時提供離線入口。
-      } finally {
-        clearTimeout(timer);
       }
 
       const entrance = /^(index(?:\.html)?)?$/.test(path);
