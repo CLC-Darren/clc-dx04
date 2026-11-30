@@ -11,6 +11,7 @@
  *     searchYouTube: q => Promise<[{ id, title }]>,  // 可省略：沒有就不顯示「搜 YouTube」
  *     onPlayingChange: playing => {}        // 各站用來決定要不要開外殼模式
  *   });
+ *   findLyrics: name => Promise<{ title, lyrics }|null>  // 可省略：有就在大卡片顯示歌詞鈕（LF 接 YA 歌詞庫）
  *   mp.playing()  mp.open()  mp.close()  mp.hideTab(true|false)
  * 同一頁只會有一個播放器（重複 mount 會回傳同一個）。預設只放聲音（▭ 顯示畫面時至少 200px 高，符合 YouTube 最小尺寸）。
  * v1.1：收合＝小 widget（縮圖＋歌名／清單名▾＋一排按鍵）；☰ 或點歌名＝大卡片；Esc／點外面縮回。
@@ -45,7 +46,8 @@
     edit: ic('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
     trash: ic('<path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/>'),
     up: ic('<path d="m6 15 6-6 6 6"/>'),
-    x: ic('<path d="M6 6l12 12M18 6 6 18"/>')
+    x: ic('<path d="M6 6l12 12M18 6 6 18"/>'),
+    lyr: ic('<path d="M4 6h11M4 10h11M4 14h7M4 18h5"/><circle cx="17" cy="18" r="2"/><path d="M19 18V10l2-1"/>')
   };
   var NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 
@@ -62,11 +64,13 @@
       '<div class="mp-ctl"><button data-a="prev" aria-label="上一首">' + I.prev + '</button><button class="mp-main" data-a="play" aria-label="播放">' + I.play + '</button>' +
       '<button data-a="next" aria-label="下一首">' + I.next + '</button><button data-a="video" aria-label="顯示畫面" aria-pressed="false">' + I.video + '</button>' +
       '<button data-a="full" aria-label="全螢幕">' + I.full + '</button><button data-a="sheet" aria-label="展開大卡片" aria-expanded="false">' + I.list + '</button></div></div>' +
+      '<button class="mp-lyr" data-a="lyr" aria-label="歌詞" aria-pressed="false" hidden>' + I.lyr + '</button>' +
       '<button class="mp-sr" data-a="close">縮回去</button></div>' +
       '<div class="mp-sheet" hidden>' +
+      '<div class="mp-lyrics" hidden><div class="mp-lyr-h"><b></b><button data-a="lyrfix">不對？</button></div><div class="mp-lyr-t"></div></div>' +
       '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select><small class="mp-count"></small>' +
       '<button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
-      '<input class="mp-in" type="search" autocomplete="off" placeholder="貼上 YouTube 網址，或搜尋清單裡的歌">' +
+      '<input class="mp-in" type="search" autocomplete="off" placeholder="打歌名找清單，按 Enter 搜 YouTube；也可貼網址">' +
       '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>';
     document.body.appendChild(tab); document.body.appendChild(panel);
     var $ = function (s) { return panel.querySelector(s); };
@@ -143,11 +147,40 @@
     function nowInfo() {
       var it = items(), v = it[idx], l = L.current();
       $('.mp-title').textContent = v ? v.title : '還沒有歌';
+      lookLyrics();
       $('.mp-thumb').hidden = !v; if (v) $('.mp-thumb').src = v.thumb;
       $('.mp-count').textContent = it.length ? (idx + 1) + '／' + it.length : '';
       var d = L.data();
       $('.mp-sel').innerHTML = d.lists.map(function (x) { return '<option value="' + x.id + '"' + (x.id === d.current ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
       panel.classList.toggle('mp-none', !it.length);
+    }
+
+    // ---- 歌詞：從 YouTube 標題抓歌名（【】內、- 或 | 前），交給各站 findLyrics 比對；有才顯示歌詞鈕。比錯可按「不對？」改，記在這台裝置 ----
+    var ytRes = [], lyr = null, lyrFor = '', lyrOpen = false, MAPK = (o.key || 'clc_music') + '_lyrics';
+    function getMap() { try { return JSON.parse(localStorage.getItem(MAPK) || '{}'); } catch (_) { return {}; } }
+    function setMap(id, n) { var m = getMap(); m[id] = n; try { localStorage.setItem(MAPK, JSON.stringify(m)); } catch (_) {} }
+    function songName(t) {
+      var m = String(t || '').match(/[【「《]([^】」》]+)[】」》]/), s = m ? m[1] : String(t || '');
+      s = s.split(/\s[-–—|｜]\s|[|｜]/)[0].split(/\s*\/\s*/)[0];
+      return s.replace(/[(（\[].*?[)）\]]/g, '').replace(/official|music video|mv|lyrics?|歌詞版?|live/ig, '').trim();
+    }
+    function lookLyrics() {
+      var v = items()[idx], btn = $('.mp-lyr');
+      if (!o.findLyrics || !v) { btn.hidden = true; showLyrics(false); return; }
+      if (lyrFor === v.id) return;
+      lyrFor = v.id; lyr = null; btn.hidden = true;
+      var name = getMap()[v.id] || songName(v.title);
+      if (!name) return;
+      o.findLyrics(name).then(function (r) {
+        if (lyrFor !== v.id) return;
+        lyr = r && r.lyrics ? r : null; btn.hidden = !lyr;
+        if (lyr) { $('.mp-lyr-h b').textContent = lyr.title; $('.mp-lyr-t').textContent = lyr.lyrics; }
+        showLyrics(lyrOpen && !!lyr);
+      }).catch(function () {});
+    }
+    function showLyrics(v) {
+      lyrOpen = !!v; $('.mp-lyrics').hidden = !lyrOpen; $('.mp-lyr').setAttribute('aria-pressed', lyrOpen);
+      if (lyrOpen && sheet.hidden) showSheet(true);
     }
 
     function render() {
@@ -159,7 +192,9 @@
       $('.mp-items').innerHTML = rows.map(function (r) {
         return '<li data-i="' + r.i + '"' + (r.i === idx ? ' class="mp-cur"' : '') + '><img src="' + r.v.thumb + '" alt="" loading="lazy"><span>' + esc(r.v.title) + '</span>' +
           (q ? '' : '<button data-a="up" aria-label="往上">' + I.up + '</button>') + '<button data-a="del" aria-label="移除">' + I.x + '</button></li>';
-      }).join('') + (q && o.searchYouTube && !L.parseUrl(q).videoId ? '<li class="mp-yt-search"><button data-a="ytsearch">在 YouTube 搜尋「' + esc(q) + '」</button></li>' : '');
+      }).join('') + (q && ytRes.length ? '<li class="mp-yt-head">YouTube</li>' + ytRes.map(function (v) {
+        return '<li data-yt="' + esc(v.id) + '" data-title="' + esc(v.title) + '"><img src="' + CLCMusicLists.thumb(v.id) + '" alt=""><span>' + esc(v.title) + '</span><button data-a="add" aria-label="加入">' + I.plus + '</button></li>';
+      }).join('') : '');
     }
 
     function addFromInput() {
@@ -190,10 +225,7 @@
     function ytSearch(q) {
       say('搜尋中…');
       o.searchYouTube(q).then(function (list) {
-        say(list.length ? '' : '找不到');
-        $('.mp-items').innerHTML = list.map(function (v) {
-          return '<li data-yt="' + esc(v.id) + '" data-title="' + esc(v.title) + '"><img src="' + CLCMusicLists.thumb(v.id) + '" alt=""><span>' + esc(v.title) + '</span><button data-a="add" aria-label="加入">' + I.plus + '</button></li>';
-        }).join('');
+        say(list.length ? '' : 'YouTube 找不到'); ytRes = list; render();
       }).catch(function (e) {
         var m = String(e && e.message || '');
         say(m === '429' ? '今天的搜尋次數用完了，請改貼網址' : m === '503' ? '搜尋還沒設定好（金鑰），請改貼網址' : m === '403' ? '這個網址不能用搜尋' : '搜尋暫時不能用（' + (m || '連線失敗') + '），請改貼網址');
@@ -212,8 +244,9 @@
       if (a === 'newlist') return ask('新增清單', '').then(function (n) { if (n != null) { L.addList(n.trim()); idx = -1; render(); nowInfo(); } });
       if (a === 'rename') return ask('清單名稱', L.current().name).then(function (n) { if (n) { L.renameList(L.current().id, n.trim()); render(); nowInfo(); } });
       if (a === 'dellist') return ask('刪除「' + L.current().name + '」？', null).then(function (ok) { if (ok) { L.removeList(L.current().id); idx = -1; cue(0, false); render(); } });
-      if (a === 'ytsearch') return ytSearch(input.value.trim());
-      if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title).then(function (it) { say(it ? '已加入' : '這首已經在清單裡'); nowInfo(); }); return; }
+      if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title).then(function (it) { say(it ? '已加入' : '這首已經在清單裡'); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
+      if (a === 'lyr') return showLyrics(!lyrOpen);
+      if (a === 'lyrfix') return ask('改成哪一首歌的歌詞？', lyr && lyr.title || '').then(function (n) { if (n && n.trim()) { setMap(lyrFor, n.trim()); lyrFor = ''; lookLyrics(); } });
       if (li && li.dataset.i != null) {
         var i = +li.dataset.i;
         if (a === 'del') { L.removeVideo(items()[i].id); if (i < idx) idx--; else if (i === idx) idx = Math.min(idx, items().length - 1); render(); nowInfo(); return; }
@@ -222,7 +255,7 @@
       }
     });
     $('.mp-sel').addEventListener('change', function (e) { L.select(e.target.value); idx = -1; cue(0, false); render(); nowInfo(); });
-    input.addEventListener('input', render);
+    input.addEventListener('input', function () { ytRes = []; say(''); render(); });
     input.addEventListener('paste', function () { setTimeout(function () { if (L.parseUrl(input.value).videoId || L.parseUrl(input.value).listId) addFromInput(); }, 0); });
     input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addFromInput(); } });
     panel.addEventListener('contextmenu', function (e) { e.stopPropagation(); });
