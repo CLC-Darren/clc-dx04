@@ -102,8 +102,8 @@ let scanned = null; // [{path:[...], data}]
 async function readAll() {
   const db = side.old.db, out = [], counts = {};
   const push = (path, data, label) => { out.push({ path, data }); counts[label] = (counts[label] || 0) + 1; };
-  const main = await getDoc(doc(db, ...ROOT));
-  if (main.exists()) push(ROOT, main.data(), '(main)');
+  // christmas2026/main 本身通常沒有文件、舊規則也沒開放讀取，讀不到就略過。
+  try { const main = await getDoc(doc(db, ...ROOT)); if (main.exists()) push(ROOT, main.data(), '(main)'); } catch (e) { /* 略過 */ }
   for (const name of TOP) {
     let snap;
     try { snap = await getDocs(collection(db, ...ROOT, name)); }
@@ -111,14 +111,18 @@ async function readAll() {
     snap.forEach(d => push([...ROOT, name, d.id], d.data(), name));
     if (name === 'publicMeals') {
       for (const d of snap.docs) {
-        const sub = await getDocs(collection(db, ...ROOT, name, d.id, 'photos'));
-        sub.forEach(p => push([...ROOT, name, d.id, 'photos', p.id], p.data(), 'publicMeals/*/photos'));
+        try {
+          const sub = await getDocs(collection(db, ...ROOT, name, d.id, 'photos'));
+          sub.forEach(p => push([...ROOT, name, d.id, 'photos', p.id], p.data(), 'publicMeals/*/photos'));
+        } catch (e) { log(`✗ 讀不到 publicMeals/${d.id}/photos（${e.code || e.message}）`, 'bad'); }
       }
     }
   }
   for (const id of SUPPLY) { // 相簿照片：上層文件不一定存在，所以直接讀固定的兩個相簿
-    const sub = await getDocs(collection(db, ...ROOT, 'centralAssets', id, 'photos'));
-    sub.forEach(p => push([...ROOT, 'centralAssets', id, 'photos', p.id], p.data(), 'centralAssets/*/photos'));
+    try {
+      const sub = await getDocs(collection(db, ...ROOT, 'centralAssets', id, 'photos'));
+      sub.forEach(p => push([...ROOT, 'centralAssets', id, 'photos', p.id], p.data(), 'centralAssets/*/photos'));
+    } catch (e) { log(`✗ 讀不到 centralAssets/${id}/photos（${e.code || e.message}）`, 'bad'); }
   }
   // 照片表情：從所有照片算出 key，再讀每張照片的 votes。
   const keys = new Set();
