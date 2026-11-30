@@ -61,7 +61,7 @@
       data: function () { return data; },
       current: function () { ensure(); return find(data.current); },
       select: function (id) { if (find(id)) { data.current = id; save(); } },
-      addList: function (name) { var l = { id: uid(), name: name || '新清單', items: [] }; data.lists.push(l); data.current = l.id; save(); return l; },
+      addList: function (name, shared) { var l = { id: uid(), name: name || '新清單', items: [] }; if (shared) l.shared = true; data.lists.push(l); data.current = l.id; save(); return l; },
       renameList: function (id, name) { var l = find(id); if (l && name) { l.name = name; save(); } },
       removeList: function (id) { data.lists = data.lists.filter(function (l) { return l.id !== id; }); ensure(); save(); },
       // 加一首；已經在清單裡就不重複加。回傳 Promise<item|null>

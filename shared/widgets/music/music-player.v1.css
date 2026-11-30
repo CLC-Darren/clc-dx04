@@ -148,7 +148,7 @@ html.dark { --mp-accent: #2bb3bf; --mp-accent-fg: #06272a; --mp-fg: #e6eef0; --m
 .mp-inw .mp-in::-webkit-search-cancel-button { display: none; }
 .mp-inw button { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; color: var(--mp-muted); }
 .mp-inw button svg { width: 18px; height: 18px; }
-.mp-inw button[hidden] { display: none; }
+.mp-inw[hidden] { display: none; }
 .mp-toast { position: absolute; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 3; display: flex; align-items: center; gap: 8px;
   padding: 6px 6px 6px 14px; border-radius: 10px; background: #263238; color: #fff; font-size: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
 .mp-toast[hidden] { display: none; }
@@ -160,3 +160,11 @@ html.dark .mp-toast { background: #e6eef0; color: #17262a; } html.dark .mp-panel
 .mp-sel { background: var(--mp-glass); }
 .mp-sel option { background: #fff; color: #17262a; }
 html.dark .mp-sel { color-scheme: dark; } html.dark .mp-sel option { background: #1a2427; color: #e6eef0; }
+
+/* 共用清單提示、新增清單的「只有我／家人共用」選項、🔍 按下狀態 */
+.mp-shared-note { font-size: 12px; color: var(--mp-muted); margin-top: -4px; }
+.mp-shared-note[hidden] { display: none; }
+.mp-lists [aria-pressed="true"] { color: var(--mp-accent); }
+.mp-dlg-note { margin: 0; font-size: 13px; color: #b45309; }
+.mp-dlg-share { display: flex; gap: 16px; font-size: 14px; }
+.mp-dlg-share label { display: flex; align-items: center; gap: 6px; cursor: pointer; min-height: 36px; }
