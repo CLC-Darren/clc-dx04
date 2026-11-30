@@ -65,10 +65,12 @@
       renameList: function (id, name) { var l = find(id); if (l && name) { l.name = name; save(); } },
       removeList: function (id) { data.lists = data.lists.filter(function (l) { return l.id !== id; }); ensure(); save(); },
       // 加一首；已經在清單裡就不重複加。回傳 Promise<item|null>
-      addVideo: function (id, title) {
+      // song：使用者搜尋時打的歌名（找歌詞用，比影片標題準）
+      addVideo: function (id, title, song) {
         var l = api.current();
         if (!ID_RE.test(id) || l.items.some(function (x) { return x.id === id; })) return Promise.resolve(null);
         var item = { id: id, title: title || 'YouTube 影片', thumb: thumb(id) };
+        if (song) item.song = String(song).slice(0, 80);
         l.items.push(item); save();
         if (title) return Promise.resolve(item);
         return fetchTitle(id).then(function (t) { if (t) { item.title = t; save(); } return item; });

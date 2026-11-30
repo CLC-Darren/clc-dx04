@@ -193,3 +193,10 @@ html.dark .mp-menu { background: #1f2b2e; }
 .mp-panel .mp-moremenu .mp-danger { color: #d93025; }
 html.dark .mp-panel .mp-moremenu .mp-danger { color: #f28b82; }
 .mp-panel .mp-rename { position: absolute; inset: 0; z-index: 2; border-color: var(--mp-accent); background: var(--mp-glass); }
+
+/* 歌詞頁排版（參照 Apple Music／Spotify）：不包框、不用色塊；左右留 16px 呼吸空間，歌名主色大字當標題、下面留白分開，
+   上下邊緣淡出（捲動時文字自然消失，不會被切一刀）。沒有歌詞時顯示「暫無歌詞」 */
+.mp-lyrics { padding: 12px 16px 32px; -webkit-mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(transparent, #000 16px, #000 calc(100% - 32px), transparent); }
+.mp-lyr-h { position: static; background: none; border: 0; padding: 4px 0 0; margin: 0 0 16px; }
+.mp-lyr-h b { font-size: 22px; font-weight: 800; line-height: 1.3; }
+.mp-lyrics.mp-nolyr .mp-lyr-t::before { content: '暫無歌詞'; color: var(--mp-muted); }
