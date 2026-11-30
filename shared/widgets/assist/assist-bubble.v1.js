@@ -91,7 +91,8 @@
   function makeEve() {
     var p = 'cabEve' + Math.random().toString(36).slice(2, 7), u = function (n) { return 'url(#' + p + n + ')'; };
     var img = function (clip) { return '<image href="' + ART + '" width="120" height="106" preserveAspectRatio="none" clip-path="' + u(clip) + '"/>'; };
-    var ear = function (x, d, clip) { return '<g transform="translate(' + x + ' 30)"><g data-e="' + (x < 60 ? 'l' : 'r') + '"><g transform="translate(' + -x + ' -30)"><path d="' + d + '" fill="#e1e3ea"/>' + img(clip) + '</g></g></g>'; };
+    // 耳朵：轉軸放在耳根和頭殼交界的中點；底下墊一條不動的耳根（B 開頭的 clip），耳朵往外轉時補滿縫，不會像跟頭分家
+    var ear = function (x, clip) { var y = 26; return img('B' + clip) + '<g transform="translate(' + x + ' ' + y + ')"><g data-e="' + (x < 60 ? 'l' : 'r') + '"><g transform="translate(' + -x + ' ' + -y + ')">' + img(clip) + '</g></g></g>'; };
     var eye = function (k, x) { return '<g data-e="' + k + 'e" transform="translate(' + x + ' 64)"><path data-e="' + k + 'p" d="' + oval + '" fill="#ff3b84"/></g>'; };
     var wrap = document.createElement('span');
     wrap.setAttribute('aria-hidden', 'true');
@@ -102,9 +103,10 @@
       '<clipPath id="' + p + 'V"><path d="M14 68 C14 50 34 33 60 33 C86 33 106 50 106 68 C106 84 89 90 60 90 C31 90 14 84 14 68Z"/></clipPath>' +
       // 耳朵只切到和頭殼的交界線（不帶到頭殼），耳根轉動時會藏到頭殼後面，不會冒出尖角
       '<clipPath id="' + p + 'EL"><path d="M0 0H44V14Q22 21 8 48H0Z"/></clipPath><clipPath id="' + p + 'ER"><path d="M76 0V14Q98 21 112 48H120V0Z"/></clipPath>' +
+      '<clipPath id="' + p + 'BEL"><path d="M8 48Q22 21 44 14L44 8Q16 14 0 43L0 48Z"/></clipPath><clipPath id="' + p + 'BER"><path d="M112 48Q98 21 76 14L76 8Q104 14 120 43L120 48Z"/></clipPath>' +
       '<clipPath id="' + p + 'S"><path d="M0 0H120V106H0Z M0 0V48H8Q22 21 44 14V0Z M76 0V14Q98 21 112 48H120V0Z" clip-rule="evenodd"/></clipPath></defs>' +
       '<g data-e="head" transform="translate(60 56)"><g transform="translate(-60 -56)">' +
-      ear(25, 'M9 28 Q14 18 26 20 L48 32 L33 53 Q19 59 13 45Z', 'EL') + ear(95, 'M111 28 Q106 18 94 20 L72 32 L87 53 Q101 59 107 45Z', 'ER') + img('S') +
+      ear(24, 'EL') + ear(96, 'ER') + img('S') +
       '<g clip-path="' + u('V') + '"><g data-e="eyes" filter="' + u('G') + '" mask="' + u('M') + '">' + eye('l', 42) + eye('r', 79) + '</g></g></g></g></svg>';
     var q = function (k) { return wrap.querySelector('[data-e="' + k + '"]'); };
     var head = q('head'), eyes = q('eyes'), le = q('le'), re = q('re'), lp = q('lp'), rp = q('rp'), earL = q('l'), earR = q('r');
