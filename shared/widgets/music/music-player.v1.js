@@ -44,6 +44,7 @@
     shuffle: ic('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
     list: ic('<path d="M4 6h16M4 12h16M4 18h10"/>'),
     down: ic('<path d="m6 9 6 6 6-6"/>'),
+    more: ic('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>', true),
     check: ic('<path d="m5 12 5 5 9-10"/>'),
     plus: ic('<path d="M12 5v14M5 12h14"/>'),
     edit: ic('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
@@ -75,7 +76,8 @@
       '<button role="tab" class="mp-lyr" data-a="lyr" aria-selected="false" disabled title="找不到這首的歌詞">' + I.lyr + '歌詞</button></div>' +
       '<div class="mp-lyrics" hidden><div class="mp-lyr-h"><b></b></div><div class="mp-lyr-t"></div></div>' +
       '<div class="mp-lists"><div class="mp-selw"><button class="mp-sel" data-a="selopen" aria-haspopup="listbox" aria-expanded="false" aria-label="切換清單"><span></span>' + I.down + '</button><div class="mp-menu" role="listbox" hidden></div></div><small class="mp-count"></small>' +
-      '<button data-a="find" aria-label="搜尋" title="搜尋或貼網址加歌">' + I.find + '</button><button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
+      '<button data-a="find" aria-label="搜尋" title="搜尋或貼網址加歌">' + I.find + '</button><button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><div class="mp-morew"><button data-a="more" aria-label="更多" title="更多" aria-haspopup="menu" aria-expanded="false">' + I.more + '</button>' +
+      '<div class="mp-menu mp-moremenu" role="menu" hidden><button role="menuitem" data-a="rename"><span>重新命名</span></button><button role="menuitem" data-a="dellist" class="mp-danger"><span>刪除</span></button></div></div></div>' +
       '<div class="mp-shared-note" hidden>Family Share：大家都看得到，也都能修改</div>' +
       // 搜尋框平常收起來（照 Spotify／Apple Music：搜尋是另外的入口），按 🔍 才展開，✕ 收回
       '<div class="mp-inw" hidden><input class="mp-in" type="search" autocomplete="off" placeholder="打歌名搜 YouTube，也可貼網址"><button data-a="clr" aria-label="關閉搜尋">' + I.x + '</button></div>' +
@@ -300,8 +302,10 @@
         if (n == null) return; var sh = typeof n === 'object' && n.shared; if (typeof n === 'object') n = n.value;
         L.addList(n.trim() || (sh ? '家人共用' : ''), sh); idx = -1; render(); nowInfo();
       });
-      if (a === 'rename') return ask('清單名稱', cl.name, cl.shared ? { note: SH + '改名後大家都會看到新名字。' } : null).then(function (n) { if (n) { L.renameList(cl.id, n.trim()); render(); nowInfo(); } });
+      if (a === 'more') return showMore($('.mp-moremenu').hidden);
+      if (a === 'rename') { showMore(false); return renameInline(cl); }
       if (a === 'dellist') {
+        showMore(false);
         if (cl.shared && o.canDeleteList && !o.canDeleteList(cl)) return say('共用清單只有建立的人或 Superuser 可以刪除');
         return ask('刪除「' + cl.name + '」？', null, cl.shared ? { note: SH + '刪掉後大家都看不到了。' } : null).then(function (ok) { if (ok) { L.removeList(cl.id); idx = -1; cue(0, false); render(); } });
       }
@@ -316,13 +320,31 @@
         cue(i, true); render();
       }
     });
+    // ⋯ 選單（重新命名、刪除），樣式同清單選單
+    function showMore(v) { $('.mp-moremenu').hidden = !v; $('[data-a="more"]').setAttribute('aria-expanded', v); if (v) { showMenu(false); $('.mp-moremenu button').focus(); } }
+    // 重新命名：直接在清單名稱的位置編輯，Enter 存、Esc 取消、點別處也存
+    function renameInline(cl) {
+      var w = $('.mp-selw'), inp = h('input', 'mp-in mp-rename'), done = false;
+      inp.value = cl.name; inp.setAttribute('aria-label', '清單名稱'); w.appendChild(inp); inp.select();
+      if (cl.shared) say('這是家人共用清單，改名後大家都會看到新名字。');
+      function end(save) {
+        if (done) return; done = true; var n = inp.value.trim(); inp.remove(); say('');
+        if (save && n && n !== cl.name) { L.renameList(cl.id, n); render(); nowInfo(); }
+        $('.mp-sel').focus();
+      }
+      inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
+      inp.addEventListener('blur', function () { end(true); });
+    }
     function showMenu(v) { $('.mp-menu').hidden = !v; $('.mp-sel').setAttribute('aria-expanded', v); if (v) { var c = $('.mp-menu [aria-selected="true"]'); if (c) c.focus(); } }
-    panel.addEventListener('pointerdown', function (e) { if (!$('.mp-menu').hidden && !e.target.closest('.mp-selw')) showMenu(false); });
+    panel.addEventListener('pointerdown', function (e) {
+      if (!$('.mp-menu').hidden && !e.target.closest('.mp-selw')) showMenu(false);
+      if (!$('.mp-moremenu').hidden && !e.target.closest('.mp-morew')) showMore(false);
+    });
     panel.addEventListener('keydown', function (e) {
-      if ($('.mp-menu').hidden) return;
-      if (e.key === 'Escape') { e.stopPropagation(); showMenu(false); $('.mp-sel').focus(); }
+      var m = !$('.mp-menu').hidden ? $('.mp-menu') : !$('.mp-moremenu').hidden ? $('.mp-moremenu') : null; if (!m) return;
+      if (e.key === 'Escape') { e.stopPropagation(); showMenu(false); showMore(false); (m === $('.mp-menu') ? $('.mp-sel') : $('[data-a="more"]')).focus(); }
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault(); var b = [].slice.call($('.mp-menu').querySelectorAll('button')), i = b.indexOf(document.activeElement);
+        e.preventDefault(); var b = [].slice.call(m.querySelectorAll('button')), i = b.indexOf(document.activeElement);
         (b[Math.max(0, Math.min(b.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))] || b[0]).focus();
       }
     }, true);

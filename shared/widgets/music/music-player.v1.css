@@ -186,3 +186,10 @@ html.dark .mp-menu { background: #1f2b2e; }
 .mp-panel .mp-menu button svg { width: 18px; height: 18px; margin: 0; color: var(--mp-accent); }
 .mp-menu button[aria-selected="true"] { color: var(--mp-accent); font-weight: 700; }
 .mp-menu button:focus-visible { background: var(--mp-hover); }
+
+/* ⋯ 選單（靠右展開）與原位改名 */
+.mp-morew { position: relative; flex: none; }
+.mp-panel .mp-moremenu { left: auto; right: 0; min-width: 160px; }
+.mp-panel .mp-moremenu .mp-danger { color: #d93025; }
+html.dark .mp-panel .mp-moremenu .mp-danger { color: #f28b82; }
+.mp-panel .mp-rename { position: absolute; inset: 0; z-index: 2; border-color: var(--mp-accent); background: var(--mp-glass); }
