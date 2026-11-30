@@ -78,7 +78,7 @@ function injectSso(res, key) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
   return new HTMLRewriter().on('head', {
-    element(el) { el.append(`<script src="/clc-site-enter.js?v=20261129h"></script><script src="/clc-sso.js?v=20261130-shell" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+    element(el) { el.append(`<script src="/clc-site-enter.js?v=20261129h"></script><script src="/clc-sso.js?v=20261130-shell2" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 

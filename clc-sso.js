@@ -388,7 +388,7 @@
     if (!st) { st = document.createElement('style'); st.id = 'clc-site-vt'; st.textContent = '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}'; document.head.appendChild(st); }
   }
   function installSiteSwipe() {
-    if (window.top !== window || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
+    if (framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
       const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261129f'; s.async = true; document.head.appendChild(s);
     }
