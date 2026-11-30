@@ -12,7 +12,8 @@
  *     onPlayingChange: playing => {}        // 各站用來決定要不要開外殼模式
  *   });
  *   mp.playing()  mp.open()  mp.close()  mp.hideTab(true|false)
- * 同一頁只會有一個播放器（重複 mount 會回傳同一個）。YouTube 規定播放器要看得到，所以面板打開時顯示影片。
+ * 同一頁只會有一個播放器（重複 mount 會回傳同一個）。預設只放聲音（▭ 顯示畫面時至少 200px 高，符合 YouTube 最小尺寸）。
+ * v1.1：收合＝小 widget（縮圖＋歌名／清單名▾＋一排按鍵）；☰ 或點歌名＝大卡片；Esc／點外面縮回。
  */
 (function (root) {
   'use strict';
@@ -56,18 +57,21 @@
     var panel = h('div', 'mp-panel mp-novideo');
     panel.innerHTML =
       '<div class="mp-video"><div id="mp-yt"></div><div class="mp-empty">貼上 YouTube 網址加第一首歌</div></div>' +
-      '<div class="mp-now"><div class="mp-meta"><b class="mp-title">還沒有歌</b><small class="mp-sub"></small></div>' +
-      '<button class="mp-x" data-a="close" aria-label="縮回去">' + I.down + '</button></div>' +
+      '<div class="mp-now"><img class="mp-thumb" alt="" hidden><div class="mp-meta"><b class="mp-title" data-a="sheet">還沒有歌</b>' +
+      '<small class="mp-sub"><label class="mp-lname"><span></span> ▾<select class="mp-sel" aria-label="切換清單"></select></label><span class="mp-count"></span></small></div>' +
+      '<button class="mp-sr" data-a="close">縮回去</button></div>' +
       '<div class="mp-ctl"><button data-a="prev" aria-label="上一首">' + I.prev + '</button><button class="mp-main" data-a="play" aria-label="播放">' + I.play + '</button>' +
       '<button data-a="next" aria-label="下一首">' + I.next + '</button><button data-a="video" aria-label="顯示畫面" aria-pressed="false">' + I.video + '</button>' +
-      '<button data-a="full" aria-label="全螢幕">' + I.full + '</button><button data-a="sheet" aria-label="清單" aria-expanded="false">' + I.list + '</button></div>' +
+      '<button data-a="full" aria-label="全螢幕">' + I.full + '</button><button data-a="sheet" aria-label="展開大卡片" aria-expanded="false">' + I.list + '</button></div>' +
       '<div class="mp-sheet" hidden>' +
-      '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select>' +
+      '<div class="mp-lists"><b class="mp-lt">清單</b>' +
       '<button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
       '<input class="mp-in" type="search" autocomplete="off" placeholder="貼上 YouTube 網址，或搜尋清單裡的歌">' +
       '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>';
     document.body.appendChild(tab); document.body.appendChild(panel);
     var $ = function (s) { return panel.querySelector(s); };
+    // 電腦滑鼠移上去顯示按鈕名稱（只有圖示的按鈕看不出用途）
+    panel.querySelectorAll('button[aria-label]').forEach(function (b) { b.title = b.getAttribute('aria-label'); });
     var input = $('.mp-in'), msg = $('.mp-msg'), sheet = $('.mp-sheet');
 
     var dock = CLCMusicDock.create(tab, { key: o.key || 'clc_music_dock', avoid: o.avoid, onOpen: open,
@@ -75,14 +79,24 @@
 
     function open() {
       var r = dock.rect(), p = dock.pos(); panel.classList.add('mp-open'); tab.classList.add('mp-hide');
+      if (panel.classList.contains('mp-big')) { panel.style.top = panel.style.left = ''; ensurePlayer(); return; }
       var top = Math.min(Math.max(12, r.bottom - panel.offsetHeight), innerHeight - panel.offsetHeight - 12);
       panel.style.top = top + 'px';
       // 浮動時面板開在把手旁邊（左右不超出畫面）；貼邊時由 CSS 貼齊那一邊
       panel.style.left = p.float ? Math.max(12, Math.min(r.left + r.width / 2 - panel.offsetWidth / 2, innerWidth - panel.offsetWidth - 12)) + 'px' : '';
       ensurePlayer();
     }
-    function close() { panel.classList.remove('mp-open'); tab.classList.remove('mp-hide'); showSheet(false); }
-    function showSheet(v) { sheet.hidden = !v; $('[data-a="sheet"]').setAttribute('aria-expanded', v); if (v) { render(); open(); } }
+    function close() {
+      var had = panel.contains(document.activeElement);
+      panel.classList.remove('mp-open'); tab.classList.remove('mp-hide'); showSheet(false);
+      if (had) tab.focus();   // 焦點回到把手（鍵盤、讀螢幕軟體）
+    }
+    // 收合＝小 widget；☰ 或點歌名＝展開大卡片（電腦右側滑出、手機全螢幕），清單管理、匯入、搜尋都在大卡片裡
+    function showSheet(v) {
+      sheet.hidden = !v; panel.classList.toggle('mp-big', !!v);
+      panel.querySelector('.mp-ctl [data-a="sheet"]').setAttribute('aria-expanded', !!v);
+      if (v) { render(); open(); } else if (panel.classList.contains('mp-open')) open();
+    }
     // 預設只放聲音；按「顯示畫面」才顯示畫面。全螢幕：能用就讓播放器全螢幕（電腦、Android），
     // iPhone 不支援網頁全螢幕，改成顯示畫面，再用 YouTube 播放器自己的全螢幕鈕。
     function showVideo(v) { panel.classList.toggle('mp-novideo', !v); $('[data-a="video"]').setAttribute('aria-pressed', v); open(); }
@@ -129,13 +143,15 @@
     function nowInfo() {
       var it = items(), v = it[idx], l = L.current();
       $('.mp-title').textContent = v ? v.title : '還沒有歌';
-      $('.mp-sub').textContent = l.name + (it.length ? '・' + (idx + 1) + '／' + it.length : '');
+      $('.mp-thumb').hidden = !v; if (v) $('.mp-thumb').src = v.thumb;
+      $('.mp-lname span').textContent = l.name;
+      $('.mp-count').textContent = it.length ? '・' + (idx + 1) + '／' + it.length : '';
+      var d = L.data();
+      $('.mp-sel').innerHTML = d.lists.map(function (x) { return '<option value="' + x.id + '"' + (x.id === d.current ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
       panel.classList.toggle('mp-none', !it.length);
     }
 
     function render() {
-      var d = L.data(), sel = $('.mp-sel');
-      sel.innerHTML = d.lists.map(function (l) { return '<option value="' + l.id + '"' + (l.id === d.current ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('');
       var q = input.value.trim(), it = items(), rows = it.map(function (v, i) { return { v: v, i: i }; });
       if (q && !L.parseUrl(q).videoId && !L.parseUrl(q).listId) {
         rows = o.fuzzy ? o.fuzzy.search(q, rows, { names: function (r) { return [r.v.title]; } }).map(function (r) { return r.item; })
@@ -183,7 +199,7 @@
     }
 
     panel.addEventListener('click', function (e) {
-      var b = e.target.closest('button'), li = e.target.closest('li'), a = b && b.dataset.a;
+      var b = e.target.closest('button, [data-a]'), li = e.target.closest('li'), a = b && b.dataset.a;
       if (a === 'close') return close();
       if (a === 'sheet') return showSheet(sheet.hidden);
       if (a === 'video') return showVideo(panel.classList.contains('mp-novideo'));
@@ -224,7 +240,7 @@
       });
     }
 
-    L.on(function () { if (!sheet.hidden) render(); });
+    L.on(function () { nowInfo(); if (!sheet.hidden) render(); });
     L.load().then(function () { nowInfo(); if (items().length) cue(0, false); });
 
     // 面板打開時，點面板以外的任何地方就縮回去（點的東西照常有作用）
@@ -234,6 +250,8 @@
       if (panel.contains(t) || tab.contains(t) || (t.closest && t.closest('.mp-dlg'))) return;
       close();
     }, true);
+
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && panel.classList.contains('mp-open') && !document.querySelector('.mp-dlg')) close(); });
 
     // 各站用：hideTab(true) 把把手藏起來（例如在別站的頁面、沒在播時）
     function hideTab(v) { tab.classList.toggle('mp-gone', !!v); if (v) close(); }
