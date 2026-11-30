@@ -10,7 +10,8 @@
  *   CLCDump.open({
  *     getToken: () => firebase.auth().currentUser.getIdToken(),  // 必填：LF 的 Firebase 登入 token
  *     anchor: CLCAssist.get(),   // 可省略：從哪顆鈕長出來（要有 rect()、pos()、el）；沒有就貼右下
- *     api: '...'                 // 可省略：預設 DX 的 /api/dump
+ *     api: '...',                // 可省略：預設 DX 的 /api/dump
+ *     onOpenChange: open => {}   // 可省略：打開／收起時通知（LF 用來在打開時藏小助理鈕，和音樂一樣）
  *   });
  *   CLCDump.close();
  */
@@ -30,7 +31,7 @@
   };
   var MAX_SEC = 600, DRAFT = 'clc_dump_draft';
   var CAN_REC = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && root.MediaRecorder);
-  var panel = null, o = {}, rec = null, chunks = [], clip = null, audio = null, tag = '', timer = 0, started = 0, busy = false;
+  var lastRect = null, panel = null, o = {}, rec = null, chunks = [], clip = null, audio = null, tag = '', timer = 0, started = 0, busy = false;
 
   function $(s) { return panel.querySelector(s); }
   function store(v) { try { if (v) localStorage.setItem(DRAFT, v); else localStorage.removeItem(DRAFT); } catch (_) {} }
@@ -171,7 +172,9 @@
   function place() {
     var p = pos(); side(p);
     if (panel.classList.contains('mp-big')) { panel.style.top = panel.style.left = ''; return; }
+    // 小助理鈕在面板打開時會藏起來（量到 0），用上次量到的位置
     var r = o.anchor ? o.anchor.rect() : { bottom: innerHeight - 100, left: innerWidth - 44, width: 44 };
+    if (r.width) lastRect = r; else if (lastRect) r = lastRect;
     panel.style.top = Math.min(Math.max(12, r.bottom - panel.offsetHeight), innerHeight - panel.offsetHeight - 12) + 'px';
     panel.style.left = p.float ? Math.max(12, Math.min(r.left + r.width / 2 - panel.offsetWidth / 2, innerWidth - panel.offsetWidth - 12)) + 'px' : '';
   }
@@ -185,12 +188,14 @@
     if (opts) o = opts;
     if (!panel) build();
     place(); panel.classList.add('mp-open'); refresh();
+    if (o.onOpenChange) o.onOpenChange(true);
     var f = $(CAN_REC && !clip ? '[data-a="rec"]' : '[data-a="sheet"]'); if (f) f.focus();
   }
   function close() {
     if (!panel || !panel.classList.contains('mp-open')) return;
     var had = panel.contains(document.activeElement);
     panel.classList.remove('mp-open'); showSheet(false);
+    if (o.onOpenChange) o.onOpenChange(false);
     if (had && o.anchor && o.anchor.el) o.anchor.el.focus();
   }
 

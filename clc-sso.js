@@ -55,6 +55,10 @@
     const key = home ? 'lf' : Object.hasOwn(SITES, prior) ? prior : me;
     return { key, home: home || SITES[key].home };
   }
+  // 被別的頁面嵌入？開在 LinFamily 外殼（#lfShell）框裡的不算，那就是使用者眼前的整頁
+  function framed() {
+    try { if (window.top === window) return false; const f = window.frameElement; return !(f && f.parentElement && f.parentElement.id === 'lfShell'); } catch (_) { return true; }
+  }
   const entry = readEntry();
   if (window.top === window) {
     try { sessionStorage.setItem('clc_entry_site', entry.key); } catch (_) {}
@@ -262,7 +266,7 @@
   function syncDown() {
     if (syncing) return syncing;
     syncing = (async () => {
-      if (window.top !== window) return;
+      if (framed()) return;
       const tok = readToken();
       if (!tok || shareBlocked()) return;
       if (tok.src !== me && !ancestors.includes(tok.src || 'dx')) return; // 只用自己或上層站發的憑證（登入只往下帶）
@@ -341,7 +345,7 @@
   }
 
   async function runSite() {
-    if (window.top !== window) return; // 被嵌入 iframe 時由外層頁面處理
+    if (framed()) return; // 被嵌入 iframe 時由外層頁面處理（LF 外殼的框除外，那是整頁）
     if (!siteKey && document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true })); // 等 header.js 設好 firebaseConfig
     let site;
     if (!siteKey) site = { name: 'DX04', firebase: window.firebaseConfig }; // DX04 本身也可以由 LinFamily 帶入登入
@@ -632,7 +636,7 @@
   //  YA、SR 用自己的連結直接開 → 不受管制。
   // 同入口的分頁共用活動時間，LF 和 DX 分別計時。
   function installSecurity() {
-    if (window.top !== window) return;
+    if (framed()) return;
     const site = SITES[entry.key];
     if (!site.security) return;
     const securityURL = `https://firestore.googleapis.com/v1/projects/${site.project}/databases/(default)/documents/${site.security}?key=${site.apiKey}`;
