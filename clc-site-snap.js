@@ -58,8 +58,14 @@
         if (visible(cs.backgroundColor)) { g.fillStyle = cs.backgroundColor; box(r, rad); }
         const tag = el.tagName;
         if (tag === 'IMG' && el.complete && el.naturalWidth) {
-          if (sameOrigin(el.currentSrc || el.src)) { g.save(); g.beginPath(); if (g.roundRect) g.roundRect(r.left - offX, r.top, r.width, r.height, rad); else g.rect(r.left - offX, r.top, r.width, r.height); g.clip(); g.drawImage(el, r.left - offX, r.top, r.width, r.height); g.restore(); }
-          else { g.fillStyle = 'rgba(128,128,128,.5)'; box(r, rad); } // 外部圖片不能畫進來：色塊
+          // 圓角常常設在外層（overflow:hidden 的方塊），照最近一層有圓角的外框裁切，圖示才會是圓角（2026-12-01 Henry：圓角變直角）
+          let cr = r, crad = rad;
+          for (let p = el.parentElement, k = 0; !crad && p && k < 4; p = p.parentElement, k++) {
+            const pc = getComputedStyle(p), pr = parseFloat(pc.borderTopLeftRadius) || 0;
+            if (pr && pc.overflow !== 'visible') { cr = p.getBoundingClientRect(); crad = pr; }
+          }
+          if (sameOrigin(el.currentSrc || el.src)) { g.save(); g.beginPath(); if (g.roundRect) g.roundRect(cr.left - offX, cr.top, cr.width, cr.height, crad); else g.rect(cr.left - offX, cr.top, cr.width, cr.height); g.clip(); g.drawImage(el, r.left - offX, r.top, r.width, r.height); g.restore(); }
+          else { g.fillStyle = 'rgba(128,128,128,.5)'; box(cr, crad); } // 外部圖片不能畫進來：色塊
         } else if (tag.toLowerCase() === 'svg') { g.globalAlpha *= .6; g.fillStyle = cs.color; box(r, Math.min(r.width, r.height) / 4); }
         for (const t of el.childNodes) { // 文字：畫成淡淡的色塊（霧化後本來就看不清楚）
           if (t.nodeType !== 3 || !t.textContent.trim()) continue;
