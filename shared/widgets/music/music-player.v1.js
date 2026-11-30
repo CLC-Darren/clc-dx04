@@ -39,7 +39,9 @@
     play: ic('<path d="M7 4.5v15l13-7.5z"/>', true),
     pause: ic('<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>', true),
     video: ic('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z" fill="currentColor"/>'),
-    full: ic('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+    all: ic('<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>'),
+    one: ic('<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/><path d="M11 10h1v5" stroke-width="1.8"/>'),
+    shuffle: ic('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
     list: ic('<path d="M4 6h16M4 12h16M4 18h10"/>'),
     down: ic('<path d="m6 9 6 6 6-6"/>'),
     plus: ic('<path d="M12 5v14M5 12h14"/>'),
@@ -48,7 +50,7 @@
     grip: ic('<path d="M5 9h14M5 15h14"/>'),
     find: ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'),
     x: ic('<path d="M6 6l12 12M18 6 6 18"/>'),
-    lyr: ic('<path d="M13 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8l4 4v4"/><path d="M14 3v4h4M8 11h6M8 15h4"/><circle cx="16" cy="19" r="2"/><path d="M18 19v-6l3 1.5"/>')
+    lyr: ic('<path d="M12 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l4 4v3"/><path d="M13 3v4h4M8 11h5M8 15h3"/><circle cx="15" cy="19" r="2"/><path d="M17 19v-6l3 1.5"/>')
   };
   var NOTE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>';
 
@@ -64,17 +66,18 @@
       '<div class="mp-now"><div class="mp-art">' + NOTE + '<img class="mp-thumb" alt="" hidden></div><div class="mp-meta"><b class="mp-title" data-a="sheet">還沒有歌</b>' +
       '<div class="mp-ctl"><button data-a="prev" aria-label="上一首">' + I.prev + '</button><button class="mp-main" data-a="play" aria-label="播放">' + I.play + '</button>' +
       '<button data-a="next" aria-label="下一首">' + I.next + '</button><button data-a="video" aria-label="顯示畫面" aria-pressed="false">' + I.video + '</button>' +
-      '<button data-a="full" aria-label="全螢幕">' + I.full + '</button><button data-a="sheet" aria-label="展開大卡片" aria-expanded="false">' + I.list + '</button></div></div>' +
+      '<button data-a="mode" aria-label="全部循環">' + I.all + '</button><button data-a="sheet" aria-label="展開大卡片" aria-expanded="false">' + I.list + '</button></div></div>' +
       '<button class="mp-sr" data-a="close">縮回去</button></div>' +
       '<div class="mp-sheet" hidden>' +
       // 清單／歌詞切換（參考 Apple Music、Spotify：歌詞和清單同一層，點了互換）
       '<div class="mp-tabs" role="tablist"><button role="tab" data-a="tablist" aria-selected="true">' + I.list + '清單</button>' +
       '<button role="tab" class="mp-lyr" data-a="lyr" aria-selected="false" disabled title="找不到這首的歌詞">' + I.lyr + '歌詞</button></div>' +
-      '<div class="mp-lyrics" hidden><div class="mp-lyr-h"><b></b><button data-a="lyrfix">不對？</button></div><div class="mp-lyr-t"></div></div>' +
+      '<div class="mp-lyrics" hidden><div class="mp-lyr-h"><small>歌詞</small><b></b></div><div class="mp-lyr-t"></div></div>' +
       '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select><small class="mp-count"></small>' +
       '<button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
-      '<input class="mp-in" type="search" autocomplete="off" placeholder="打歌名找清單，按 Enter 搜 YouTube；也可貼網址">' +
-      '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>';
+      '<div class="mp-inw"><input class="mp-in" type="search" autocomplete="off" placeholder="打歌名找清單，按 Enter 搜 YouTube；也可貼網址"><button data-a="clr" aria-label="清除" hidden>' + I.x + '</button></div>' +
+      '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>' +
+      '<div class="mp-toast" role="status" hidden><span></span><button data-a="view">查看</button></div>';
     document.body.appendChild(tab); document.body.appendChild(panel);
     var $ = function (s) { return panel.querySelector(s); };
     // 電腦滑鼠移上去顯示按鈕名稱（只有圖示的按鈕看不出用途）
@@ -107,14 +110,33 @@
     // 預設只放聲音；按「顯示畫面」才顯示畫面。全螢幕：能用就讓播放器全螢幕（電腦、Android），
     // iPhone 不支援網頁全螢幕，改成顯示畫面，再用 YouTube 播放器自己的全螢幕鈕。
     function showVideo(v) { panel.classList.toggle('mp-novideo', !v); $('[data-a="video"]').setAttribute('aria-pressed', v); open(); }
-    function full() {
-      showVideo(true);
-      var f = panel.querySelector('.mp-video iframe');
-      var req = f && (f.requestFullscreen || f.webkitRequestFullscreen);
-      if (req) Promise.resolve(req.call(f)).catch(function () { say('請按影片右下角的全螢幕鈕'); });
-      else say('請按影片右下角的全螢幕鈕');
+    // 播放方式：全部循環 → 單曲循環 → 隨機（全螢幕交給 YouTube 畫面右下角自己的鈕）
+    var MODES = { all: '全部循環', one: '單曲循環', shuffle: '隨機播放' }, mode = 'all';
+    try { mode = localStorage.getItem((o.key || 'clc_music') + '_mode') || 'all'; if (!MODES[mode]) mode = 'all'; } catch (_) {}
+    setMode(mode);
+    function setMode(m) {
+      mode = m; try { localStorage.setItem((o.key || 'clc_music') + '_mode', m); } catch (_) {}
+      var b = $('[data-a="mode"]'); b.innerHTML = I[m]; b.setAttribute('aria-label', MODES[m]); b.title = MODES[m]; b.classList.toggle('mp-act', m !== 'all');
+    }
+    function nextIdx(step) {
+      var n = items().length;
+      if (mode === 'shuffle' && n > 1) { var j; do { j = Math.floor(Math.random() * n); } while (j === idx); return j; }
+      return idx + step;
     }
     function say(t) { msg.textContent = t || ''; }
+    // 加歌提示：像 Spotify／YouTube Music 的底部小提示「已加入〈清單〉· 查看」，4 秒後自己消失
+    var toastT = 0, lastAdded = null;
+    function added(it) {
+      say(''); if (!it) return say('這首已經在清單裡');
+      lastAdded = it.id; var t = $('.mp-toast'); t.querySelector('span').textContent = '已加入「' + L.current().name + '」';
+      t.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { t.hidden = true; }, 4000);
+    }
+    function viewAdded() {
+      $('.mp-toast').hidden = true; input.value = ''; ytRes = []; sug = []; showLyrics(false); render(); syncClr();
+      var i = items().map(function (x) { return x.id; }).indexOf(lastAdded), li = $('.mp-items li[data-i="' + i + '"]');
+      if (li) { li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); li.classList.add('mp-flash'); setTimeout(function () { li.classList.remove('mp-flash'); }, 1500); }
+    }
+    function syncClr() { $('[data-a="clr"]').hidden = !input.value; }
 
     function items() { return L.current().items; }
     function ensurePlayer() {
@@ -144,7 +166,7 @@
       $('[data-a="play"]').setAttribute('aria-label', isPlaying ? '暫停' : '播放');
       tab.classList.toggle('mp-on', isPlaying);
       if (e.data === S.PLAYING && player.getVideoData) { var d = player.getVideoData(); if (d && d.title) { L.setTitle(d.video_id, d.title); nowInfo(); } }
-      if (e.data === S.ENDED) cue(idx + 1, true);
+      if (e.data === S.ENDED) { if (mode === 'one') { player.seekTo(0); player.playVideo(); } else cue(nextIdx(1), true); }
       if (was !== isPlaying && o.onPlayingChange) o.onPlayingChange(isPlaying);
     }
     function nowInfo() {
@@ -207,7 +229,7 @@
       var q = input.value.trim(), p = L.parseUrl(q); if (!q) return;
       if (p.listId) return importList(p.listId);
       if (p.videoId) {
-        L.addVideo(p.videoId).then(function (it) { say(it ? '已加入' : '這首已經在清單裡'); input.value = ''; render(); nowInfo(); if (idx < 0) cue(0, false); });
+        L.addVideo(p.videoId).then(function (it) { added(it); input.value = ''; syncClr(); render(); nowInfo(); if (idx < 0) cue(0, false); });
         return;
       }
       if (o.searchYouTube) ytSearch(q);
@@ -223,7 +245,7 @@
             var ids = tmp.getPlaylist() || []; tmp.destroy(); var el = document.getElementById('mp-import'); if (el) el.remove();
             if (!ids.length) return say('這個播放清單匯入不了（可能是私人清單）');
             Promise.all(ids.slice(0, 200).map(function (id) { return L.addVideo(id); })).then(function (r) {
-              say('已匯入 ' + r.filter(Boolean).length + ' 首'); input.value = ''; render(); nowInfo(); if (idx < 0) cue(0, false);
+              say('已匯入 ' + r.filter(Boolean).length + ' 首'); input.value = ''; syncClr(); render(); nowInfo(); if (idx < 0) cue(0, false);
             });
           } } });
       });
@@ -243,19 +265,20 @@
       if (a === 'close') return close();
       if (a === 'sheet') return showSheet(sheet.hidden);
       if (a === 'video') return showVideo(panel.classList.contains('mp-novideo'));
-      if (a === 'full') return full();
+      if (a === 'mode') return setMode(mode === 'all' ? 'one' : mode === 'one' ? 'shuffle' : 'all');
+      if (a === 'clr') { input.value = ''; input.dispatchEvent(new Event('input')); return input.focus(); }
+      if (a === 'view') return viewAdded();
       if (a === 'play') { if (!ready) return cue(Math.max(idx, 0), true); return isPlaying ? player.pauseVideo() : (idx < 0 ? cue(0, true) : player.playVideo()); }
       if (a === 'prev') return cue(idx - 1, true);
-      if (a === 'next') return cue(idx + 1, true);
+      if (a === 'next') return cue(nextIdx(1), true);
       if (a === 'newlist') return ask('新增清單', '').then(function (n) { if (n != null) { L.addList(n.trim()); idx = -1; render(); nowInfo(); } });
       if (a === 'rename') return ask('清單名稱', L.current().name).then(function (n) { if (n) { L.renameList(L.current().id, n.trim()); render(); nowInfo(); } });
       if (a === 'dellist') return ask('刪除「' + L.current().name + '」？', null).then(function (ok) { if (ok) { L.removeList(L.current().id); idx = -1; cue(0, false); render(); } });
-      if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title).then(function (it) { say(it ? '已加入' : '這首已經在清單裡'); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
+      if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title).then(function (it) { added(it); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
       if (a === 'grip') return;
       if (li && li.dataset.q != null) { input.value = li.dataset.q; sug = []; return ytSearch(li.dataset.q); }
       if (a === 'lyr') return showLyrics(true);
       if (a === 'tablist') return showLyrics(false);
-      if (a === 'lyrfix') return ask('改成哪一首歌的歌詞？', lyr && lyr.title || '').then(function (n) { if (n && n.trim()) { setMap(lyrFor, n.trim()); lyrFor = ''; lookLyrics(); } });
       if (li && li.dataset.i != null) {
         var i = +li.dataset.i;
         if (a === 'del') { L.removeVideo(items()[i].id); if (i < idx) idx--; else if (i === idx) idx = Math.min(idx, items().length - 1); render(); nowInfo(); return; }
@@ -264,7 +287,7 @@
     });
     $('.mp-sel').addEventListener('change', function (e) { L.select(e.target.value); idx = -1; cue(0, false); render(); nowInfo(); });
     input.addEventListener('input', function () {
-      ytRes = []; sug = []; say(''); render(); clearTimeout(sugT);
+      ytRes = []; sug = []; say(''); render(); syncClr(); clearTimeout(sugT);
       var q = input.value.trim(); if (!o.suggest || !q || L.parseUrl(q).videoId || L.parseUrl(q).listId) return;
       sugT = setTimeout(function () {
         o.suggest(q).then(function (l) { if (input.value.trim() === q && !ytRes.length) { sug = (l || []).slice(0, 6); render(); } }).catch(function () {});

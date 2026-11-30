@@ -339,9 +339,10 @@ async function handleSiteInfo(request, ctx) {
 /* ---------- /api/transcribe：使用 Gemini API 將語音轉為待辦文字（支援 Brave、Chrome、Safari） ---------- */
 async function handleTranscribe(request, env) {
   const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'vary': 'Origin' };
-  const lfOrigin = 'https://linfamily.pages.dev';
-  if (request.headers.get('Origin') === lfOrigin) {
-    headers['Access-Control-Allow-Origin'] = lfOrigin;
+  // 允許 LF、YA、SR 跨站呼叫（共用語音輸入 voice-input.v1.js 的 AI 備援）
+  const origin = request.headers.get('Origin') || '';
+  if (['https://linfamily.pages.dev', 'https://clc-ya-portal.pages.dev', 'https://clc-sr-portal.pages.dev'].includes(origin)) {
+    headers['Access-Control-Allow-Origin'] = origin;
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: {
         ...headers, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type'
@@ -369,7 +370,10 @@ async function handleTranscribe(request, env) {
   if (!audioBase64) return json({ ok: false, error: '沒有收到音訊資料' }, 400);
   if (audioBase64.length > 10 * 1024 * 1024) return json({ ok: false, error: '錄音時間過長' }, 413);
 
-  const prompt = [
+  const prompt = payload.kind === 'search' ? [
+    '請聽這段語音，輸出使用者想搜尋的關鍵字（通常是詩歌歌名或人名），用台灣慣用的繁體中文。',
+    '去除語氣詞與「幫我找、搜尋」這類指令字，只輸出關鍵字本身，不要引號、不要換行。聽不到內容就回傳空字串。'
+  ].join('\n') : [
     '你是一個繁體中文語音待辦事項轉寫助手。請仔細聽取這段語音，並輸出最適合直接填入「今日待辦」輸入框的單行繁體中文文字。',
     '規則：',
     '1. 一律使用台灣慣用的繁體中文。',
