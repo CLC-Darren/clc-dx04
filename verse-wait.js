@@ -59,7 +59,18 @@
         return el;
   }
   // delay：多久後才出現（預設 0.2 秒，很快就好的話不閃）；0＝立刻出現、不淡入。
+  // 開在 LF 外殼框裡、框還在第一次載入（LF 的骨架畫面還在）：交給外殼一起等，不另外跳經文等待，
+  // 免得「LF 骨架 → 消失 → 經文等待 → 消失」閃兩次
+  function shellHold(timeout) {
+    try {
+      const f = window.frameElement, sh = f && f.parentElement;
+      if (sh && sh.id === 'lfShell' && sh.classList.contains('lf-loading') && typeof parent.lfShellHold === 'function') return parent.lfShellHold(timeout || 8000);
+    } catch (_) {}
+    return null;
+  }
   window.clcVerseWait = function ({ timeout = 8000, delay = 200, index = -1 } = {}) {
+    const held = carry < 0 && !overlay && shellHold(timeout);
+    if (held) return held;
     clearTimeout(hideTimer);
     if (carry >= 0) { delay = 0; if (index < 0) index = carry; carry = -1; }
     if (++pending === 1 && !overlay) {
@@ -91,7 +102,7 @@
           window.dispatchEvent(new Event('clc-verse-wait-hide'));
           el.style.opacity = '0';
           setTimeout(() => el.remove(), 260);
-        }, Math.max(0, 1000 - (Date.now() - shownAt)));
+        }, Math.max(400, 1000 - (Date.now() - shownAt))); // 至少等 0.4 秒：接著還有下一段讀取的話沿用同一個畫面，不會消失又出現
       }
     }
     return finish;

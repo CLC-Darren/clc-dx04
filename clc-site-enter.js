@@ -49,7 +49,7 @@
   // 共用經文等待（verse-wait.js）：一進來就先在蓋板上放同一段經文（頁面還沒長出 body 時也看得到），
   // 等頁面自己的經文等待出現（和頁面共用同一個，不會疊兩層）就拿掉蓋板上這張。
   let doneWait = null, card = null;
-  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=5');
+  const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=6');
   vw.then(() => {
     if (card || !cover.isConnected || !window.clcVerseWait || !window.clcVerseWait.build || document.getElementById('clc-sso-busy')) return;
     card = window.clcVerseWait.build(info.verse);
