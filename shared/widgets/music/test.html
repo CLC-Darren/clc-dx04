@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>音樂播放器測試</title>
-<link rel="stylesheet" href="music-player.v1.css?v=20261130v8">
+<link rel="stylesheet" href="music-player.v1.css?v=20261130v9">
 <style>
   body { margin: 0; padding: 16px; font-family: "CLC Arial", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif; background: #eef2f3; color: #17262a; min-height: 150vh; }
   html.dark body { background: #0f1719; color: #e6eef0; }
@@ -18,10 +18,10 @@
 <button class="theme" onclick="document.documentElement.classList.toggle('dark')">切換深淺色</button>
 <div class="msgr" title="Messenger（模擬）"></div>
 
-<script src="../../search/fuzzy-search.v1.js?v=20261130v8"></script>
-<script src="music-lists.v1.js?v=20261130v8"></script>
-<script src="music-dock.v1.js?v=20261130v8"></script>
-<script src="music-player.v1.js?v=20261130v8"></script>
+<script src="../../search/fuzzy-search.v1.js?v=20261130v9"></script>
+<script src="music-lists.v1.js?v=20261130v9"></script>
+<script src="music-dock.v1.js?v=20261130v9"></script>
+<script src="music-player.v1.js?v=20261130v9"></script>
 <script>
   const KEY = 'clc_music_test';
   const lists = CLCMusicLists.create({
@@ -32,7 +32,7 @@
     CLCMusicPlayer.mount({ lists, fuzzy, key: 'clc_music_test_dock', avoid: { right: 82, left: 140 },
       // 測試用假資料：搜 YouTube 回一筆、歌詞一律回兩行
       searchYouTube: q => Promise.resolve([{ id: 'dQw4w9WgXcQ', title: q + '（YouTube 測試）' }]),
-      findLyrics: n => Promise.resolve({ title: n, lyrics: '第一行歌詞\n第二行歌詞' }),
+      findLyrics: n => Promise.resolve({ title: n, lyrics: '奇異恩典 何等甘甜\n我罪已得赦免\n前我失喪 今被尋回\n瞎眼今得看見\n\n如此恩典 使我敬畏\n使我心得安慰' }),
       suggest: q => Promise.resolve([q + '之歌', '奇異恩典']),
       onPlayingChange: p => console.log('[music] playing', p) });
   });

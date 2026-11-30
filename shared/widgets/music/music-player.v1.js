@@ -65,9 +65,11 @@
       '<div class="mp-ctl"><button data-a="prev" aria-label="上一首">' + I.prev + '</button><button class="mp-main" data-a="play" aria-label="播放">' + I.play + '</button>' +
       '<button data-a="next" aria-label="下一首">' + I.next + '</button><button data-a="video" aria-label="顯示畫面" aria-pressed="false">' + I.video + '</button>' +
       '<button data-a="full" aria-label="全螢幕">' + I.full + '</button><button data-a="sheet" aria-label="展開大卡片" aria-expanded="false">' + I.list + '</button></div></div>' +
-      '<button class="mp-lyr" data-a="lyr" aria-label="歌詞" aria-pressed="false" hidden>' + I.lyr + '</button>' +
       '<button class="mp-sr" data-a="close">縮回去</button></div>' +
       '<div class="mp-sheet" hidden>' +
+      // 清單／歌詞切換（參考 Apple Music、Spotify：歌詞和清單同一層，點了互換）
+      '<div class="mp-tabs" role="tablist"><button role="tab" data-a="tablist" aria-selected="true">' + I.list + '清單</button>' +
+      '<button role="tab" class="mp-lyr" data-a="lyr" aria-selected="false" disabled title="找不到這首的歌詞">' + I.lyr + '歌詞</button></div>' +
       '<div class="mp-lyrics" hidden><div class="mp-lyr-h"><b></b><button data-a="lyrfix">不對？</button></div><div class="mp-lyr-t"></div></div>' +
       '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select><small class="mp-count"></small>' +
       '<button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
@@ -167,20 +169,21 @@
     }
     function lookLyrics() {
       var v = items()[idx], btn = $('.mp-lyr');
-      if (!o.findLyrics || !v) { btn.hidden = true; showLyrics(false); return; }
+      if (!o.findLyrics || !v) { btn.disabled = true; showLyrics(false); return; }
       if (lyrFor === v.id) return;
-      lyrFor = v.id; lyr = null; btn.hidden = true;
+      lyrFor = v.id; lyr = null; btn.disabled = true;
       var name = getMap()[v.id] || songName(v.title);
       if (!name) return;
       o.findLyrics(name).then(function (r) {
         if (lyrFor !== v.id) return;
-        lyr = r && r.lyrics ? r : null; btn.hidden = !lyr;
+        lyr = r && r.lyrics ? r : null; btn.disabled = !lyr; btn.title = lyr ? '' : '找不到這首的歌詞';
         if (lyr) { $('.mp-lyr-h b').textContent = lyr.title; $('.mp-lyr-t').textContent = lyr.lyrics; }
         showLyrics(lyrOpen && !!lyr);
       }).catch(function () {});
     }
     function showLyrics(v) {
-      lyrOpen = !!v; $('.mp-lyrics').hidden = !lyrOpen; $('.mp-lyr').setAttribute('aria-pressed', lyrOpen);
+      lyrOpen = !!v; $('.mp-lyrics').hidden = !lyrOpen; sheet.classList.toggle('mp-showlyr', lyrOpen);
+      $('.mp-lyr').setAttribute('aria-selected', lyrOpen); $('[data-a="tablist"]').setAttribute('aria-selected', !lyrOpen);
       if (lyrOpen && sheet.hidden) showSheet(true);
     }
 
@@ -250,7 +253,8 @@
       if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title).then(function (it) { say(it ? '已加入' : '這首已經在清單裡'); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
       if (a === 'grip') return;
       if (li && li.dataset.q != null) { input.value = li.dataset.q; sug = []; return ytSearch(li.dataset.q); }
-      if (a === 'lyr') return showLyrics(!lyrOpen);
+      if (a === 'lyr') return showLyrics(true);
+      if (a === 'tablist') return showLyrics(false);
       if (a === 'lyrfix') return ask('改成哪一首歌的歌詞？', lyr && lyr.title || '').then(function (n) { if (n && n.trim()) { setMap(lyrFor, n.trim()); lyrFor = ''; lookLyrics(); } });
       if (li && li.dataset.i != null) {
         var i = +li.dataset.i;
