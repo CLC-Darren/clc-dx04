@@ -1,54 +1,26 @@
-/* CLC 共用：Brain Dump 滑出卡 v1 — 配 brain-dump.v1.js。顏色和音樂播放器同一套（--bd-accent 可在 :root 改）；深色看 html.dark。
-   電腦：右側滑出 380px、背景看得到；手機（≤600px）：全螢幕。 */
-.bd-root { --bd-accent: #007E8A; --bd-accent-fg: #fff; --bd-fg: #17262a; --bd-muted: #5d6f73; --bd-line: rgba(0,0,0,.1);
-  --bd-glass: rgba(255,255,255,.86); --bd-hover: rgba(0,0,0,.05); --bd-rec: #d93025; }
-html.dark .bd-root { --bd-accent: #2bb3bf; --bd-accent-fg: #06272a; --bd-fg: #e6eef0; --bd-muted: #9db0b4; --bd-line: rgba(255,255,255,.12);
-  --bd-glass: rgba(26,36,39,.88); --bd-hover: rgba(255,255,255,.06); --bd-rec: #ff6b5e; }
-.bd-root[hidden] { display: none; }
-.bd-panel { position: fixed; z-index: 2147482990; right: 0; top: 12px; bottom: 12px; width: min(380px, calc(100vw - 24px));
-  display: flex; flex-direction: column; box-sizing: border-box; color: var(--bd-fg);
-  font-family: "CLC Arial", Arial, "Microsoft JhengHei", "PingFang TC", sans-serif; font-size: 14px;
-  background: var(--bd-glass); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-  border: 1px solid var(--bd-line); border-right: 0; border-radius: 18px 0 0 18px; box-shadow: -4px 10px 30px rgba(0,0,0,.25);
-  padding-right: env(safe-area-inset-right, 0px); transform: translateX(100%); transition: transform .25s ease-out; }
-.bd-show .bd-panel { transform: none; }
-@media (max-width: 600px) {
-  .bd-panel { top: 0; bottom: 0; width: 100vw; border: 0; border-radius: 0;
-    padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
-}
-.bd-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 0 16px; }
-.bd-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
-.bd-panel button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.bd-x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; }
-.bd-x svg { width: 20px; height: 20px; }
-.bd-body { flex: 1; overflow: auto; padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 16px; }
-.bd-rec { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 0 4px; }
-.bd-rec[hidden] { display: none; }
-.bd-mic { width: 72px; height: 72px; border: 0; border-radius: 50%; display: grid; place-items: center;
-  background: var(--bd-accent); color: var(--bd-accent-fg); box-shadow: 0 2px 8px rgba(0,0,0,.2); transition: transform .2s; }
-.bd-mic[hidden] { display: none; }
-.bd-mic svg { width: 30px; height: 30px; }
-.bd-mic:active { transform: scale(.95); }
-.bd-mic.bd-on { background: var(--bd-rec); color: #fff; animation: bd-pulse 1.4s ease-out infinite; }
-@keyframes bd-pulse { 0% { box-shadow: 0 0 0 0 rgba(217,48,37,.45); } 100% { box-shadow: 0 0 0 18px rgba(217,48,37,0); } }
-.bd-time { font-size: 13px; color: var(--bd-muted); font-variant-numeric: tabular-nums; }
-.bd-clip { display: flex; align-items: center; gap: 8px; width: 100%; }
-.bd-clip[hidden] { display: none; }
-.bd-clip audio { flex: 1; min-width: 0; height: 44px; }
-.bd-redo { min-height: 44px; padding: 0 12px; border: 1px solid var(--bd-line); border-radius: 22px; background: none; }
-.bd-text { width: 100%; box-sizing: border-box; min-height: 120px; resize: vertical; padding: 12px; border: 1px solid var(--bd-line);
-  border-radius: 12px; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1.5; }
-.bd-text:focus { outline: 2px solid var(--bd-accent); outline-offset: -1px; }
+/* CLC 共用：Brain Dump v1 — 配 brain-dump.v1.js。面板外觀直接用音樂播放器的 music/music-player.v1.css（mp-*），這裡只放 Brain Dump 自己的部分。
+   顏色用同一組變數（--mp-accent 等），深色看 html.dark。 */
+.bd-panel .mp-meta { display: flex; flex-direction: column; }
+.bd-status { color: var(--mp-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.bd-panel .mp-ctl button:disabled { opacity: .35; cursor: default; background: transparent !important; }
+.bd-art svg { width: 30px; height: 30px; }
+.bd-recording .bd-art { color: #fff; background: #d93025; animation: bd-pulse 1.4s ease-in-out infinite; }
+.bd-recording .mp-ctl .mp-main { color: #d93025; }
+html.dark .bd-recording .mp-ctl .mp-main { color: #ff6b5e; }
+@keyframes bd-pulse { 50% { background: #b3261e; } }
+.bd-sheet { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.bd-sheet[hidden] { display: none !important; }
+.bd-text { flex: 1; min-height: 160px; width: 100%; box-sizing: border-box; resize: none; padding: 12px; border: 1px solid var(--mp-line); border-radius: var(--mp-r);
+  background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 1.6; -webkit-user-select: text; user-select: text; }
+.bd-text:focus { outline: 2px solid var(--mp-accent); outline-offset: -1px; }
 .bd-tags { display: flex; gap: 8px; flex-wrap: wrap; }
-.bd-tags button { min-height: 44px; padding: 0 16px; border: 1px solid var(--bd-line); border-radius: 22px; background: none; }
-.bd-tags button[aria-pressed="true"] { background: var(--bd-accent); border-color: var(--bd-accent); color: var(--bd-accent-fg); }
-.bd-foot { position: sticky; bottom: 0; padding: 12px 16px 16px; border-top: 1px solid var(--bd-line); }
-.bd-save { width: 100%; min-height: 48px; border: 0; border-radius: 24px; background: var(--bd-accent); color: var(--bd-accent-fg) !important; font-weight: 700; }
-.bd-save:disabled { opacity: .4; cursor: default; }
-.bd-toast { position: absolute; left: 16px; right: 16px; bottom: 84px; padding: 10px 14px; border-radius: 10px;
+.bd-panel .bd-tags button { min-height: 44px; padding: 0 18px; border: 1px solid var(--mp-line); border-radius: 22px; font-size: 14px; }
+.bd-panel .bd-tags button[aria-pressed="true"] { background: var(--mp-accent); border-color: var(--mp-accent); color: var(--mp-accent-fg); }
+.bd-panel .bd-save { min-height: 48px; border-radius: 24px; background: var(--mp-accent); color: var(--mp-accent-fg); font-size: 16px; font-weight: 700; }
+.bd-panel .bd-save:disabled { opacity: .4; cursor: default; }
+.bd-toast { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 1; padding: 10px 14px; border-radius: 10px;
   background: #17262a; color: #fff; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .bd-toast[hidden] { display: none; }
 html.dark .bd-toast { background: #e6eef0; color: #17262a; }
-@media (hover: hover) { .bd-x:hover, .bd-redo:hover, .bd-tags button:hover { background: var(--bd-hover); } .bd-mic:hover { transform: scale(1.05); } }
-@media (hover: hover) and (pointer: fine) { .bd-panel button:focus-visible { outline: 2px solid var(--bd-accent); outline-offset: 2px; } }
-@media (prefers-reduced-motion: reduce) { .bd-panel, .bd-mic { transition: none; } .bd-mic.bd-on { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .bd-recording .bd-art { animation: none; } }
+.mp-big .bd-toast { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
