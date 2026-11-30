@@ -83,7 +83,7 @@ function injectSso(res, key) {
 }
 
 // 從 LinFamily 點進來時顯示淡淡的圓形 🏠 回首頁鈕（DX04 本身與各分站的 HTML 都插入）。
-const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=17" defer></script>';
+const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=18" defer></script>';
 function injectLfBack(res) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
@@ -508,24 +508,27 @@ const dumpB64 = {
 };
 
 let dumpKeys = null; // Google 公鑰快取（驗 Firebase 登入）
+// → { email } 或 { why }：沒設名單 no-list／token 壞掉 bad-token／過期或不是 LF 的 token wrong-token／不在名單 not-listed
 async function dumpVerify(idToken, allow) {
   const [h, p, sig] = String(idToken || '').split('.');
-  if (!sig || !allow.length) return null;
+  if (!allow.length) return { why: 'no-list' };
+  if (!sig) return { why: 'bad-token' };
   const url64 = s => dumpB64.bytes(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
   let head, claims;
-  try { head = JSON.parse(new TextDecoder().decode(url64(h))); claims = JSON.parse(new TextDecoder().decode(url64(p))); } catch (_) { return null; }
+  try { head = JSON.parse(new TextDecoder().decode(url64(h))); claims = JSON.parse(new TextDecoder().decode(url64(p))); } catch (_) { return { why: 'bad-token' }; }
   const now = Date.now() / 1000;
-  if (head.alg !== 'RS256' || claims.aud !== DUMP_FB || claims.iss !== 'https://securetoken.google.com/' + DUMP_FB || !(claims.exp > now) || !(claims.iat < now + 300)) return null;
+  if (head.alg !== 'RS256' || claims.aud !== DUMP_FB || claims.iss !== 'https://securetoken.google.com/' + DUMP_FB || !(claims.exp > now) || !(claims.iat < now + 300)) return { why: 'wrong-token' };
   if (!dumpKeys || dumpKeys.exp < Date.now()) {
     const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
     dumpKeys = { keys: (await r.json()).keys || [], exp: Date.now() + 3600000 };
   }
   const jwk = dumpKeys.keys.find(k => k.kid === head.kid);
-  if (!jwk) return null;
+  if (!jwk) return { why: 'wrong-token' };
   const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, url64(sig), new TextEncoder().encode(h + '.' + p));
   const email = String(claims.email || '').toLowerCase();
-  return ok && claims.email_verified && allow.includes(email) ? email : null;
+  if (!ok) return { why: 'bad-token' };
+  return claims.email_verified && allow.includes(email) ? { email } : { why: 'not-listed' };
 }
 
 // 在 INBOX.md 的「## 待整理」下面加一行；同時有別的改動（409）就重讀再試一次
@@ -564,9 +567,10 @@ async function handleDump(request, env, url) {
 
   let b;
   try { b = await request.json(); } catch (_) { return json({ ok: false, error: '無效的請求格式' }, 400); }
-  const allow = String(env.DUMP_EMAILS || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean);
-  const who = await dumpVerify(b.idToken, allow).catch(() => null);
-  if (!who) return json({ ok: false, error: '沒有 Brain Dump 權限' }, 403);
+  // 名單可用半形／全形逗號、分號或空白隔開
+  const allow = String(env.DUMP_EMAILS || '').toLowerCase().split(/[\s,，;；]+/).filter(Boolean);
+  const who = await dumpVerify(b.idToken, allow).catch(() => ({ why: 'verify-failed' }));
+  if (!who.email) return json({ ok: false, error: '沒有 Brain Dump 權限（' + who.why + '）', why: who.why }, 403);
   if (b.probe) return json({ ok: true }); // 小助理鈕問「這個人要不要顯示 🎙️」
   if (!env.GH_INBOX_TOKEN) return json({ ok: false, error: '尚未在 Cloudflare 設定 GH_INBOX_TOKEN' }, 500);
 
