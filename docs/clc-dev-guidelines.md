@@ -93,6 +93,7 @@
 - **單一登入**：層級是 LF（最高）→ DX → YA、SR，新站放在 LF 底下。登入只往下帶（上層登入，下層自動登入）；任一站登出，全部登出。共用的是 DX 的 `clc-sso.js`，新站在它的 `PARENT` 加一行即可。
 - **Superuser** 固定兩位，寫死在程式與 Firestore 規則：`darren710404@gmail.com`、`darren.lin@twclc.org`，每站都是最高權限。
 - 其他人存在 Firestore `admin_users/{email}`：`role: admin | viewer`、`active: true/false`。
+- **登入入口**：App 右上角（Admin 看到齒輪的位置）沒登入時放「登入編輯 ✏️」，按下用 Google One Tap（沒有 Google session 就一般登入）；訪客還不能用的 App 在首頁變灰、點了跳「尚未開放」。細節見《DX 架構子站開發準則》5-5（`docs/02-dx-subsite-guidelines.md`）。
 - 權限管理是 **獨立頁面 `admin-users.html`**（不是彈出視窗），左上角「‹ 返回」，只有 Superuser 看得到內容。
 
 ## 6. App 格子（主畫面，像手機桌面）
