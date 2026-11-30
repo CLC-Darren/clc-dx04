@@ -242,6 +242,45 @@
     return { close: close, el: root };
   }
 
+  // 季的開放時間：前一季第 2 個月 16 日 00:00 ～ 第 3 個月 20 日 23:59:59（瀏覽器時間＝台灣）
+  function windowFor(qk) {
+    var y = +qk.slice(0, 4), n = +qk.slice(6), py = n === 1 ? y - 1 : y, pm = n === 1 ? 9 : (n - 2) * 3;
+    return { start: new Date(py, pm + 1, 16), end: new Date(py, pm + 2, 20, 23, 59, 59) };
+  }
+  // 現在有效的設定：自訂（有 quarter、還沒過 end）或預設（下一季）
+  function effective(c, now) {
+    now = now || Date.now();
+    var e = ms(c && c.end);
+    if (c && c.quarter && e != null && now <= e) return { quarter: c.quarter, start: new Date(ms(c.start) || 0), end: new Date(e), custom: true };
+    var w = quarterWindow(now, 16, 20), y = w.start.getFullYear(), n = Math.floor(w.start.getMonth() / 3) + 2;
+    var qk = n > 4 ? (y + 1) + '-Q1' : y + '-Q' + n;
+    return { quarter: qk, start: w.start, end: w.end, custom: false };
+  }
+  // 這個人「現在」在這一季能改的欄位
+  function itemsForQuarter(c, email, qk, now) {
+    now = now || Date.now();
+    var f = effective(c, now), e = String(email || '').trim().toLowerCase();
+    if (!e || f.quarter !== qk || now < f.start.getTime() || now > f.end.getTime()) return [];
+    var l = ((c && c.leaders) || []).find(function (x) { return String(x.email || '').toLowerCase() === e; });
+    return l && Array.isArray(l.items) ? l.items.slice() : [];
+  }
+  // 貼上名單：「欄位 姓名 email」，欄位用 items 的中文名或 aliases（例：{ PPT: ['slides'] }）
+  function parseList(text, items, aliases) {
+    var al = {}; Object.keys(items || {}).forEach(function (k) { al[items[k]] = [k]; });
+    Object.keys(aliases || {}).forEach(function (k) { al[k] = aliases[k]; });
+    var out = [], last = 0, re = /[\w.+-]+@[\w-]+(\.[\w-]+)+/g, m;
+    text = String(text);
+    while ((m = re.exec(text))) {
+      var its = [], name = [];
+      text.slice(last, m.index).split(/[\s、,，\/]+/).filter(Boolean).forEach(function (t) {
+        var c = al[t] || al[t.toUpperCase()];
+        if (c) c.forEach(function (x) { if (its.indexOf(x) < 0) its.push(x); }); else name.push(t);
+      });
+      last = m.index + m[0].length;
+      out.push({ name: name.join(' '), email: m[0].toLowerCase(), items: its });
+    }
+    return out;
+  }
   // ---------- 設定頁分類 ----------
   function category(o) {
     var items = o.items || {};
@@ -254,78 +293,82 @@
         var cat = this;
         c = c || {};
         var leaders = (c.leaders || []).map(function (l) { return { name: l.name || '', email: l.email || '', items: (l.items || []).slice() }; });
-        var start = ms(c.start), end = ms(c.end), alwaysOpen = c.alwaysOpen === true;
-        var auto = o.auto ? { mode: isAuto(c) ? 'auto' : 'custom', from: c.autoFrom || o.auto.from || 16, to: c.autoTo || o.auto.to || 20 } : null;
-        if (auto && auto.mode === 'auto') { start = end = null; }
-        var fmt = function (d) { return (d.getMonth() + 1) + '/' + d.getDate(); };
+        // 可編輯時間＝排哪一季＋開放日期（整天）。沒自訂或自訂已過期 → 預設：下一季，這季第 2 個月 16 日～第 3 個月 20 日
+        var eff = effective(c), qKey = eff.quarter, start = eff.start.getTime(), end = eff.end.getTime(), custom = eff.custom;
         var labelsOf = function (l) { return l.items.map(function (k) { return items[k] || k; }).join('、') || '（還沒勾選項目）'; };
         var cfg = function () {
-          var x = toConfig(leaders, start == null ? null : new Date(start), end == null ? null : new Date(end));
-          if (alwaysOpen) x.alwaysOpen = true; // 沒開就不存（舊規則不認得這欄）
-          if (auto) { x.mode = auto.mode; x.autoFrom = auto.from; x.autoTo = auto.to; if (auto.mode === 'auto') { x.start = null; x.end = null; } }
+          var x = toConfig(leaders, custom ? new Date(start) : null, custom ? new Date(end) : null);
+          if (custom) x.quarter = qKey;
           return x;
         };
         async function write(msg) {
           try { await o.onSave(cfg()); ui.toast(msg || '已儲存'); return true; }
           catch (x) { console.warn(x); ui.toast(x && x.code === 'permission-denied' ? '權限不足' : '無法儲存，請再試一次', true); return false; }
         }
+        var WK = '日一二三四五六';
+        var opts = function (a, b, v) { var h = ''; for (var i = a; i <= b; i++) h += '<option value="' + i + '"' + (i === v ? ' selected' : '') + '>' + i + '</option>'; return h; };
+        var sel = function (k, h, suf) { return '<select class="lfa-input" data-q="' + k + '" style="width:auto">' + h + '</select>' + (suf ? '<span>' + suf + '</span>' : ''); };
+        var md = function (k, t) {
+          var d = new Date(t);
+          return '<span style="display:inline-flex;align-items:center;gap:4px">' + sel(k + 'm', opts(1, 12, d.getMonth() + 1), '月') + sel(k + 'd', opts(1, 31, d.getDate()), '日') +
+            '<span class="lfa-hint">（週' + WK[d.getDay()] + '）</span></span>';
+        };
         function draw() {
+          var qy = +qKey.slice(0, 4), qn = +qKey.slice(6), y0 = new Date().getFullYear();
           box.innerHTML =
-            '<div class="lfa-card"><div class="lfa-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div><div class="lfa-card-title">可編輯時間</div><div class="lfa-card-sub"></div></div>' +
-            '<div style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span class="lfa-label">一直開放</span><label class="lfa-switch"><input type="checkbox" data-f="alwaysOpen"' + (alwaysOpen ? ' checked' : '') + '><span class="lfa-slider"></span></label></div></div>' +
-            '<div data-r="times"' + (alwaysOpen ? ' hidden' : '') + '>' +
-            (auto ? '<div class="lfa-row"><div class="lfa-row-info"><div class="lfa-label">方式</div><div class="lfa-hint" data-r="autoHint"></div></div>' +
-              '<div class="lfa-ctrl"><div class="lfa-seg"><button type="button" data-mode="auto">每季自動</button><button type="button" data-mode="custom">自訂</button></div></div></div>' : '') +
-            '<div class="lfa-row" data-r="custom"><div class="lfa-row-info"><div class="lfa-label">開始 ～ 結束</div><div class="lfa-hint">留空＝不限制</div></div>' +
-            '<div class="lfa-ctrl" style="flex-wrap:wrap"><input type="datetime-local" class="lfa-input" data-f="start" style="width:auto"><span>～</span>' +
-            '<input type="datetime-local" class="lfa-input" data-f="end" style="width:auto"><button type="button" class="lfa-btn lfa-btn-primary" data-a="time">儲存</button></div></div></div></div>' +
+            '<div class="lfa-card"><div class="lfa-card-head"><div class="lfa-card-title">可編輯時間</div><div class="lfa-card-sub"></div></div>' +
+            '<div class="lfa-row"><div class="lfa-row-info"><div class="lfa-label">排哪一季</div></div><div class="lfa-ctrl" style="flex-wrap:wrap">' +
+              sel('y', opts(Math.min(y0, qy), Math.max(y0 + 1, qy), qy), '年') + sel('q', [1, 2, 3, 4].map(function (n) { return '<option value="' + n + '"' + (n === qn ? ' selected' : '') + '>Q' + n + '</option>'; }).join('')) + '</div></div>' +
+            '<div class="lfa-row"><div class="lfa-row-info"><div class="lfa-label">開放日期</div><div class="lfa-hint">' +
+              (custom ? '已自訂（過了結束日就回到預設）。<button type="button" class="lfa-btn lfa-btn-sm" data-a="qreset">回到預設</button>' : '預設：這季第 2 個月 16 日 ～ 第 3 個月 20 日，排下一季。') +
+            '</div></div><div class="lfa-ctrl" style="flex-wrap:wrap;gap:6px">' + md('s', start) + '<span>～</span>' + md('e', end) + '</div></div></div>' +
             '<div class="lfa-card"><div class="lfa-card-head" style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="lfa-card-title">負責人</div>' +
-            '<button type="button" class="lfa-btn lfa-btn-primary lfa-btn-sm" data-a="add">＋ 新增負責人</button></div>' +
+            '<div style="display:flex;gap:6px"><button type="button" class="lfa-btn lfa-btn-sm" data-a="paste">📋 貼上名單</button><button type="button" class="lfa-btn lfa-btn-primary lfa-btn-sm" data-a="add">＋ 新增負責人</button></div></div>' +
             (leaders.length ? leaders.map(function (l, i) {
               return '<div class="lfa-item" data-i="' + i + '" tabindex="0" style="cursor:pointer"><div class="lfa-item-info"><div class="lfa-item-title">' + esc(l.name || l.email) + '</div>' +
                 '<div class="lfa-item-sub">' + esc(l.email) + '　' + esc(labelsOf(l)) + '</div></div><div class="lfa-item-right"><span class="lfa-chev" style="display:inline-block">›</span></div></div>';
             }).join('') : '<div class="lfa-empty-row">還沒有負責人</div>') + '</div>';
           box.querySelector('.lfa-card-sub').textContent = o.note || 'Admin、Superuser 隨時可改。負責人只在可編輯時間內、只能改勾選的項目。';
-          var si = box.querySelector('[data-f=start]'), ei = box.querySelector('[data-f=end]');
-          si.value = localVal(start); ei.value = localVal(end);
-          if (auto) {
-            var qw = quarterWindow(Date.now(), auto.from, auto.to), open = Date.now() >= qw.start.getTime();
-            box.querySelector('[data-r=autoHint]').textContent = '每季第 2 個月 ' + auto.from + ' 日 ～ 第 3 個月 ' + auto.to + ' 日，排下一季。' +
-              (auto.mode === 'auto' ? (open ? '現在開放中，到 ' + fmt(qw.end) + '。' : '下次：' + fmt(qw.start) + ' ～ ' + fmt(qw.end) + '。') : '');
-            box.querySelectorAll('[data-mode]').forEach(function (b) {
-              b.classList.toggle('lfa-on', b.getAttribute('data-mode') === auto.mode);
-              b.onclick = async function () {
-                var m = b.getAttribute('data-mode'); if (m === auto.mode) return;
-                var old = auto.mode; auto.mode = m;
-                if (m === 'auto') { var os = start, oe = end; start = end = null; if (!(await write())) { auto.mode = old; start = os; end = oe; } }
-                else {
-                  // 切到自訂：沒設時間就先帶入這次（或下次）的每季開放時間，再自己改
-                  var ps = start, pe = end;
-                  if (start == null && end == null) { start = qw.start.getTime(); end = qw.end.getTime(); }
-                  if (!(await write())) { auto.mode = old; start = ps; end = pe; }
-                }
-                draw();
-              };
-            });
-            box.querySelector('[data-r=custom]').hidden = auto.mode === 'auto';
-          }
-          cat._leave = function () {
-            if (si.value === localVal(start) && ei.value === localVal(end)) return true;
-            return new Promise(function (res) { ui.confirm({ title: '放棄變更？', message: '可編輯時間還沒儲存。', ok: '放棄', onOk: function () { res(true); } }); });
-          };
-          var saveTime = async function () {
-            var a = si.value ? new Date(si.value).getTime() : null, b = ei.value ? new Date(ei.value).getTime() : null;
-            if (a != null && b != null && a > b) return ui.toast('結束時間要晚於開始時間', true);
-            var oa = start, ob = end; start = a; end = b;
-            if (!(await write())) { start = oa; end = ob; }
-          };
-          box.querySelector('[data-a=time]').onclick = saveTime;
-          box.querySelector('[data-f=alwaysOpen]').onchange = async function () {
-            var v = this.checked; alwaysOpen = v;
-            if (!(await write(v ? '已開放，負責人隨時可改' : '已關閉，照可編輯時間'))) alwaysOpen = !v;
+          cat._leave = null;
+          var q = function (k) { return +box.querySelector('[data-q=' + k + ']').value; };
+          box.querySelectorAll('[data-q]').forEach(function (s) {
+            s.onchange = async function () {
+              var k = s.getAttribute('data-q'), old = [qKey, start, end, custom];
+              if (k === 'y' || k === 'q') {
+                qKey = q('y') + '-Q' + q('q'); var w = windowFor(qKey); start = w.start.getTime(); end = w.end.getTime();
+              } else {
+                var qe = q('q') * 3, yy = function (m) { return m > qe ? q('y') - 1 : q('y'); };
+                var day = function (y, m, d) { return Math.min(d, new Date(y, m, 0).getDate()); };
+                var sm = q('sm'), em = q('em');
+                start = new Date(yy(sm), sm - 1, day(yy(sm), sm, q('sd'))).getTime();
+                end = new Date(yy(em), em - 1, day(yy(em), em, q('ed')), 23, 59, 59).getTime();
+                if (start > end) { ui.toast('結束日要在開始日之後', true); qKey = old[0]; start = old[1]; end = old[2]; return draw(); }
+              }
+              custom = true;
+              if (!(await write())) { qKey = old[0]; start = old[1]; end = old[2]; custom = old[3]; }
+              draw();
+            };
+          });
+          var rs = box.querySelector('[data-a=qreset]');
+          if (rs) rs.onclick = async function () {
+            var old = [qKey, start, end]; custom = false; var d = effective({});
+            qKey = d.quarter; start = d.start.getTime(); end = d.end.getTime();
+            if (!(await write('已回到預設'))) { custom = true; qKey = old[0]; start = old[1]; end = old[2]; }
             draw();
           };
-          [si, ei].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); saveTime(); } }); });
+          box.querySelector('[data-a=paste]').onclick = async function () {
+            var list = parseList(prompt('貼上名單：每人「欄位 姓名 Gmail」，欄位可用、分隔') || '', items, o.aliases);
+            if (!list.length) return;
+            var bad = list.filter(function (l) { return !l.items.length || !l.name; });
+            if (bad.length) return ui.toast('看不懂：' + bad.map(function (l) { return l.email; }).join('、'), true);
+            var add = 0;
+            list.forEach(function (l) {
+              var ex = leaders.find(function (x) { return x.email.toLowerCase() === l.email; });
+              if (ex) l.items.forEach(function (k) { if (ex.items.indexOf(k) < 0) ex.items.push(k); });
+              else { leaders.push(l); add++; }
+            });
+            if (await write('已加入 ' + add + ' 位，更新 ' + (list.length - add) + ' 位')) draw();
+          };
           box.querySelector('[data-a=add]').onclick = function () { edit(-1); };
           box.querySelectorAll('.lfa-item[data-i]').forEach(function (r) {
             r.onclick = function () { edit(+r.getAttribute('data-i')); };
@@ -373,5 +416,6 @@
     };
   }
 
-  root.CLCAssign = { version: 1, open: open, category: category, quarterWindow: quarterWindow, isAuto: isAuto, itemsFor: itemsFor, inWindow: inWindow, toConfig: toConfig };
+  root.CLCAssign = { version: 1, open: open, category: category, quarterWindow: quarterWindow, isAuto: isAuto, itemsFor: itemsFor, inWindow: inWindow, toConfig: toConfig,
+    windowFor: windowFor, effective: effective, itemsForQuarter: itemsForQuarter, parseList: parseList };
 })(typeof window !== 'undefined' ? window : this);
