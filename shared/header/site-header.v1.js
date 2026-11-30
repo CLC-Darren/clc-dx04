@@ -583,15 +583,64 @@ function toggleAdminDropdown() {
   }
 }
 
+// Google 登入：站台 header.js 有設 CLC_HEADER.googleClientId 時，先用 Google One Tap（「以 ○○ 身分繼續」小卡）；
+// 瀏覽器沒有 Google 登入、或使用者關掉小卡 → 在按鈕下方出現「用 Google 帳號登入」小框（一般彈窗登入）。沒設 clientId ＝ 直接彈窗。
+function clcLoadGsi() {
+  if (window.google && google.accounts && google.accounts.id) return Promise.resolve();
+  if (!clcLoadGsi.p) clcLoadGsi.p = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = res; s.onerror = () => { clcLoadGsi.p = null; rej(new Error('gsi')); }; document.head.appendChild(s);
+  });
+  return clcLoadGsi.p;
+}
+function clcPopupSignIn() { return window.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }
+function clcGoogleFallback(anchor) {
+  return new Promise((resolve, reject) => {
+    document.getElementById('clcGoogleFallback')?.remove();
+    const box = document.createElement('div');
+    box.id = 'clcGoogleFallback';
+    box.style.cssText = 'position:fixed;z-index:9999;background:#fff;color:#1E293B;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.22);padding:14px;width:260px;font-family:inherit';
+    box.innerHTML = '<div style="font-weight:800;font-size:14px;margin-bottom:10px">請用 Google 帳號登入</div>' +
+      '<button type="button" data-g style="width:100%;height:40px;border-radius:999px;border:1px solid #dadce0;background:#fff;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer">' +
+      '<span style="width:16px;height:16px;border-radius:50%;background:conic-gradient(#4285F4 0 25%,#34A853 0 50%,#FBBC05 0 75%,#EA4335 0)"></span>用 Google 帳號登入</button>' +
+      '<button type="button" data-x style="margin-top:6px;width:100%;height:32px;border:0;background:none;color:#64748B;font-size:13px;cursor:pointer">取消</button>';
+    const r = (anchor && anchor.getBoundingClientRect && anchor.getBoundingClientRect()) || { right: innerWidth - 16, bottom: 56 };
+    box.style.top = (r.bottom + 8) + 'px';
+    box.style.left = Math.max(8, Math.min(innerWidth - 268, r.right - 260)) + 'px';
+    document.body.appendChild(box);
+    const done = () => box.remove();
+    box.querySelector('[data-g]').onclick = () => { done(); clcPopupSignIn().then(resolve, reject); };
+    box.querySelector('[data-x]').onclick = () => { done(); reject({ code: 'auth/popup-closed-by-user' }); };
+  });
+}
+async function clcGoogleSignIn() {
+  const clientId = window.CLC_HEADER && window.CLC_HEADER.googleClientId;
+  const anchor = document.activeElement;
+  if (!clientId) return clcPopupSignIn();
+  try { await clcLoadGsi(); } catch (_) { return clcGoogleFallback(anchor); }
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const fallback = () => { if (settled) return; settled = true; clcGoogleFallback(anchor).then(resolve, reject); };
+    google.accounts.id.initialize({
+      client_id: clientId, auto_select: false, cancel_on_tap_outside: true, use_fedcm_for_prompt: true, context: 'signin',
+      callback: (resp) => {
+        if (settled) return; settled = true;
+        window.auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(resp.credential)).then(resolve, reject);
+      }
+    });
+    google.accounts.id.prompt((n) => {
+      if ((n.isNotDisplayed && n.isNotDisplayed()) || (n.isSkippedMoment && n.isSkippedMoment())) fallback();
+    });
+  });
+}
 async function triggerAdminLogin() {
   if (window.clcGuestView) { window.clcExitGuestView(); return; }
   if (!window.auth) {
     alert('Firebase 初始化失敗，請重新整理頁面或檢查 header.js 的 Firebase 設定。');
     return;
   }
-  const provider = new firebase.auth.GoogleAuthProvider();
   try {
-    const result = await window.auth.signInWithPopup(provider);
+    const result = await clcGoogleSignIn();
     const email = result.user.email.toLowerCase();
 
     const loginRole = await window.clcGetAdminRole(result.user);
