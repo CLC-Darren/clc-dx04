@@ -4,7 +4,8 @@
  * （Android Material「speed dial」）；拖曳、吸邊照 iPhone AssistiveTouch。點外面、按 Esc 收起（點的東西照常有作用）。
  *   - 只有一個選項時，點一下直接執行，圓鈕顯示那個項目的圖示（例如別站只有 🏠）。
  *   - 手機按住約 0.3 秒、電腦直接拖；放開時一律吸到最近的左／右邊（同 iPhone AssistiveTouch）。位置記在這台裝置（同網域共用一份）。
- *   - 還原預設：拖的時候，預設位置會出現虛線圓框，拖到框附近放開就吸回原位（不另外做還原按鈕）。
+ *   - 還原預設：拖的時候，預設位置會出現虛線圓框，拖到框附近放開就吸回原位。
+ *     另外電腦按右鍵、手機長按不動放開，會跳出小選單「回到預設位置」（長按後一移動就變拖曳，同 iPhone 主畫面圖示）。
  *
  *   const ab = CLCAssist.get({ key, side: 'left', bottom, color });  // 同一頁只有一顆；之後再呼叫回傳同一個（以第一次的設定為準）
  *     key：位置存在 localStorage 的名字（預設 clc_assist）；side：預設貼哪邊；bottom：預設時圓鈕中心離畫面底部幾 px（數字或函式，預設 100＋安全區）
@@ -20,6 +21,7 @@
   var I = {
     menu: SV('<circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="8" r="1.6"/><circle cx="8" cy="16" r="1.6"/><circle cx="16" cy="16" r="1.6"/>'),
     x: SV('<path d="M6 6l12 12M18 6 6 18"/>'),
+    reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>'),
     eq: '<span class="cab-eq" aria-hidden="true"><i></i><i></i><i></i></span>'
   };
   var CSS = '.cab-main{position:fixed;z-index:2147483000;width:44px;height:44px;border-radius:22px;border:0;margin:0;padding:0;display:grid;place-items:center;' +
@@ -39,6 +41,9 @@
     '.cab-ghost{position:fixed;z-index:2147482999;width:44px;height:44px;box-sizing:border-box;border-radius:50%;border:2px dashed rgba(120,120,120,.75);' +
     'background:rgba(255,255,255,.18);pointer-events:none;opacity:0;transition:opacity .15s,transform .15s,border-color .15s}' +
     '.cab-ghost.cab-show{opacity:1}.cab-ghost.cab-near{transform:scale(1.2);border-color:#2f7cf6;background:rgba(47,124,246,.15)}' +
+    '.cab-ctx{position:fixed;z-index:2147483001;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:0;border-radius:10px;margin:0;cursor:pointer;' +
+    'background:rgba(28,28,28,.9);color:#fff;font:500 14px/1.2 "CLC Arial",Arial,"Microsoft JhengHei","PingFang TC",sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.3);white-space:nowrap;-webkit-tap-highlight-color:transparent}' +
+    '.cab-ctx svg{width:18px;height:18px}.cab-ctx:disabled{opacity:.6;cursor:default}.cab-ctx:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
     '.cab-eq{display:flex!important;gap:2px;align-items:flex-end;height:16px}.cab-eq i{width:3px;height:6px;background:currentColor;border-radius:1px;animation:cabEq 1s ease-in-out infinite}' +
     '.cab-eq i:nth-child(2){animation-delay:-.4s}.cab-eq i:nth-child(3){animation-delay:-.7s}@keyframes cabEq{0%,100%{height:4px}50%{height:16px}}' +
     '.cab-item{position:fixed;z-index:2147483001;display:flex;align-items:center;gap:8px;border:0;margin:0;padding:0;background:none;cursor:pointer;color:#fff;' +
@@ -147,7 +152,22 @@
     }
 
     // ---------- 拖曳：手機按住 0.3 秒、電腦直接拖 ----------
-    var hold = null, lifted = false, sx = 0, sy = 0, dx = 0, dy = 0, dragged = false, near = false;
+    var hold = null, lifted = false, moved = false, ptype = '', sx = 0, sy = 0, dx = 0, dy = 0, dragged = false, near = false;
+    // 小選單：只有「回到預設位置」
+    var ctx = null;
+    function hideCtx() { if (ctx) { ctx.remove(); ctx = null; } }
+    function showCtx() {
+      close(); hideCtx();
+      var r = main.getBoundingClientRect(), left = r.left + r.width / 2 < innerWidth / 2;
+      ctx = document.createElement('button'); ctx.type = 'button'; ctx.className = 'cab-ctx'; ctx.setAttribute('role', 'menuitem');
+      ctx.innerHTML = I.reset + '<span>' + (isDefault() ? '已在預設位置' : '回到預設位置') + '</span>';
+      ctx.disabled = isDefault();
+      ctx.addEventListener('click', function () { hideCtx(); pos = { edge: DEF_EDGE, y: null }; save(); place(); render(); main.focus(); });
+      document.body.appendChild(ctx);
+      ctx.style.top = Math.max(8, Math.min(innerHeight - ctx.offsetHeight - 8, r.top + r.height / 2 - ctx.offsetHeight / 2)) + 'px';
+      if (left) ctx.style.left = (Math.max(r.right, 44) + 8) + 'px'; else ctx.style.right = (innerWidth - Math.min(r.left, innerWidth - 44) + 8) + 'px';
+      if (!ctx.disabled) ctx.focus();
+    }
     var ghost = document.createElement('div'); ghost.className = 'cab-ghost'; ghost.setAttribute('aria-hidden', 'true');
     // 預設位置的圓心（虛線框畫在這裡；貼邊時框露出一半，和圓鈕預設樣子一樣）
     function home() { return { x: DEF_EDGE === 'left' ? 0 : innerWidth, y: Math.min(innerHeight - SIZE / 2 - 8, Math.max(SIZE / 2 + 8, innerHeight - defBottom())) }; }
@@ -158,10 +178,11 @@
       ghost.classList.remove('cab-near'); requestAnimationFrame(function () { ghost.classList.add('cab-show'); });
     }
     main.addEventListener('pointerdown', function (e) {
+      ptype = e.pointerType;
       if (e.button > 0) return;
       var r = main.getBoundingClientRect();
       sx = e.clientX; sy = e.clientY; dx = sx - (r.left + r.width / 2); dy = sy - (r.top + r.height / 2);
-      lifted = false; dragged = false; main.classList.add('cab-press');
+      lifted = false; moved = false; dragged = false; hideCtx(); main.classList.add('cab-press');
       try { main.setPointerCapture(e.pointerId); } catch (_) {}
       hold = e.pointerType === 'mouse' ? 'mouse' : setTimeout(lift, 300);
     });
@@ -170,7 +191,8 @@
       var d = Math.hypot(e.clientX - sx, e.clientY - sy);
       if (hold === 'mouse' && !lifted && d > 6) lift();
       if (!lifted) { if (d > 10) { clearTimeout(hold); hold = null; main.classList.remove('cab-press'); } return; }
-      e.preventDefault();
+      if (!moved && d < 10) return;   // 長按後還沒移動：先不動（放開＝跳出小選單）
+      moved = true; e.preventDefault();
       main.classList.remove('cab-l', 'cab-r');
       var cx = Math.min(innerWidth - SIZE / 2, Math.max(SIZE / 2, e.clientX - dx)), cy = Math.min(innerHeight - SIZE / 2, Math.max(SIZE / 2, e.clientY - dy));
       main.style.right = ''; main.style.left = (cx - SIZE / 2) + 'px'; main.style.top = (cy - SIZE / 2) + 'px';
@@ -183,6 +205,7 @@
       hold = null;
       if (!lifted) return;
       lifted = false; dragged = true; main.classList.remove('cab-lift'); ghost.classList.remove('cab-show', 'cab-near'); ghost.remove();
+      if (!moved) { near = false; place(); showCtx(); return; }   // 長按不動放開：小選單
       var r = main.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       // 拖到虛線框附近＝回預設；其他一律吸到最近的一邊
       pos = near ? { edge: DEF_EDGE, y: null } : { edge: cx < innerWidth / 2 ? 'left' : 'right', y: cy / innerHeight };
@@ -190,14 +213,16 @@
     }
     main.addEventListener('pointerup', drop);
     main.addEventListener('pointercancel', drop);
-    main.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    main.addEventListener('contextmenu', function (e) { e.preventDefault(); if (ptype !== 'touch' && ptype !== 'pen') showCtx(); });   // 電腦右鍵
     main.addEventListener('click', function (e) { if (dragged) { dragged = false; return; } activate(e.detail === 0); });
 
     // 點外面就收起（不擋住被點的東西）；Esc 收起；方向鍵在選項間移動
     document.addEventListener('pointerdown', function (e) {
+      if (ctx && e.target !== ctx && !ctx.contains(e.target)) hideCtx();
       if (isOpen && e.target !== main && nodes.indexOf(e.target.closest && e.target.closest('.cab-item')) < 0) close();
     }, true);
     document.addEventListener('keydown', function (e) {
+      if (ctx && e.key === 'Escape') { hideCtx(); main.focus(); return; }
       if (!isOpen) return;
       if (e.key === 'Escape') { e.preventDefault(); close(); main.focus(); return; }
       var i = nodes.indexOf(document.activeElement);
@@ -207,7 +232,7 @@
       var step = (e.key === 'ArrowUp') === up ? 1 : -1;
       nodes[(i + step + nodes.length) % nodes.length].focus();
     });
-    addEventListener('resize', function () { place(); if (isOpen) layout(); });
+    addEventListener('resize', function () { hideCtx(); place(); if (isOpen) layout(); });
     place();
 
     function find(id) { for (var i = 0; i < items.length; i++) if (items[i].id === id) return i; return -1; }
