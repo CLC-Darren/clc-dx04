@@ -112,6 +112,16 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     ok(tag, '換站進來：暗層一開始就在、經文等待同一個樣子', veilFirst && plainLook, veilFirst + ' ' + plainLook);
     await p.waitForTimeout(2500);
     ok(tag, '換站進來：讀完蓋板和等待都收掉', await p.evaluate(() => !document.getElementById('clc-site-enter') && !document.getElementById('clc-sso-busy')));
+    // H. 手機：框裡頁面下拉重新整理（瀏覽器內建的在 iframe 裡不會動，2026-12-01 回報 YA 不能下拉）
+    if (mobile) {
+      await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);
+      await tap('#go'); await p.waitForTimeout(1200);
+      await fr().evaluate(() => { window.__mark = 1; });
+      const cdp2 = await ctx.newCDPSession(p);
+      const t2 = (type, y) => cdp2.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 200, y }] });
+      await t2('touchStart', 200); for (let i = 1; i <= 10; i++) { await t2('touchMove', 200 + 20 * i); await p.waitForTimeout(16); } await t2('touchEnd'); await p.waitForTimeout(1200);
+      ok(tag, '框裡下拉重新整理', await fr().evaluate(() => !window.__mark).catch(() => false));
+    }
     ok(tag, '沒有 JS 錯誤', !errs.length, errs.join(' | ').slice(0, 200));
     await ctx.close();
   }
