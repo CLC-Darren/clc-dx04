@@ -214,7 +214,9 @@
     section.setAttribute('aria-label','站內網站');
     section.style.cssText = 'position:fixed;inset-inline:0;bottom:0;z-index:30;display:flex;flex-direction:column;background:var(--bg,Canvas);color:var(--text,CanvasText)';
     let closeButton;
-    if (!useHeaderMenu) {
+    // 同網域的 LF 頁面（QT、小組教材）不放「在瀏覽器另開／關閉」那一條：它們有自己的上方列，用返回鍵關（2026-11-30 Henry 回報多一條）
+    const sameSite = new URL(destination.href).origin === location.origin;
+    if (!useHeaderMenu && !sameSite) {
       const tools = document.createElement('div');
       tools.style.cssText = 'display:flex;justify-content:flex-end;gap:14px;padding:6px 14px;border-bottom:1px solid #8a8a8a44';
       const direct = document.createElement('a');
@@ -245,7 +247,7 @@
     function position() { section.style.top = Math.max(0,header.getBoundingClientRect().bottom)+'px'; }
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(position);
     function dismiss() {
-      const goBack = useHeaderMenu && history.state?.clcAppEntriesFrame;
+      const goBack = history.state?.clcAppEntriesFrame;
       closeFrame();
       if (goBack) history.back();
     }
@@ -256,6 +258,7 @@
       observer?.disconnect();
       window.removeEventListener('resize',position);
       document.removeEventListener('keydown',escape);
+      window.removeEventListener('popstate',closeFrame);
       openFrame = null;
       if (trigger.isConnected) trigger.focus();
     }
@@ -265,13 +268,11 @@
     window.addEventListener('resize',position);
     document.addEventListener('keydown',escape);
     document.body.style.overflow = 'hidden';
-    if (useHeaderMenu) {
-      // 讓手機的返回鍵先關閉內嵌頁，原本站首頁仍在上一筆紀錄。
-      if (!history.state?.clcAppEntriesFrame) {
-        try { history.pushState({ ...history.state, clcAppEntriesFrame:true }, ''); } catch (_) {}
-      }
-      window.addEventListener('popstate',closeFrame);
+    // 讓手機的返回鍵先關閉內嵌頁，原本站首頁仍在上一筆紀錄（DX 也一樣，不然返回會直接離開 DX）。
+    if (!history.state?.clcAppEntriesFrame) {
+      try { history.pushState({ ...history.state, clcAppEntriesFrame:true }, ''); } catch (_) {}
     }
+    window.addEventListener('popstate',closeFrame);
     frame.src = destination.href;
     document.body.append(section);
     section.tabIndex = -1;

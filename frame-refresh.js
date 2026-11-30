@@ -33,6 +33,7 @@
     var spin = ind.animate ? ind.animate([{ transform: 'translateY(' + (dy - 40) + 'px) rotate(0)' }, { transform: 'translateY(' + (dy - 40) + 'px) rotate(360deg)' }], { duration: 600, iterations: Infinity }) : null;
     var done = function () { frame.removeEventListener('load', done); if (spin) spin.cancel(); hide(); };
     frame.addEventListener('load', done); setTimeout(done, 8000);
-    frame.src = 'about:blank'; setTimeout(function () { frame.src = src; }, 30); // 重新載入裡面的網頁
+    // 重新載入裡面的網頁；不用改 src（會在瀏覽紀錄多兩筆，返回要按好幾次）
+    try { frame.contentWindow.location.reload(); } catch (_) { frame.contentWindow.location.replace(src); }
   });
 })();

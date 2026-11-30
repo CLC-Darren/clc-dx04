@@ -83,6 +83,16 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
       const c = await p.$('.cab-ctx'); if (c) await c.click(); await p.waitForTimeout(400);
       ok(tag, '右鍵還原位置', !(await p.evaluate(() => localStorage.getItem('clc_assist'))));
     }
+    // E. 返回鍵：開框→返回→再開框→返回，一次就回 LF 桌面（不能先停在白頁，2026-11-30 回報）
+    await p.goto(H + '/lf/t.html'); await p.waitForTimeout(1000);
+    for (let i = 1; i <= 2; i++) {
+      await tap('#go'); await p.waitForTimeout(900);
+      await p.goBack(); await p.waitForTimeout(700);
+      ok(tag, `第 ${i} 次開框，返回一次就關框`, await p.evaluate(() => document.getElementById('lfShell').hidden && !/[?&]app=/.test(location.search)), p.url().slice(0, 90));
+    }
+    await tap('#go'); await p.waitForTimeout(900); await tap('#n', fr()); await p.waitForTimeout(900);
+    await p.goBack(); await p.waitForTimeout(700);
+    ok(tag, '框裡換頁後返回一次回上一頁', /\/sr\/a\.html/.test(fr()?.url() || '') && await p.evaluate(() => !document.getElementById('lfShell').hidden), fr()?.url());
     ok(tag, '沒有 JS 錯誤', !errs.length, errs.join(' | ').slice(0, 200));
     await ctx.close();
   }

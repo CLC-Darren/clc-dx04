@@ -4,7 +4,9 @@
 (function () {
   let info = null;
   try { info = JSON.parse(sessionStorage.getItem('clc_site_enter') || 'null'); sessionStorage.removeItem('clc_site_enter'); } catch (_) {}
-  if (!info || Date.now() - (info.at || 0) > 15000 || window.top !== window) return;
+  // LF 外殼（#lfShell）框裡的頁面就是使用者眼前的整頁，也要蓋快照（不然換站時畫面一塊一塊長出來）
+  const inLfShell = () => { try { const f = window.frameElement; return !!(f && f.parentElement && f.parentElement.id === 'lfShell'); } catch (_) { return false; } };
+  if (!info || Date.now() - (info.at || 0) > 15000 || (window.top !== window && !inLfShell())) return;
   const d = document.documentElement;
   d.classList.add('clc-site-entering');
   const st = document.createElement('style');
