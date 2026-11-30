@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>聖誕季資料搬移</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f4ef; --fg:#1f2a24; --muted:#5f6b64; --card:#fff; --line:#d8d3c8; --ok:#1f7a4d; --bad:#b3261e; --accent:#203d32; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141917; --fg:#e8ece9; --muted:#9aa59f; --card:#1d2421; --line:#33403a; --ok:#6fd19b; --bad:#ff8a80; --accent:#8fc5a8; } }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui, "Noto Sans TC", sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  p.lead { color:var(--muted); margin:0 0 20px; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:0 0 12px; }
+  .step h2 { font-size:1rem; margin:0 0 8px; }
+  button { font:inherit; padding:10px 16px; border-radius:10px; border:1px solid var(--accent); background:var(--accent); color:var(--bg); cursor:pointer; }
+  button[disabled] { opacity:.45; cursor:not-allowed; }
+  .who { color:var(--muted); margin-left:8px; }
+  pre { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; white-space:pre-wrap; word-break:break-all; font-size:.85rem; max-height:50vh; overflow:auto; }
+  .ok { color:var(--ok); } .bad { color:var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1>聖誕季資料搬移</h1>
+  <p class="lead">把舊 Firebase 專案 <b>clc-christmas</b> 的 <code>christmas2026/main/…</code> 全部複製到 DX04（<b>clc-dx04</b>）。只複製，不刪除舊資料。可以重跑，同一筆會覆蓋成一樣的內容。</p>
+
+  <div class="step">
+    <h2>1. 登入舊專案（clc-christmas）</h2>
+    <button id="loginOld">用 Google 登入舊專案</button><span class="who" id="whoOld"></span>
+  </div>
+  <div class="step">
+    <h2>2. 登入 DX04（clc-dx04）</h2>
+    <button id="loginNew">用 Google 登入 DX04</button><span class="who" id="whoNew"></span>
+  </div>
+  <div class="step">
+    <h2>3. 先只讀取、算數量</h2>
+    <button id="scan" disabled>讀取舊資料</button>
+  </div>
+  <div class="step">
+    <h2>4. 複製到 DX04，再核對數量</h2>
+    <button id="copy" disabled>開始複製</button>
+  </div>
+  <pre id="log">兩邊都請用 Superuser 帳號（例如 darren.lin@twclc.org）登入。</pre>
+</main>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js';
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
+import { getFirestore, collection, doc, getDoc, getDocs, setDoc } from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
+import { firebaseConfig as newConfig } from './firebase-config.js';
+
+// 舊專案的公開 Web 設定（原 2026clc-christmas repo 的 firebase-config.js）。搬完後這個頁面可整個刪除。
+const oldConfig = {
+  apiKey: 'AIzaSyBapk4wA25pZQDwnsUWenKNWjSpNvJUi-8',
+  authDomain: 'clc-christmas.firebaseapp.com',
+  projectId: 'clc-christmas',
+  appId: '1:400047408001:web:71d05a67ee2ea9df3dde80'
+};
+
+const oldApp = initializeApp(oldConfig, 'xmas-migrate-old');
+const newApp = initializeApp(newConfig, 'xmas-migrate-new');
+const side = {
+  old: { auth: getAuth(oldApp), db: getFirestore(oldApp) },
+  new: { auth: getAuth(newApp), db: getFirestore(newApp) }
+};
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+const log = (msg, cls) => { const line = document.createElement('div'); if (cls) line.className = cls; line.textContent = msg; logEl.append(line); logEl.scrollTop = logEl.scrollHeight; };
+
+const ROOT = ['christmas2026', 'main'];
+const TOP = ['sections', 'publicUpdates', 'counts', 'photos', 'publicMeals', 'centralAssets', 'logs', 'mealSettings', 'mealSlots', 'receptionChecklist', 'mealChangeRequests'];
+const SLOTS = ['jiangcui-sunday', 'jiangcui-youth', 'jiangcui-evening', 'xinzhuang-sunday', 'xinzhuang-youth', 'linkou-sunday', 'linkou-youth'];
+const SUPPLY = ['sticker', 'voucher'];
+
+// 與 photo-social.js 的 photoKey 相同：表情是依「相簿＋照片內容」算出的 key 存放。
+function photoKey(album, src) {
+  let hash = 2166136261;
+  for (let i = 0; i < src.length; i++) hash = Math.imul(hash ^ src.charCodeAt(i), 16777619);
+  return album + ':' + src.length + ':' + (hash >>> 0).toString(36);
+}
+const isImage = v => typeof v === 'string' && v.startsWith('data:image/');
+
+function who(s, el) {
+  onAuthStateChanged(side[s].auth, u => { el.textContent = u ? (u.email || u.uid) : '尚未登入'; ready(); });
+}
+who('old', $('whoOld')); who('new', $('whoNew'));
+function ready() {
+  const ok = !!(side.old.auth.currentUser?.email && side.new.auth.currentUser?.email);
+  $('scan').disabled = !ok; $('copy').disabled = !ok || !scanned;
+}
+async function login(s) {
+  const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+  try { await signInWithPopup(side[s].auth, p); }
+  catch (e) { log(`登入失敗（${e.code || e.message}）` + (e.code === 'auth/unauthorized-domain' ? '：請先把 clc-dx04.pages.dev 加到該 Firebase 專案的 Authentication → 設定 → 授權網域。' : ''), 'bad'); }
+}
+$('loginOld').onclick = () => login('old');
+$('loginNew').onclick = () => login('new');
+
+let scanned = null; // [{path:[...], data}]
+
+async function readAll() {
+  const db = side.old.db, out = [], counts = {};
+  const push = (path, data, label) => { out.push({ path, data }); counts[label] = (counts[label] || 0) + 1; };
+  const main = await getDoc(doc(db, ...ROOT));
+  if (main.exists()) push(ROOT, main.data(), '(main)');
+  for (const name of TOP) {
+    let snap;
+    try { snap = await getDocs(collection(db, ...ROOT, name)); }
+    catch (e) { log(`✗ 讀不到 ${name}（${e.code || e.message}）`, 'bad'); continue; }
+    snap.forEach(d => push([...ROOT, name, d.id], d.data(), name));
+    if (name === 'publicMeals') {
+      for (const d of snap.docs) {
+        const sub = await getDocs(collection(db, ...ROOT, name, d.id, 'photos'));
+        sub.forEach(p => push([...ROOT, name, d.id, 'photos', p.id], p.data(), 'publicMeals/*/photos'));
+      }
+    }
+  }
+  for (const id of SUPPLY) { // 相簿照片：上層文件不一定存在，所以直接讀固定的兩個相簿
+    const sub = await getDocs(collection(db, ...ROOT, 'centralAssets', id, 'photos'));
+    sub.forEach(p => push([...ROOT, 'centralAssets', id, 'photos', p.id], p.data(), 'centralAssets/*/photos'));
+  }
+  // 照片表情：從所有照片算出 key，再讀每張照片的 votes。
+  const keys = new Set();
+  for (const { path, data } of out) {
+    const col = path[2];
+    const images = [data.imageData, ...(Array.isArray(data.images) ? data.images : [])].filter(isImage);
+    if (!images.length) continue;
+    if (col === 'centralAssets') images.forEach(src => keys.add(photoKey('supply:' + path[3], src)));
+    else if (col === 'mealSlots') images.forEach(src => keys.add(photoKey('meal:' + path[3], src)));
+    else if (col === 'publicMeals' || col === 'mealChangeRequests') {
+      const slot = SLOTS.includes(data.slotId) ? [data.slotId] : SLOTS;
+      images.forEach(src => slot.forEach(s => keys.add(photoKey('meal:' + s, src))));
+    }
+  }
+  for (const key of keys) {
+    try {
+      const v = await getDocs(collection(db, ...ROOT, 'photoReactions', key, 'votes'));
+      v.forEach(d => push([...ROOT, 'photoReactions', key, 'votes', d.id], d.data(), 'photoReactions/*/votes'));
+    } catch (e) { /* key 格式不符規則就跳過 */ }
+  }
+  return { out, counts };
+}
+
+$('scan').onclick = async () => {
+  $('scan').disabled = true; log('讀取中…');
+  try {
+    const { out, counts } = await readAll();
+    scanned = out;
+    const bytes = out.reduce((n, x) => n + JSON.stringify(x.data).length, 0);
+    log('讀取完成：', 'ok');
+    Object.entries(counts).forEach(([k, n]) => log(`  ${k}：${n} 筆`));
+    log(`  合計 ${out.length} 筆，約 ${(bytes / 1024 / 1024).toFixed(2)} MB`);
+  } catch (e) { log('讀取失敗：' + (e.code || e.message), 'bad'); }
+  ready(); $('scan').disabled = false;
+};
+
+$('copy').onclick = async () => {
+  if (!scanned) return;
+  $('copy').disabled = true; $('scan').disabled = true;
+  const db = side.new.db; let done = 0, failed = 0;
+  log(`開始複製 ${scanned.length} 筆…`);
+  const queue = scanned.slice();
+  const worker = async () => {
+    while (queue.length) {
+      const { path, data } = queue.shift();
+      try { await setDoc(doc(db, ...path), data); done++; }
+      catch (e) { failed++; log(`✗ ${path.join('/')}（${e.code || e.message}）`, 'bad'); }
+      if ((done + failed) % 20 === 0) log(`  …${done + failed}/${scanned.length}`);
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
+  log(`複製完成：成功 ${done}，失敗 ${failed}`, failed ? 'bad' : 'ok');
+  // 核對：逐筆讀回 DX04 確認存在
+  let missing = 0;
+  for (const { path } of scanned) {
+    try { if (!(await getDoc(doc(db, ...path))).exists()) { missing++; log('缺少 ' + path.join('/'), 'bad'); } }
+    catch (e) { missing++; log(`核對失敗 ${path.join('/')}（${e.code || e.message}）`, 'bad'); }
+  }
+  log(missing ? `核對：有 ${missing} 筆不在 DX04，請截圖給 Claude。` : `核對通過：${scanned.length} 筆都已在 DX04。✅`, missing ? 'bad' : 'ok');
+  ready(); $('scan').disabled = false;
+};
+</script>
+</body>
+</html>
