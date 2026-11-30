@@ -72,7 +72,7 @@
       // 清單／歌詞切換（參考 Apple Music、Spotify：歌詞和清單同一層，點了互換）
       '<div class="mp-tabs" role="tablist"><button role="tab" data-a="tablist" aria-selected="true">' + I.list + '清單</button>' +
       '<button role="tab" class="mp-lyr" data-a="lyr" aria-selected="false" disabled title="找不到這首的歌詞">' + I.lyr + '歌詞</button></div>' +
-      '<div class="mp-lyrics" hidden><div class="mp-lyr-h"><small>歌詞</small><b></b></div><div class="mp-lyr-t"></div></div>' +
+      '<div class="mp-lyrics" hidden><div class="mp-lyr-h"><b></b></div><div class="mp-lyr-t"></div></div>' +
       '<div class="mp-lists"><select class="mp-sel" aria-label="切換清單"></select><small class="mp-count"></small>' +
       '<button data-a="find" aria-label="搜尋" title="搜尋或貼網址加歌">' + I.find + '</button><button data-a="newlist" aria-label="新增清單">' + I.plus + '</button><button data-a="rename" aria-label="改清單名稱">' + I.edit + '</button><button data-a="dellist" aria-label="刪除清單">' + I.trash + '</button></div>' +
       '<div class="mp-shared-note" hidden>👥 家人共用：大家都看得到，也都能修改</div>' +
@@ -208,9 +208,18 @@
       o.findLyrics(name).then(function (r) {
         if (lyrFor !== v.id) return;
         lyr = r && r.lyrics ? r : null; btn.disabled = !lyr; btn.title = lyr ? '' : '找不到這首的歌詞';
-        if (lyr) { $('.mp-lyr-h b').textContent = lyr.title; $('.mp-lyr-t').textContent = lyr.lyrics; }
+        if (lyr) { $('.mp-lyr-h b').textContent = lyr.title; $('.mp-lyr-t').textContent = cleanLyrics(lyr.lyrics); }
         showLyrics(lyrOpen && !!lyr);
       }).catch(function () {});
+    }
+    // 拿掉段落標記（Chorus、Chrous、Verse 2、[副歌]、主歌一、Bridge…拼錯的也算），多餘空行合成一個段落間隔
+    var TAG = /^\s*[\[(（【<]?\s*(pre[\s-]*)?(ch?(o?r|r?o)u?s|v(e?r|r?e)se?|bridge|intro|outro|tag|ending|interlude|refrain|coda|hook|[vcbp]|副歌|主歌|橋段|間奏|前奏|尾奏|結尾|導歌|過門)\s*[0-9０-９一二三四五六七八九十ivx]*\s*[\])）】>]?\s*[:：.、]?\s*/i;
+    function cleanLyrics(t) {
+      return String(t || '').replace(/\r\n?/g, '\n').split('\n').map(function (l) {
+        var m = l.match(TAG); if (!m) return l;
+        var rest = l.slice(m[0].length);
+        return m[0].trim() && (!rest.trim() || /[:：]/.test(m[0])) ? rest : l;
+      }).join('\n').replace(/\n[ \t]*(\n[ \t]*)+/g, '\n\n').trim();
     }
     function showLyrics(v) {
       lyrOpen = !!v; $('.mp-lyrics').hidden = !lyrOpen; sheet.classList.toggle('mp-showlyr', lyrOpen);
