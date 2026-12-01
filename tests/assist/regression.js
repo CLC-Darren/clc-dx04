@@ -161,37 +161,38 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await p.goBack(); await p.waitForTimeout(1500);
     ok(tag, 'LF 框裡換站後返回：回上一站', await p.evaluate(() => !document.getElementById('lfShell').hidden && /\/sr\/a\.html/.test(document.querySelector('#lfShell iframe').contentWindow.location.pathname)), p.url().slice(0, 100));
 
-    // K. LF 框裡預載左右兩站、滑真的頁面（2026-12-01 Henry 定案）：預載不加瀏覽紀錄、背後的框保持全尺寸；
-    //    拖的是真的頁面，放手就換過去、不出現站卡；舊站留在背後，返回鍵直接換回、不重新載入；🏠 關框時一起清掉
-    await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);
-    await p.evaluate(() => { const a = document.createElement('a'); a.id = 'gh'; a.href = '/sr/'; a.textContent = 'sr'; document.body.prepend(a); });
-    await tap('#gh'); await p.waitForTimeout(1200);
-    const live = await p.evaluate(async () => {
-      const sh = document.getElementById('lfShell'), O = location.origin, h0 = history.length, wait = ms => new Promise(r => setTimeout(r, ms));
-      window.lfShellPreload([O + '/ya/', O + '/']); await wait(2600);
-      const fr = [...sh.querySelectorAll('iframe')], hid = fr.filter(f => getComputedStyle(f).visibility === 'hidden');
-      const r = { preloaded: fr.length, hidden: hid.length, sized: hid.every(f => f.getBoundingClientRect().width > 100), histSame: history.length === h0, ready: window.lfShellReady(O + '/ya/') };
-      const srFrame = fr.find(f => /\/sr\/$/.test(f.contentWindow.location.pathname));
-      window.lfShellDrag(O + '/ya/', -120, 'move'); await wait(50);
-      const ya = fr.find(f => /\/ya\/$/.test(f.contentWindow.location.pathname));
-      r.dragBoth = getComputedStyle(ya).visibility === 'visible' && /-120/.test(srFrame.style.transform);
-      window.lfShellDrag(O + '/ya/', -120, 'commit'); await wait(400);
-      r.switched = !ya.style.transform && getComputedStyle(srFrame).visibility === 'hidden' && /ya/.test(decodeURIComponent(location.search)) && history.length === h0 + 1;
-      r.noCard = !ya.contentDocument.getElementById('clc-site-enter');
+    // K. 換站軌道 /sites/（2026-12-01 Henry 定案）：三站並排、瀏覽器原生左右滑。能換站的人才打開左右滑、才載旁邊兩站；
+    //    換站不加瀏覽紀錄；開了 App（離開首頁）就鎖住；直接開的入口是 DX（看到 DX 的歡迎頁，不回 LF）
+    await p.goto(H + '/lf/t.html'); await p.evaluate(() => { sessionStorage.setItem('lfHome', location.origin + '/lf/'); sessionStorage.setItem('clc_entry_site', 'lf'); });
+    await p.goto(H + '/sites/?site=sr'); await p.waitForTimeout(1500);
+    const tr = await p.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), t = document.getElementById('clcTrack'), h0 = history.length;
+      const r = { entry: sessionStorage.getItem('clc_entry_site'), lfHome: sessionStorage.getItem('lfHome'), frames0: t.querySelectorAll('iframe').length, on0: t.classList.contains('on') };
+      CLCTrack.frame('sr').contentWindow.isSuperuser = true; await wait(2800);
+      r.frames = t.querySelectorAll('iframe').length; r.on = t.classList.contains('on'); r.native = getComputedStyle(t).scrollSnapType.includes('mandatory') && getComputedStyle(t).overflowX === 'auto';
+      t.scrollLeft = t.clientWidth * 2; t.dispatchEvent(new Event('scroll')); t.dispatchEvent(new Event('scrollend')); await wait(600);
+      r.site = CLCTrack.current(); r.url = location.search; r.hist = history.length === h0; r.centered = Math.abs(t.scrollLeft - t.clientWidth) < 2;
+      CLCTrack.frame('dx').contentWindow.isSuperuser = true;
+      CLCTrack.frame('dx').contentWindow.location.href = '/sr/a.html'; await wait(1200);
+      r.locked = !t.classList.contains('on');
       return r;
     });
-    ok(tag, 'LF 框裡預載：背後兩站、全尺寸藏著、不加瀏覽紀錄、載好可滑', live.preloaded === 3 && live.hidden === 2 && live.sized && live.histSame && live.ready, JSON.stringify(live));
-    ok(tag, 'LF 框裡滑真的頁面：兩頁一起動、放手換過去、沒有站卡', live.dragBoth && live.switched && live.noCard, JSON.stringify(live));
-    await p.goBack(); await p.waitForTimeout(300);
-    ok(tag, 'LF 框裡滑過去後返回：直接換回背後的上一站（不重新載入）', await p.evaluate(() => { const sh = document.getElementById('lfShell'), v = [...sh.querySelectorAll('iframe')].filter(f => getComputedStyle(f).visibility !== 'hidden'); return v.length === 1 && /\/sr\/$/.test(v[0].contentWindow.location.pathname) && !sh.classList.contains('lf-loading'); }));
-    await p.goBack(); await p.waitForTimeout(600);
-    ok(tag, 'LF 框裡預載：關框時背後的框一起清掉', await p.evaluate(() => document.getElementById('lfShell').hidden && document.querySelectorAll('#lfShell iframe').length === 1));
-
-    // L. 直接開 DX 首頁：不預先轉譯左右兩站（背後轉譯搶效能，滑動會卡，2026-12-01 Henry）；左右站卡先做好
+    ok(tag, '換站軌道：直接開的入口是 DX（不回 LF）', tr.entry === 'dx' && !tr.lfHome, JSON.stringify(tr));
+    ok(tag, '換站軌道：能換站的人才打開左右滑、才載旁邊兩站；原生捲動', !tr.on0 && tr.frames0 === 1 && tr.on && tr.frames === 3 && tr.native, JSON.stringify(tr));
+    ok(tag, '換站軌道：滑到下一站、回到中間、網址換站、不加瀏覽紀錄', tr.site === 'dx' && /site=dx/.test(tr.url) && tr.hist && tr.centered, JSON.stringify(tr));
+    ok(tag, '換站軌道：開了 App（離開首頁）就不能左右滑', tr.locked, JSON.stringify(tr));
+    // L. 直接開首頁（能換站的人）：手機換到軌道、記下記號；電腦不換（用邊緣箭頭）。LF 裡開這三站：手機開軌道（帶 LF 入口）
     await p.goto(H + '/');
-    await p.evaluate(() => { window.isSuperuser = true; const s = document.createElement('script'); s.src = '/clc-sso.js?v=t'; s.dataset.clcSite = 'dx'; document.head.appendChild(s); });
-    await p.waitForTimeout(5000);
-    ok(tag, '直接開 DX 首頁：不預先轉譯（滑動不卡）', await p.evaluate(() => !document.querySelector('script[type=speculationrules]')));
+    await p.evaluate(() => { localStorage.removeItem('clc_track_ok'); window.isSuperuser = true; const s = document.createElement('script'); s.src = '/clc-sso.js?v=t'; s.dataset.clcSite = 'dx'; document.head.appendChild(s); });
+    await p.waitForTimeout(4500);
+    const go = await p.evaluate(() => ({ path: location.pathname, site: new URLSearchParams(location.search).get('site'), mark: localStorage.getItem('clc_track_ok') }));
+    ok(tag, mobile ? '手機直接開 DX 首頁：換到換站軌道' : '電腦直接開 DX 首頁：不換到軌道', mobile ? go.path === '/sites/' && go.site === 'dx' && go.mark === '1' : go.path === '/', JSON.stringify(go));
+    await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);
+    await p.evaluate(() => { localStorage.setItem('clc_track_ok', '1'); const a = document.createElement('a'); a.id = 'gh'; a.href = '/ya/'; a.textContent = 'ya'; document.body.prepend(a); });
+    await tap('#gh'); await p.waitForTimeout(1200);
+    const lfo = await p.evaluate(() => { const u = new URL(document.querySelector('#lfShell iframe').contentWindow.location.href); return { path: u.pathname, site: u.searchParams.get('site'), lf: u.searchParams.get('lfhome') }; });
+    ok(tag, mobile ? 'LF 裡開 YA 首頁（手機）：開換站軌道、帶 LF 入口' : 'LF 裡開 YA 首頁（電腦）：照舊開 YA', mobile ? lfo.path === '/sites/' && lfo.site === 'ya' && /\/lf\/$/.test(lfo.lf || '') : lfo.path === '/ya/', JSON.stringify(lfo));
+    await p.evaluate(() => localStorage.removeItem('clc_track_ok'));
 
     // J. 一般開頁（不是換站）的經文等待維持原樣（霧化、會出現）
     await p.goto(H + '/sr/w.html'); await p.waitForTimeout(300);

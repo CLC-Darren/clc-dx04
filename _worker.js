@@ -84,13 +84,14 @@ async function proxy(request, site, url, env) {
 function injectSso(res, key, card) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
-  const pre = card ? '<script>window.CLC_DEFAULT_CARD=' + JSON.stringify({ site: key, img: card.img, bg: card.bg }).replace(/</g, '\\u003c') + '</script>' : '';
+  const pre = TRACK_GO + (card ? '<script>window.CLC_DEFAULT_CARD=' + JSON.stringify({ site: key, img: card.img, bg: card.bg }).replace(/</g, '\\u003c') + '</script>' : '');
   return new HTMLRewriter().on('head', {
-    element(el) { el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261201-sw12" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+    element(el) { el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261201-sw13" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 
 // 從 LinFamily 點進來時顯示淡淡的圓形 🏠 回首頁鈕（DX04 本身與各分站的 HTML 都插入）。
+const TRACK_GO = '<script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案） */try{if(top===self&&/^\\/(?:(?:ya|sr)\\/)?(?:index\\.html)?$/.test(location.pathname)&&matchMedia(\'(pointer:coarse)\').matches&&localStorage.getItem(\'clc_track_ok\')===\'1\'){var p=location.pathname,h=new URLSearchParams(location.search).get(\'lfhome\');location.replace(\'/sites/?site=\'+(p.indexOf(\'/ya/\')===0?\'ya\':p.indexOf(\'/sr/\')===0?\'sr\':\'dx\')+(h?\'&lfhome=\'+encodeURIComponent(h):\'\'))}}catch(e){}</script>';
 const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=34" defer></script>';
 function injectLfBack(res) {
   const type = res.headers.get('content-type') || '';

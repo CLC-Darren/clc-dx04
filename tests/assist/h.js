@@ -24,7 +24,8 @@ async function setup(ctx) {
     const u = new URL(r.request().url());
     if (u.hostname !== 'clc-dx04.pages.dev') return r.abort();
     if (FAKE[u.pathname]) return r.fulfill({ contentType: 'text/html; charset=utf-8', body: FAKE[u.pathname] });
-    const f = u.pathname.startsWith('/lf/') ? path.join(LF, u.pathname.slice(4)) : path.join(DX, u.pathname);
+    let f = u.pathname.startsWith('/lf/') ? path.join(LF, u.pathname.slice(4)) : path.join(DX, u.pathname);
+    if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     if (fs.existsSync(f) && fs.statSync(f).isFile()) return r.fulfill({ contentType: types[path.extname(f)] || 'text/plain', body: fs.readFileSync(f) });
     r.fulfill({ status: 404, body: '' });
   });
