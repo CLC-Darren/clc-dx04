@@ -23,6 +23,7 @@
 | `widgets/dump/brain-dump.v1.js` `.css` | Brain Dump 滑出卡（小助理鈕 🎙️）：錄音或打字、可選「靈修／想法待辦」，送 DX Worker `/api/dump`（錄音存 R2、Gemini 轉文字、寫進 ideas-incubator 收件匣）；`CLCDump.open({ getToken, anchor })`；外觀直接用音樂播放器的 mp-* 樣式（小 widget → 大卡片）；`test.html` 測試頁 | v1（LF `js/lf-dump.js`、各站 `lf-back.js`） |
 | `widgets/todo/` | 今日待辦共用 widget | 第三階段 |
 | `header/site-header.v1.js` | 子站 Header＋登入權限核心（YA、SR 共用；Admin 的 👑 有待審核紅點數字）：各站 header.js 設 `CLC_HEADER`、`firebaseConfig`、`getCurrentPageType()`，頁面緊接著載入本檔（用法寫在檔頭） | v1（YA、SR） |
+| `auth/vault.v1.js` | 登入保管箱（入口＝App 沙盒）：DX Worker 插在每頁 `<head>` 最前面；DX／YA／SR 的 Firebase 登入存在分頁、按入口備份，登出只清自己的入口。各站不用引用 | v1（DX、YA、SR、LF） |
 | `auth/roles.v1.js` | 權限階梯（訪客＜會員＜小組長＜區長＜Admin＜Superuser）、門檻檢查 `atLeast`、`isAdmin`、`label`、審核 `canApprove` | v1.1 |
 | `auth/app-gate.v1.js` | App 櫃 `minRole`：`visible(app, me)` 決定格子顯示、`run({db, me})` 在 App 頁門口擋（需先載 roles） | v1（SR） |
 | `auth/join-requests.v1.js` | 全站設定「📝 待審核」「🔗 邀請連結」兩個分類（`CLCJoin.categories`，參數見檔頭；需要 roles） | v1（YA、SR） |
