@@ -684,7 +684,7 @@ export default {
         return Response.redirect(new URL('/events/christmas-2026/#decor-upload', url), 302);
       }
       if (url.pathname === '/count' || url.pathname === '/xmas-count') {
-        return Response.redirect(new URL('/events/christmas-2026/?guide=count', url), 302);
+        return Response.redirect(new URL('/events/christmas-2026/', url), 302);
       }
     }
 

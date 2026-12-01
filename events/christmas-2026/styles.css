@@ -342,39 +342,15 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
   .mobile-nav:has([data-admin-activity]:not([hidden])) { grid-template-columns: repeat(4, 1fr); }
 }
 
-#openCountFromHero { position: relative; }
-#openCountFromHero .count-link-arrow {
-  display: none;
-  position: absolute;
-  bottom: calc(100% + 1px);
-  left: calc(100% / 3);
-  z-index: 1;
-  width: 46px;
-  height: 76px;
-  margin: 0;
-  transform: translateX(-50%);
-  transform-origin: center bottom;
-  filter: drop-shadow(0 0 3px #ffdc81) drop-shadow(0 0 8px #ffdc81);
-  pointer-events: none;
+#openCountFromHero {
+  animation: count-button-pulse 1.9s ease-out infinite;
 }
-.count-link-arrow::before {
-  content: "";
-  display: block;
-  width: 100%;
-  height: 100%;
-  background: #a7372a;
-  clip-path: polygon(30% 0, 70% 0, 70% 62%, 100% 62%, 50% 100%, 0 62%, 30% 62%);
-}
-#openCountFromHero[data-count-guide] .count-link-arrow {
-  display: block;
-  animation: count-guide-pulse 1.65s ease-in-out infinite;
-}
-@keyframes count-guide-pulse {
-  0%, 36%, 72%, 100% { opacity: .88; transform: translate(-50%, -5px); }
-  18%, 54% { opacity: 1; transform: translateX(-50%); }
+@keyframes count-button-pulse {
+  0% { box-shadow: 0 0 0 0 #e74242d9, 0 0 10px #d83c38bf; }
+  72%, 100% { box-shadow: 0 0 0 9px #e7424200, 0 0 10px #d83c3855; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #openCountFromHero[data-count-guide] .count-link-arrow { animation: none; }
+  #openCountFromHero { animation: none; box-shadow: 0 0 9px 2px #d83c38a8; }
 }
 
 .voucher-note-dialog { width: min(580px, calc(100vw - 26px)); }

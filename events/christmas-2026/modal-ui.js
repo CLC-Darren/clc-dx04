@@ -20,20 +20,12 @@
   setup('mealDialog','mealDialogClose',['openMealFromHero','openMealFromShowcase','openMealFromWorkstreams']);
   setup('countDialog','countDialogClose',['openCountFromHero']);
   setup('voucherNoteDialog','closeVoucherNote',['openVoucherNote']);
-  const countButton=byId('openCountFromHero');
-  const entry=new URL(location.href);
-  const legacyCountLink=['#openCountFromHero','#openCountFromSection'].includes(entry.hash);
-  if(countButton&&(entry.searchParams.get('guide')==='count'||legacyCountLink)){
-    if(legacyCountLink){
-      entry.hash='';
-      entry.searchParams.set('guide','count');
-      history.replaceState(history.state,'',entry);
-      window.scrollTo({top:0,behavior:'instant'});
-    }
-    countButton.setAttribute('data-count-guide','');
-    countButton.addEventListener('click',()=>{
-      countButton.removeAttribute('data-count-guide');
-    },{once:true});
+  // Keep old shared links at the top of the event page.
+  if(['#openCountFromHero','#openCountFromSection'].includes(location.hash)){
+    const entry=new URL(location.href);
+    entry.hash='';
+    history.replaceState(history.state,'',entry);
+    window.scrollTo({top:0,behavior:'instant'});
   }
   let toastTimeout;
   window.addEventListener('clc:meal-saved',e=>{
