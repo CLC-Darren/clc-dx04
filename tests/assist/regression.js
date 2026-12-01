@@ -149,6 +149,32 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await p.goBack(); await p.waitForTimeout(1500);
     ok(tag, 'LF 框裡換站後返回：回上一站', await p.evaluate(() => !document.getElementById('lfShell').hidden && /\/sr\/a\.html/.test(document.querySelector('#lfShell iframe').contentWindow.location.pathname)), p.url().slice(0, 100));
 
+    // K. LF 框裡預載左右兩站、滑真的頁面（2026-12-01 Henry 定案）：預載不加瀏覽紀錄、背後的框保持全尺寸；
+    //    拖的是真的頁面，放手就換過去、不出現站卡；舊站留在背後，返回鍵直接換回、不重新載入；🏠 關框時一起清掉
+    await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);
+    await p.evaluate(() => { const a = document.createElement('a'); a.id = 'gh'; a.href = '/sr/'; a.textContent = 'sr'; document.body.prepend(a); });
+    await tap('#gh'); await p.waitForTimeout(1200);
+    const live = await p.evaluate(async () => {
+      const sh = document.getElementById('lfShell'), O = location.origin, h0 = history.length, wait = ms => new Promise(r => setTimeout(r, ms));
+      window.lfShellPreload([O + '/ya/', O + '/']); await wait(2600);
+      const fr = [...sh.querySelectorAll('iframe')], hid = fr.filter(f => getComputedStyle(f).visibility === 'hidden');
+      const r = { preloaded: fr.length, hidden: hid.length, sized: hid.every(f => f.getBoundingClientRect().width > 100), histSame: history.length === h0, ready: window.lfShellReady(O + '/ya/') };
+      const srFrame = fr.find(f => /\/sr\/$/.test(f.contentWindow.location.pathname));
+      window.lfShellDrag(O + '/ya/', -120, 'move'); await wait(50);
+      const ya = fr.find(f => /\/ya\/$/.test(f.contentWindow.location.pathname));
+      r.dragBoth = getComputedStyle(ya).visibility === 'visible' && /-120/.test(srFrame.style.transform);
+      window.lfShellDrag(O + '/ya/', -120, 'commit'); await wait(400);
+      r.switched = !ya.style.transform && getComputedStyle(srFrame).visibility === 'hidden' && /ya/.test(decodeURIComponent(location.search)) && history.length === h0 + 1;
+      r.noCard = !ya.contentDocument.getElementById('clc-site-enter');
+      return r;
+    });
+    ok(tag, 'LF 框裡預載：背後兩站、全尺寸藏著、不加瀏覽紀錄、載好可滑', live.preloaded === 3 && live.hidden === 2 && live.sized && live.histSame && live.ready, JSON.stringify(live));
+    ok(tag, 'LF 框裡滑真的頁面：兩頁一起動、放手換過去、沒有站卡', live.dragBoth && live.switched && live.noCard, JSON.stringify(live));
+    await p.goBack(); await p.waitForTimeout(300);
+    ok(tag, 'LF 框裡滑過去後返回：直接換回背後的上一站（不重新載入）', await p.evaluate(() => { const sh = document.getElementById('lfShell'), v = [...sh.querySelectorAll('iframe')].filter(f => getComputedStyle(f).visibility !== 'hidden'); return v.length === 1 && /\/sr\/$/.test(v[0].contentWindow.location.pathname) && !sh.classList.contains('lf-loading'); }));
+    await p.goBack(); await p.waitForTimeout(600);
+    ok(tag, 'LF 框裡預載：關框時背後的框一起清掉', await p.evaluate(() => document.getElementById('lfShell').hidden && document.querySelectorAll('#lfShell iframe').length === 1));
+
     // J. 一般開頁（不是換站）的經文等待維持原樣（霧化、會出現）
     await p.goto(H + '/sr/w.html'); await p.waitForTimeout(300);
     ok(tag, '一般開頁：經文等待照舊（霧化）', await p.evaluate(() => { const b = document.getElementById('clc-sso-busy'); return !!b && /blur/.test(b.style.backdropFilter || b.style.webkitBackdropFilter); }));

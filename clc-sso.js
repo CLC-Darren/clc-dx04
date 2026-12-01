@@ -465,7 +465,11 @@
       }
       visual.layer.remove(); visual = null;
     }
+    // LF 框裡、左右的站已經在背後載好：拖的是真的頁面（LF 外殼移動兩個框），這一頁不畫站卡（2026-12-01 Henry 定案）
+    const urlFor = dx => withEntry(routes[(currentSite() + (dx < 0 ? 1 : 2)) % routes.length]);
+    const liveReady = url => { try { return inShell() && typeof parent.lfShellReady === 'function' && parent.lfShellReady(url); } catch (_) { return false; } };
     function cancel() {
+      if (gesture && gesture.live) { try { parent.lfShellDrag(gesture.live, 0, 'cancel'); } catch (_) {} }
       gesture = null;
       if (!visual || navigating) return;
       const state = visual;
@@ -484,12 +488,13 @@
       const edge = Math.max(16, innerWidth * .05); // 只留很窄的邊給系統返回手勢
       if (t.clientX < edge || t.clientX > innerWidth - edge) return;
       if (t.clientY <= (document.getElementById('clc-header')?.getBoundingClientRect().bottom || 0)) return;
-      gesture = { id:t.identifier, x:t.clientX, y:t.clientY, at:performance.now(), horizontal:false, dx:0 };
+      gesture = { id:t.identifier, x:t.clientX, y:t.clientY, sx:t.screenX, screen:inShell(), at:performance.now(), horizontal:false, dx:0, live:null };
     }, { passive:true });
     document.addEventListener('touchmove', e => {
       if (!gesture) return;
       if (e.touches.length !== 1 || !canSwipe()) { cancel(); return; }
-      const t = e.touches[0], dx = t.clientX - gesture.x, dy = t.clientY - gesture.y;
+      // 在 LF 框裡用螢幕座標：框本身會跟著手指移動，框裡的座標不準
+      const t = e.touches[0], dx = gesture.screen ? t.screenX - gesture.sx : t.clientX - gesture.x, dy = t.clientY - gesture.y;
       if (t.identifier !== gesture.id) { cancel(); return; }
       if (!gesture.horizontal) {
         if (Math.abs(dy) > 22 && Math.abs(dy) > Math.abs(dx) * 1.2) { cancel(); return; } // 明顯在上下捲動才放棄
@@ -498,6 +503,13 @@
       }
       gesture.dx = dx;
       if (e.cancelable) e.preventDefault();
+      const url = urlFor(dx);
+      if (liveReady(url) || gesture.live === url) {
+        if (visual) restore();
+        gesture.live = url;
+        try { if (parent.lfShellDrag(url, dx, 'move')) return; } catch (_) {}
+        gesture.live = null;
+      } else if (gesture.live) { try { parent.lfShellDrag(gesture.live, 0, 'cancel'); } catch (_) {} gesture.live = null; }
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) draw(dx);
     }, { passive:false });
     document.addEventListener('touchend', () => {
@@ -505,6 +517,11 @@
       const fast = !!g && Math.abs(g.dx) >= 28 && performance.now() - g.at < 320; // 快速一撥也算
       if (!g || !g.horizontal || !canSwipe() || (!fast && Math.abs(g.dx) < Math.max(40, innerWidth * .11))) { cancel(); return; }
       gesture = null;
+      if (g.live) { // 真的頁面：LF 外殼換過去；這一站的站卡等動畫完再存
+        try { parent.lfShellDrag(g.live, g.dx, 'commit'); } catch (_) {}
+        setTimeout(() => { if (snap()) snap().save(currentSite()); }, 400);
+        return;
+      }
       commit(g.dx);
     }, { passive:true });
     // 換站（2026-12-01 Henry 定案）：滑動 → 快照＋霧化＋經文等待 → 新站全部好（含背景影片）才淡出一次，中間不換層、不閃。
@@ -512,6 +529,10 @@
     //  直接開（不在框裡）：一定要換頁，所以把已經霧化的小圖片帶給新頁，新頁第一個畫面就貼上同一張（clc-site-enter.js）。
     const inShell = () => { try { const f = window.frameElement; return !!(f && f.parentElement && f.parentElement.id === 'lfShell' && typeof parent.lfShellSwap === 'function'); } catch (_) { return false; } };
     function commit(dx) { // dx < 0：往右邊的站（下一站）；dx > 0：往左邊的站（上一站）
+      const live = urlFor(dx);
+      if (liveReady(live)) { // 電腦版箭頭／鍵盤：背後載好了就直接滑過去
+        try { if (parent.lfShellDrag(live, dx < 0 ? -1 : 1, 'commit')) { setTimeout(() => { if (snap()) snap().save(currentSite()); }, 400); return; } } catch (_) {}
+      }
       makeVisual(dx);
       if (snap()) snap().save(currentSite()); // 這一站目前的站卡，下次滑回來用
       const shell = inShell();
@@ -585,6 +606,13 @@
     }
     document.addEventListener('touchcancel', cancel, { passive:true });
     window.addEventListener('pageshow', () => { navigating = false; gesture = null; restore(); setViewTransition(false); });
+    // LF 外殼把這一頁換回前面（或藏到背後）時，清掉滑動狀態
+    window.addEventListener('clc-shell-visibility', () => { navigating = false; gesture = null; restore(); setViewTransition(false); });
+    // LF 框裡的首頁：載完、閒下來後請外殼在背後預載左右兩站（滑的時候拖真的頁面）
+    const preload = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => {
+      try { if (isHome() && inShell() && typeof parent.lfShellPreload === 'function') parent.lfShellPreload([1, 2].map(k => withEntry(routes[(currentSite() + k) % routes.length]))); } catch (_) {}
+    }), 1500);
+    if (document.readyState === 'complete') preload(); else window.addEventListener('load', preload, { once:true });
     window.addEventListener('pagehide', saveSelf); // 離開首頁（開 App、換頁）時存下畫面
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSelf(); });
 
