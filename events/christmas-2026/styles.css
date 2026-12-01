@@ -362,16 +362,16 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
   display: block;
   width: 100%;
   height: 100%;
-  background: var(--stat-people-number);
+  background: #a7372a;
   clip-path: polygon(30% 0, 70% 0, 70% 62%, 100% 62%, 50% 100%, 0 62%, 30% 62%);
 }
 #openCountFromHero[data-count-guide] .count-link-arrow {
   display: block;
-  animation: count-guide-pulse 1.15s ease-in-out infinite alternate;
+  animation: count-guide-pulse 1.65s ease-in-out infinite;
 }
 @keyframes count-guide-pulse {
-  from { opacity: .45; transform: translate(-50%, -12px) scale(.9); }
-  to { opacity: 1; transform: translateX(-50%) scale(1.12); }
+  0%, 36%, 72%, 100% { opacity: .88; transform: translate(-50%, -5px); }
+  18%, 54% { opacity: 1; transform: translateX(-50%); }
 }
 @media (prefers-reduced-motion: reduce) {
   #openCountFromHero[data-count-guide] .count-link-arrow { animation: none; }
