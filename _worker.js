@@ -39,7 +39,7 @@ async function proxy(request, site, url) {
   const headers = new Headers(request.headers);
   headers.delete('host');
   const rewriteManifest = request.method === 'GET' && site.rest === '/manifest.json' &&
-    (site.key === 'ya' || site.key === 'sr');
+    (site.key === 'ya' || site.key === 'sr' || site.key === 'lf');
   if (rewriteManifest) {
     headers.delete('if-none-match');
     headers.delete('if-modified-since');
@@ -56,7 +56,9 @@ async function proxy(request, site, url) {
   // 保留已安裝 LF 的根 id，避免 YA／SR 被當成同一個 App 的品牌更新。
   if (rewriteManifest && upstream.ok) {
     const manifest = await upstream.json();
-    return Response.json({ ...manifest, id: site.prefix + '/' }, {
+    // LF 在 DX04 網域底下只管 /lf/：原本 scope "../" 會蓋到整個網域，Android 會把 DX 的網址交給 LF App 開（2026-12-01 DX 跳回 LF）
+    const scope = site.key === 'lf' ? { scope: site.prefix + '/' } : {};
+    return Response.json({ ...manifest, id: site.prefix + '/', ...scope }, {
       headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' }
     });
   }
