@@ -30,7 +30,7 @@
   .dk-app-menu, .dk-app-menu.dk-menu-out { animation:none; transition:none; }
 }
 .dk-danger { color:#B5483D !important; }
-/* 首頁 App 對話框：沿用「修改 App」的尺寸與操作列，各站以主題變數提供顏色。 */
+/* 首頁 App 對話框：沿用「編輯 App」的尺寸與操作列，各站以主題變數提供顏色。 */
 dialog.dk-confirm {
   --dk-dialog-surface:var(--surface, #fff);
   --dk-dialog-text:var(--text, #0f172a);
