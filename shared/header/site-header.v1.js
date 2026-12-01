@@ -37,12 +37,13 @@ window.CLC_HEADER_SITE = window.CLC_HEADER.site || window.CLC_SITE_KEY || 'site'
 window.CLC_SITE_KEY = window.CLC_HEADER_SITE;
 
 // 是否被嵌入在 iframe 內（跨網域存取 window.top 會丟例外，視為已嵌入）。
-// 例外：開在 LinFamily 外殼（clc-dx04/lf/ 的 #lfShell 框）裡時，這頁就是使用者眼前的整頁，header 照常顯示。
+// 例外：開在 LinFamily 外殼（clc-dx04/lf/ 的 #lfShell 框）或換站軌道（/sites/ 的 #clcTrack）裡時，這頁就是使用者眼前的整頁，header 照常顯示。
 window.CLC_EMBEDDED = (function () {
   try {
     if (window.self === window.top) return false;
     var f = window.frameElement;
-    return !(f && f.parentElement && f.parentElement.id === 'lfShell');
+    // 換站軌道（DX /sites/，#clcTrack）裡的三站也是使用者眼前的整頁（2026-12-01 修：YA、SR header 不見）
+    return !(f && ((f.parentElement && f.parentElement.id === 'lfShell') || (f.closest && f.closest('#clcTrack'))));
   } catch (e) { return true; }
 })();
 if (window.CLC_EMBEDDED) document.documentElement.classList.add('clc-embedded');
