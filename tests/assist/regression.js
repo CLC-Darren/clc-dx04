@@ -172,6 +172,10 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
       r.frames = t.querySelectorAll('iframe').length; r.on = t.classList.contains('on'); r.native = getComputedStyle(t).scrollSnapType.includes('mandatory') && getComputedStyle(t).overflowX === 'auto';
       t.scrollLeft = t.clientWidth * 2; t.dispatchEvent(new Event('scroll')); t.dispatchEvent(new Event('scrollend')); await wait(600);
       r.site = CLCTrack.current(); r.url = location.search; r.hist = history.length === h0; r.centered = Math.abs(t.scrollLeft - t.clientWidth) < 2;
+      // 軌道裡的站要顯示 header（site-header.v1.js 的 CLC_EMBEDDED 必須是 false；2026-12-01 曾讓 YA、SR header 不見）
+      const src = await (await fetch('/shared/header/site-header.v1.js')).text();
+      const iife = /window\.CLC_EMBEDDED = (\(function \(\) \{[\s\S]*?\}\)\(\));/.exec(src)[1];
+      r.header = CLCTrack.frame('dx').contentWindow.eval(iife) === false;
       CLCTrack.frame('dx').contentWindow.isSuperuser = true;
       CLCTrack.frame('dx').contentWindow.location.href = '/sr/a.html'; await wait(1200);
       r.locked = !t.classList.contains('on');
@@ -181,6 +185,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     ok(tag, '換站軌道：能換站的人才打開左右滑、才載旁邊兩站；原生捲動', !tr.on0 && tr.frames0 === 1 && tr.on && tr.frames === 3 && tr.native, JSON.stringify(tr));
     ok(tag, '換站軌道：滑到下一站、回到中間、網址換站、不加瀏覽紀錄', tr.site === 'dx' && /site=dx/.test(tr.url) && tr.hist && tr.centered, JSON.stringify(tr));
     ok(tag, '換站軌道：開了 App（離開首頁）就不能左右滑', tr.locked, JSON.stringify(tr));
+    ok(tag, '換站軌道：框裡的站照常顯示 header（不當成被嵌入）', tr.header, JSON.stringify(tr));
     // L. 直接開首頁（能換站的人）：手機換到軌道、記下記號；電腦不換（用邊緣箭頭）。LF 裡開這三站：手機開軌道（帶 LF 入口）
     await p.goto(H + '/');
     await p.evaluate(() => { localStorage.removeItem('clc_track_ok'); window.isSuperuser = true; const s = document.createElement('script'); s.src = '/clc-sso.js?v=t'; s.dataset.clcSite = 'dx'; document.head.appendChild(s); });
