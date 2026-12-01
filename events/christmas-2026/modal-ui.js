@@ -18,7 +18,7 @@
     });
   };
   setup('mealDialog','mealDialogClose',['openMealFromHero','openMealFromShowcase','openMealFromWorkstreams']);
-  setup('countDialog','countDialogClose',['openCountFromHero','openCountFromSection']);
+  setup('countDialog','countDialogClose',['openCountFromHero']);
   let toastTimeout;
   window.addEventListener('clc:meal-saved',e=>{
     const el=byId('toast');

@@ -676,6 +676,15 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      if (url.pathname === '/xmas-photo') {
+        return Response.redirect(new URL('/events/christmas-2026/#decor-upload', url), 302);
+      }
+      if (url.pathname === '/xmas-count') {
+        return Response.redirect(new URL('/events/christmas-2026/#openCountFromHero', url), 302);
+      }
+    }
+
     if (url.pathname === '/api/site-info') return handleSiteInfo(request, ctx);
     if (url.pathname === '/api/site-card') return handleSiteCard(request, env);
     if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);

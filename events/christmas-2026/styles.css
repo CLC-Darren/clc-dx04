@@ -336,15 +336,26 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 
 #mealNameField[hidden],#mealPriceFields[hidden],#mealReporterWrap[hidden]{display:none}
 
-html:has(#openCountFromSection:target) { scroll-behavior: auto; }
-#openCountFromSection:target {
-  scroll-margin-top: 24px;
-  animation: count-link-highlight 7s linear both;
+[data-admin-activity][hidden] { display: none; }
+@media (max-width: 640px) {
+  .mobile-nav { grid-template-columns: repeat(3, 1fr); }
+  .mobile-nav:has([data-admin-activity]:not([hidden])) { grid-template-columns: repeat(4, 1fr); }
 }
-@keyframes count-link-highlight {
-  0%, 85% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px #a53843; }
-  100% { box-shadow: 0 0 0 3px #fff0, 0 0 0 7px #a5384300; }
+
+#openCountFromHero { position: relative; }
+#openCountFromHero .count-link-arrow {
+  display: none;
+  position: absolute;
+  top: -0.9em;
+  left: -0.38em;
+  z-index: 1;
+  margin: 0;
+  color: #fff3bb;
+  font-size: 58px;
+  line-height: 1;
+  text-shadow: 0 2px 5px #14291c;
+  pointer-events: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  #openCountFromSection:target { animation-timing-function: steps(1, end); }
-}
+#openCountFromHero:target .count-link-arrow,
+#openCountFromHero:has(.count-link-arrow:target) .count-link-arrow { display: block; }
+html:has(#openCountFromHero:target, .count-link-arrow:target) { scroll-behavior: auto; }

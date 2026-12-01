@@ -10,7 +10,7 @@
   <link rel="icon" href="assets/favicon-32.png?v=20261111" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261201-count-link2">
+  <link rel="stylesheet" href="styles.css?v=20261201-hero-count">
 </head>
 <body>
   <a class="skip-link" href="#overview">跳至主要內容</a>
@@ -20,7 +20,7 @@
       <a href="#timeline">活動時間</a>
       <a href="#workstreams">工作進度</a>
       <a href="#attendees">新人人數</a>
-      <a href="#activity">修改紀錄</a>
+      <a href="#activity" data-admin-activity hidden>修改紀錄</a>
     </nav>
     <div class="header-actions">
       <button id="installAppButton" class="install-app-button" type="button" aria-label="建立桌面捷徑">＋ 建立桌面捷徑</button>
@@ -45,7 +45,7 @@
       <div class="container hero-content">
         <div class="eyebrow"><span class="eyebrow-rule"></span> 2026 CLC SPECIAL CHRISTMAS</div>
         <h1>THE WAY<span class="hero-subtitle">CLC 特別聖誕季 新人接待</span></h1>
-        <div class="hero-live-panel" aria-label="聖誕季即時新人回報">
+        <div id="attendees" class="hero-live-panel" aria-label="聖誕季即時新人回報">
           <div class="hero-live-figure">
             <div class="hero-live-label"><span class="hero-live-dot" aria-hidden="true"></span> NEW FRIENDS · 即時統計</div>
             <div class="hero-live-total"><strong id="heroPeople" aria-live="polite">—</strong><span>位已回報新朋友</span></div>
@@ -53,7 +53,7 @@
             <div class="hero-live-branches" id="heroCountBreakdown" aria-label="各分堂回報統計"></div>
           </div>
           <div class="hero-quick-actions">
-            <button id="openCountFromHero" class="hero-action-primary" type="button">＋ 回報新人人數 <span aria-hidden="true">↗</span></button>
+            <button id="openCountFromHero" class="hero-action-primary" type="button">＋ 回報新人人數 <span aria-hidden="true">↗</span><span id="openCountFromSection" class="count-link-arrow" aria-hidden="true">↘</span></button>
             <a class="hero-action-outline" href="#meals-showcase">查看各分堂餐點 <span aria-hidden="true">↘</span></a>
           </div>
         </div>
@@ -154,24 +154,12 @@
         <p id="receptionChecklistStatus" role="status"></p>
       </section>
     </section>
-    <section id="attendees" class="count-section section-pad">
-      <div class="container">
-        <div class="section-heading"><div><span class="kicker">NEW FRIENDS</span><h2>新人人數明細</h2></div><button id="openCountFromSection" class="meals-cta" type="button">＋ 回報人數 ↗</button></div>
-        <div class="count-layout count-layout-summary">
-          <div class="count-summary">
-            <div class="summary-head"><span>REPORT OVERVIEW</span><b id="countReportTotal">0 人</b></div>
-            <div id="countRows" class="count-rows" hidden></div>
-            <p class="summary-note">請勿在備註欄填入新朋友姓名、電話、住址等個人資料。本表只統計數量。</p>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section id="activity" class="container section-pad">
+    <section id="activity" class="container section-pad" data-admin-activity hidden>
       <div class="section-heading"><div><span class="kicker">LATEST UPDATES</span><h2>最新填報與提交紀錄</h2></div><p>管理者可刪除錯誤資料。</p></div>
       <div class="activity-grid"><div><h3 class="small-title">各工作項目最新填報</h3><div id="pendingList" class="activity-list"></div></div><div><h3 class="small-title">最近提交紀錄</h3><div id="logList" class="activity-list"></div></div></div>
     </section>
   </main>
-  <nav class="mobile-nav" aria-label="手機快速導覽"><a href="#timeline">四週行程</a><a href="#workstreams">工作進度</a><a href="#attendees">新人回報</a><a href="#activity">提交紀錄</a></nav>
+  <nav class="mobile-nav" aria-label="手機快速導覽"><a href="#timeline">四週行程</a><a href="#workstreams">工作進度</a><a href="#attendees">新人回報</a><a href="#activity" data-admin-activity hidden>提交紀錄</a></nav>
   <footer class="footer"><div class="container footer-inner"><div class="footer-name">THE WAY <span>2026 CHRISTMAS</span></div><div>CHANGE LIFE CHURCH · CLC PROJECT CENTER</div><a href="#overview">回到最上方 ↑</a></div></footer>
   <dialog id="mealDialog" class="submission-dialog meal-submission-dialog" aria-labelledby="mealDialogTitle">
     <div class="submission-dialog-head"><div><span class="kicker">CHRISTMAS HOSPITALITY</span><h2 id="mealDialogTitle">分堂餐點提案</h2><p id="mealDialogSubtitle">首次填寫直接公開</p></div><button id="mealDialogClose" class="submission-dialog-close" type="button" aria-label="關閉上傳視窗">×</button></div>
@@ -248,9 +236,9 @@
   </dialog>
   <dialog id="installHelpDialog" class="install-help-dialog" aria-labelledby="installHelpTitle"><div class="install-help-header"><h2 id="installHelpTitle">建立桌面捷徑</h2><button id="installHelpClose" type="button" aria-label="關閉說明">×</button></div><p id="installHelpText"></p><button type="button" id="installHelpDone" class="primary-btn">知道了</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261121-report-form"></script>
+  <script type="module" src="app.js?v=20261201-hero-count"></script>
   <script type="module" src="meal-public.js?v=20261201-decor"></script>
-  <script defer src="modal-ui.js?v=20261111"></script>
+  <script defer src="modal-ui.js?v=20261201-hero-count"></script>
   <script defer src="pwa.js?v=20261111-shortcut-v2"></script>
   <script defer src="https://clc-dx04.pages.dev/lf-back.js?v=20" data-home="https://clc-dx04.pages.dev/lf/"></script>
   <script defer src="https://clc-dx04.pages.dev/lf/js/lf-menu.js?v=3"></script>
