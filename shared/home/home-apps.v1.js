@@ -415,7 +415,7 @@
     editingId = id;
     if (id) addPos = null;
     const hasMenu = !!(app && Array.isArray(app.menu) && app.menu.length);
-    $('title').textContent = app ? '修改 App' : '新增 App';
+    $('title').textContent = app ? '編輯 App' : '新增 App';
     $('url').value = app ? (app.url || '') : '';
     $('url').readOnly = hasMenu;
     modeField?.parentElement.remove();
