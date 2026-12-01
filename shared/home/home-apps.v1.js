@@ -3,7 +3,7 @@
  * - 清單存在 Firestore system_config/home_apps（所有人可讀、Admin 可寫），本機另存快取讓畫面先出來。
  * - 格子邏輯（長按晃動、拖到空格、互換、「−」移除、「＋」新增、點圖示修改）在 shared/home/clc-slot-grid.v1.js。
  * - 只有 Superuser 可以編輯；最少 6 格，中間可以留空格。
- * - 新增／修改 App 同 LinFamily：網址 → 名稱 → 圖示，自動抓取；抓不到就用字母圖示。圖示也可填 emoji 或圖片網址。
+ * - 新增／編輯 App 同 LinFamily：網址 → 名稱 → 圖示，自動抓取；抓不到就用字母圖示。圖示也可填 emoji 或圖片網址。
  * - App 名稱用大字（SR 原本的大小），最多兩行，可用 Shift＋Enter 指定換行。
  * 用法：<nav id="homeApps" data-site="ya"></nav>，在 header.js、clc-slot-grid.v1.js 之後載入本檔。載入前可設：
  *   window.CLC_HOME_APPS_DEFAULT  = [{ id, name, icon, url }]  // Firestore 尚未存過時的預設清單
@@ -11,6 +11,8 @@
  *   window.CLC_HOME_APPS_SOON     = ['members']                // 選填：訪客看得到但點了顯示「尚未開放」的 App id
  */
 (function () {
+  // 對話框避開鍵盤（平板不會自動上推）：YA、SR 等用這支的站自動載入共用 dialog-keyboard
+  if (!window.__clcDialogKb && document.currentScript) { const s = document.createElement('script'); s.src = new URL('../dialog/dialog-keyboard.v1.js?v=2', document.currentScript.src).href; document.head.appendChild(s); }
   const grid = document.getElementById('homeApps');
   if (!grid) return;
   const SITE = grid.dataset.site || 'site';
@@ -370,7 +372,7 @@
     try { await persist(withPos().filter(a => a.id !== id)); }
     catch (err) { console.warn('圖示移除失敗', err); alert(errorText(err)); }
   }
-  // ---------- 新增／修改 App（同 LinFamily）：網址 → 名稱 → 圖示 ----------
+  // ---------- 新增／編輯 App（同 LinFamily）：網址 → 名稱 → 圖示 ----------
   // 貼上網址後由 DX04 的 /api/site-info 自動抓名稱、圖示；使用者改過的值不會被覆蓋；抓不到圖示就用字母圖示。
   const SITE_INFO = 'https://clc-dx04.pages.dev/api/site-info?url=';
   const dialog = document.createElement('dialog');

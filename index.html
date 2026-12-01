@@ -18,7 +18,7 @@
   <script src="/shared/desktop/dashboard-todos.v1.js?v=1"></script>
   <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
   <script src="/shared/upload/clc-icon-upload.v1.js?v=1"></script>
-  <script src="/shared/dialog/dialog-keyboard.v1.js?v=1"></script><!-- 對話框避開鍵盤（平板） -->
+  <script src="/shared/dialog/dialog-keyboard.v1.js?v=2"></script><!-- 對話框避開鍵盤（平板） -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <script src="clc-site-enter.js?v=20261201k"></script>
@@ -828,7 +828,7 @@
     <section id="dxUtility" aria-label="Utility" hidden></section>
   </main>
 
-  <!-- 新增／修改 App（同 LinFamily）：網址 → 名稱 → 圖示（僅 Superuser） -->
+  <!-- 新增／編輯 App（同 LinFamily）：網址 → 名稱 → 圖示（僅 Superuser） -->
   <dialog id="appDialog" class="app-dialog rounded-3xl p-0 w-[min(92vw,420px)] bg-white dark:bg-[#161924] text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-white/10">
     <form id="appForm" class="p-6 flex flex-col gap-4" novalidate>
       <h2 id="appTitle" class="text-xl font-extrabold text-slate-900 dark:text-white">新增 App</h2>
@@ -1243,7 +1243,7 @@
         return { url, name: host || url, icon: '', embeddable: false };
       }
 
-      // ---------- 新增／修改 App（同 LinFamily）：網址 → 名稱 → 圖示 ----------
+      // ---------- 新增／編輯 App（同 LinFamily）：網址 → 名稱 → 圖示 ----------
       // 貼上網址後自動抓名稱、圖示、能否內嵌；使用者改過的值不會被自動抓取覆蓋；抓不到圖示就用字母圖示。
       const form = find('appForm');
       const fName = find('appName');

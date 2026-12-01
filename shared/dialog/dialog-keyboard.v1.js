@@ -1,7 +1,7 @@
 /* 對話框避開螢幕鍵盤（共用：LF、DX…）
  * 手機會自動把對話框推到鍵盤上方，但 Android 平板等不會，卡片下半部被鍵盤蓋住。
- * 做法（同 Android adjustResize）：鍵盤打開時，把最上層的 <dialog open> 放進「看得到的區域」
- * （visualViewport）：頂端對齊、最大高度＝可見高度，內部捲動，並把正在輸入的欄位捲進畫面。
+ * 做法（同 Android adjustResize／Material 對話框）：鍵盤打開時，把最上層的 <dialog open> 放進「看得到的區域」
+ * （visualViewport）並在其中置中；放不下才貼上緣、內部捲動，並把正在輸入的欄位捲進畫面。
  * 鍵盤收起就恢復原本置中。只要載入即可，不用設定。
  */
 (function () {
@@ -24,11 +24,12 @@
     if (!d || !kb || getComputedStyle(d).position !== 'fixed') { if (cur) { reset(cur); cur = null; } return; }
     cur = d;
     const h = Math.max(160, vv.height - GAP * 2);
-    d.style.setProperty('top', (vv.offsetTop + GAP) + 'px', 'important');
     d.style.setProperty('bottom', 'auto', 'important');
     d.style.setProperty('margin', '0 auto', 'important');
     d.style.setProperty('max-height', h + 'px', 'important');
     d.style.setProperty('box-sizing', 'border-box', 'important');
+    const top = Math.max(GAP, (vv.height - d.offsetHeight) / 2); // 鍵盤上方的可見區置中
+    d.style.setProperty('top', (vv.offsetTop + top) + 'px', 'important');
     const f = document.activeElement;
     if (f && d.contains(f) && f.scrollIntoView) f.scrollIntoView({ block: 'nearest' });
   }

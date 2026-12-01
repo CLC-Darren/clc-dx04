@@ -15,7 +15,7 @@
 | `search/fuzzy-search.v1.js` | 模糊搜尋（`match()` 會回比對原因；`pinyin` 參數可改用 pinyin-pro，SR Serve 姓名用；完全／開頭／包含／打錯字／同音字／台灣口音／部分字），規則同 YA 歌詞搜尋；瀏覽器、Worker、Node 都能用（用法寫在 js 檔頭） | v1（音樂播放器、SR Serve 姓名；網址 `?v=2`） |
 | `search/voice-input.v1.js` | 語音輸入（`CLCVoice.attach({button, input, onState, messages})`，以 SR Serve 版為底） | v1（YA 歌詞頁、SR Serve） |
 | `home/clc-slot-grid.v1.js` | 首頁 App 格子（長按晃動、拖曳、互換、＋／−；`onManage`、`dragIcon`、`reserveEmptyRow`、`addOnClick`…；各站舊 `js/clc-slot-grid.js` 留轉接） | v1（YA、SR；LF 只用 `clcSlotGridNormalize`） |
-| `home/home-apps.v1.js` | 首頁 App 格子（清單在 Firestore `system_config/home_apps`；新增／修改 App、`minRole`、大字名稱最多兩行、訪客「尚未開放」）。SR 版為底；各站只設 `CLC_HOME_APPS_DEFAULT`、`CLC_HOME_APPS_ADDITION`、`CLC_HOME_APPS_SOON`，舊 `js/home-apps.js` 留轉接。回歸：`node tests/home/home-pages.test.js` | v1（YA、SR） |
+| `home/home-apps.v1.js` | 首頁 App 格子（清單在 Firestore `system_config/home_apps`；新增／編輯 App、`minRole`、大字名稱最多兩行、訪客「尚未開放」）。SR 版為底；各站只設 `CLC_HOME_APPS_DEFAULT`、`CLC_HOME_APPS_ADDITION`、`CLC_HOME_APPS_SOON`，舊 `js/home-apps.js` 留轉接。回歸：`node tests/home/home-pages.test.js` | v1（YA、SR） |
 | `admin-shell/admin-shell.v1.js` `.css` | YA/SR 後台外框（手機「‹ 返回」、滑出面板；`AdminShell.navTo/navBack/onShow`），舊 `js/admin-shell.*` 留轉接 | v1（YA、SR） |
 | `home/home-appearance.v1.js` | 首頁背景影片＋編輯面板（YA 版為底；各站 `js/home-appearance.js` 只設 `CLC_HOME_APPEARANCE={folder,overlayOpacity,maxOpacity,maxDuration,allowUndecodable,prepend,cacheKey}`；CSS 仍在各站） | v1（YA、SR） |
 | `widgets/music/` | YouTube 音樂播放器：吸附把手（`music-dock`；交給小助理鈕打開時用 `anchor` 參數，不建把手）、清單資料（`music-lists`，存哪裡由各站傳入）、播放器畫面（`music-player` `.css`）；`test.html` 是測試頁（用法寫在 js 檔頭） | v1（LF） |
