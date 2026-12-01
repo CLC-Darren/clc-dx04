@@ -184,7 +184,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     // L. 直接開 DX 首頁：請瀏覽器在背後預先轉譯左右兩站（Chrome Speculation Rules；測試環境開著 DevTools 不會真的轉譯，只檢查規則）
     await p.goto(H + '/');
     await p.evaluate(() => { window.isSuperuser = true; const s = document.createElement('script'); s.src = '/clc-sso.js?v=t'; s.dataset.clcSite = 'dx'; document.head.appendChild(s); });
-    await p.waitForTimeout(4500);
+    await p.waitForTimeout(9000); // 首頁閒下來後再等 4 秒才轉譯（先讓這一頁忙完，滑動才不會卡）
     const rules = await p.evaluate(() => { const s = document.getElementById('clc-site-prerender'); try { return JSON.parse(s.textContent).prerender[0].urls.map(u => new URL(u).pathname).join(','); } catch (_) { return ''; } });
     ok(tag, '直接開 DX 首頁：預先轉譯 YA、SR 首頁', rules === '/ya/,/sr/', rules);
 

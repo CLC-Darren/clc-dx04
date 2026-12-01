@@ -14,40 +14,72 @@
   }
   const firstColor = bgi => { const m = /(rgba?\([^)]*\)|#[0-9a-f]{3,8})/i.exec(bgi || ''); return m && visible(m[1]) ? m[1] : ''; };
 
-  function paint() {
+  // 圓角：computed 值可能是百分比（例如 26% / 22%），要換成 px
+  const radius = (v, r) => { const t = String(v || '').split(' ')[0], n = parseFloat(t) || 0; return /%$/.test(t) ? Math.min(r.width, r.height) * n / 100 : n; };
+  const masked = cs => (cs.maskImage && cs.maskImage !== 'none') || (cs.webkitMaskImage && cs.webkitMaskImage !== 'none');
+  // 畫面有捲動過就不存：站卡要是「打開時」的樣子（從頂端），不然進站時 App 格子會上下跳一格（2026-12-01 Henry 回報）
+  function scrolled() {
+    if ((window.scrollY || 0) > 2) return true;
+    const H = innerHeight;
+    for (const el of document.body.querySelectorAll('main, section, div')) {
+      if (el.scrollTop > 2 && el.clientHeight > H * .4 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return true;
+    }
+    return false;
+  }
+
+  function paint(noImages) {
     const W = innerWidth, H = innerHeight, bg = pageBg();
     const c = document.createElement('canvas'); c.width = Math.round(W * K); c.height = Math.round(H * K);
     const g = c.getContext('2d'); g.scale(K, K);
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     const offX = document.body.getBoundingClientRect().left; // 滑動中 body 被移動過：扣回來
     const sameOrigin = src => /^(data:|blob:)/.test(src) || (() => { try { return new URL(src, location.href).origin === location.origin; } catch (_) { return false; } })();
-    const path = (r, rad) => { g.beginPath(); if (g.roundRect) g.roundRect(r.left - offX, r.top, r.width, r.height, rad || 0); else g.rect(r.left - offX, r.top, r.width, r.height); };
-    const range = document.createRange();
-    let chars = 0;
+    const path = (r, rad) => { g.beginPath(); if (g.roundRect) g.roundRect(r.left - offX, r.top, r.width, r.height, Math.max(0, rad || 0)); else g.rect(r.left - offX, r.top, r.width, r.height); };
+    // 先收集，再照「疊放順序」畫：z-index 是負的（背景影片、黑色遮罩那一層）先畫，才不會蓋在內容上面把整張變黑（YA 首頁）；
+    // 透明度要乘上外層的（外層透明 0 的整塊不畫）
+    const info = new Map(); // el → { a: 累計透明度, back: 是否在負 z-index 那層 }
+    const infoOf = el => {
+      if (!el || el === document.body || el === document.documentElement) return { a: 1, back: false };
+      let v = info.get(el); if (v) return v;
+      const cs = getComputedStyle(el), up = infoOf(el.parentElement);
+      const z = parseInt(cs.zIndex, 10);
+      v = { a: up.a * (cs.opacity === '' ? 1 : +cs.opacity), back: up.back || (cs.position !== 'static' && z < 0), cs };
+      info.set(el, v); return v;
+    };
+    const items = [];
     const all = document.body.querySelectorAll('*');
     for (let n = 0; n < all.length && n < 4000; n++) {
       const el = all[n];
       if (el.closest(DROP) || el.closest('svg') && el.tagName.toLowerCase() !== 'svg') continue;
       const r = el.getBoundingClientRect();
       if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H || r.right - offX < 0 || r.left - offX > W) continue;
-      const cs = getComputedStyle(el);
-      if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity === 0) continue;
-      const alpha = Math.max(.05, +cs.opacity || 1);
+      const v = infoOf(el), cs = v.cs;
+      if (cs.visibility === 'hidden' || cs.display === 'none' || v.a < .02) continue;
+      items.push({ el, r, cs, a: v.a, back: v.back });
+    }
+    items.sort((x, y) => (y.back ? 1 : 0) - (x.back ? 1 : 0)); // 穩定排序：負 z-index 的先畫，其餘照原本順序
+    const range = document.createRange();
+    let chars = 0;
+    for (const { el, r, cs, a } of items) {
+      const alpha = Math.max(.05, a);
       g.globalAlpha = alpha;
-      const rad = parseFloat(cs.borderTopLeftRadius) || 0;
+      // App 圖示常用遮罩（mask，例如 SR 的圓角方形）而不是 border-radius：當成圓角方形
+      let rad = radius(cs.borderTopLeftRadius, r);
+      if (!rad && masked(cs)) rad = Math.min(r.width, r.height) * .23;
       const fill = visible(cs.backgroundColor) ? cs.backgroundColor : firstColor(cs.backgroundImage);
       if (fill) { g.fillStyle = fill; path(r, rad); g.fill(); }
       const bw = parseFloat(cs.borderTopWidth) || 0;
       if (bw && cs.borderTopStyle !== 'none' && visible(cs.borderTopColor)) { g.strokeStyle = cs.borderTopColor; g.lineWidth = bw; path(r, rad); g.stroke(); }
       const tag = el.tagName;
       if (tag === 'IMG' && el.complete && el.naturalWidth) {
-        // 圓角常常設在外層（overflow:hidden 的方塊），照最近一層有圓角的外框裁切
+        // 圓角常常設在外層（overflow:hidden 的方塊，或遮罩），照最近一層有圓角的外框裁切
         let cr = r, crad = rad;
         for (let p = el.parentElement, k = 0; !crad && p && k < 4; p = p.parentElement, k++) {
-          const pc = getComputedStyle(p), pr = parseFloat(pc.borderTopLeftRadius) || 0;
-          if (pr && pc.overflow !== 'visible') { cr = p.getBoundingClientRect(); crad = pr; }
+          const pc = getComputedStyle(p), pb = p.getBoundingClientRect();
+          const pr = radius(pc.borderTopLeftRadius, pb) || (masked(pc) ? Math.min(pb.width, pb.height) * .23 : 0);
+          if (pr && (pc.overflow !== 'visible' || masked(pc))) { cr = pb; crad = pr; }
         }
-        if (sameOrigin(el.currentSrc || el.src)) { g.save(); path(cr, crad); g.clip(); g.drawImage(el, r.left - offX, r.top, r.width, r.height); g.restore(); }
+        if (!noImages && sameOrigin(el.currentSrc || el.src)) { g.save(); path(cr, crad); g.clip(); g.drawImage(el, r.left - offX, r.top, r.width, r.height); g.restore(); }
         else { g.fillStyle = 'rgba(128,128,128,.5)'; path(cr, crad); g.fill(); } // 外部圖片不能畫進來：同形狀的色塊
       } else if (tag.toLowerCase() === 'svg') { g.globalAlpha = alpha * .6; g.fillStyle = cs.color; path(r, Math.min(r.width, r.height) / 4); g.fill(); }
       // 文字：用原本的字型、顏色畫出來（一行一行／一個字一個字照實際位置）
@@ -79,14 +111,18 @@
     o.fillStyle = bg; o.fillRect(0, 0, out.width, out.height);
     o.filter = `blur(${BLUR}px)`; o.drawImage(c, -BLUR * 2, -BLUR * 2, out.width + BLUR * 4, out.height + BLUR * 4);
     o.filter = 'none'; o.fillStyle = DIM; o.fillRect(0, 0, out.width, out.height);
-    return { img: out.toDataURL('image/jpeg', .72), bg };
+    let img = '';
+    try { img = out.toDataURL('image/jpeg', .72); } catch (_) { return noImages ? null : paint(true); } // 有圖片讓畫布不能輸出：不畫圖片再試一次
+    return { img, bg };
   }
 
   // i：0 DX、1 YA、2 SR。滑動中 body 被移動過也沒關係（paint 會扣回來）。
   function save(i) {
     try {
       if (!window.CLCSiteEnter) return;
+      if (scrolled()) return; // 捲動過：保留上一張（頂端的樣子）
       const p = paint();
+      if (!p) return;
       window.CLCSiteEnter.putCard(i, { w: innerWidth, h: innerHeight, bg: p.bg, img: p.img, at: Date.now() });
       upload(i, p);
     } catch (_) {} // 畫到外部圖片等：這次不存

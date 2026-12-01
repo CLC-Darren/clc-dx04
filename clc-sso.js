@@ -391,7 +391,7 @@
   function installSiteSwipe() {
     if (framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201d'; s.async = true; document.head.appendChild(s);
+      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201e'; s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     const dirtyForms = new Set();
@@ -610,9 +610,17 @@
     window.addEventListener('clc-shell-visibility', () => { navigating = false; gesture = null; restore(); setViewTransition(false); });
     // LF 框裡的首頁：載完、閒下來後請外殼在背後預載左右兩站（滑的時候拖真的頁面）
     // 只有能左右滑的人（isSuperuser，登入後才確定）才預載；每秒再看一次，最多 20 秒
-    let preTries = 0;
+    let preTries = 0, prerenderLater = false;
+    // 首頁讀完、穩定後先存一張站卡（不用等離開才存；LF 背後預載的框也會有），頁面還在讀資料就晚點再試
+    let saveTries = 0;
+    function settledSave() {
+      const vw = window.clcVerseWait;
+      if ((vw && vw.pending && vw.pending() > 0) || document.documentElement.classList.contains('clc-site-entering')) { if (++saveTries <= 10) setTimeout(settledSave, 1500); return; }
+      saveSelf();
+    }
     function preloadNow() {
       if (!isHome()) return;
+      if (!preTries) setTimeout(settledSave, 1500);
       if (!window.isSuperuser) { if (++preTries <= 20) setTimeout(preloadNow, 1000); return; }
       const urls = [1, 2].map(k => withEntry(routes[(currentSite() + k) % routes.length]));
       try { if (inShell() && typeof parent.lfShellPreload === 'function') { parent.lfShellPreload(urls); return; } } catch (_) {}
@@ -620,6 +628,7 @@
       // 還沒轉譯好或瀏覽器不支援，就照常換頁＋站卡（2026-12-01 Henry 定案）
       try {
         if (window.top !== window || document.getElementById('clc-site-prerender')) return;
+        if (!prerenderLater) { prerenderLater = true; setTimeout(preloadNow, 4000); return; } // 再晚 4 秒：先讓這一頁自己忙完，背後轉譯才不會讓滑動卡
         if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'))) return;
         if (navigator.connection && navigator.connection.saveData) return;
         const sr = document.createElement('script');
