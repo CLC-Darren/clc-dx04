@@ -9,7 +9,8 @@ const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const slotMeta={
  'jiangcui-sunday':['江翠','主日'],'jiangcui-youth':['江翠','青、晚崇'],
  'xinzhuang-sunday':['新莊','主日'],'xinzhuang-youth':['新莊','青崇'],
- 'linkou-sunday':['林口','主日'],'linkou-youth':['林口','青崇']
+ 'linkou-sunday':['林口','主日'],'linkou-youth':['林口','青崇'],
+ 'decor-jiangcui':['江翠'],'decor-linkou':['林口'],'decor-xinzhuang':['新莊']
 };
 const groups=[
  {id:'jc-sun',name:'江翠主日',slots:['jiangcui-sunday']},
@@ -19,6 +20,8 @@ const groups=[
  {id:'lk-sun',name:'林口主日',slots:['linkou-sunday']},
  {id:'lk-youth',name:'林口青崇',slots:['linkou-youth']}
 ];
+const decorGroups=['decor-jiangcui','decor-linkou','decor-xinzhuang'].map(id=>({id,name:slotMeta[id][0],slots:[id]}));
+const isDecor=slot=>slot?.startsWith('decor-');
 const MAX_PHOTOS=20, MAX_TOTAL_CHARS=760000;
 const isPhoto=x=>typeof x==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x)&&x.length<=140000;
 const money=n=>'NT$ '+Number(n||0).toLocaleString('zh-TW');
@@ -29,7 +32,7 @@ const slotRef=id=>doc(state.db,'christmas2026','main','mealSlots',id);
 const settingsRef=()=>doc(state.db,'christmas2026','main','mealSettings','review');
 const requestRef=id=>doc(state.db,'christmas2026','main','mealChangeRequests',id);
 function shortStatus(s,error=false){const el=$('publicMealMessage');el.textContent=s;el.classList.toggle('error',error)}
-function getSlotId(branch,service){if(branch==='江翠'&&(service==='青崇'||service==='晚崇'))service='青、晚崇';return Object.keys(slotMeta).find(id=>slotMeta[id][0]===branch&&slotMeta[id][1]===service)||null}
+function getSlotId(branch,service){if(branch==='江翠'&&(service==='青崇'||service==='晚崇'))service='青、晚崇';return Object.keys(slotMeta).find(id=>!isDecor(id)&&slotMeta[id][0]===branch&&slotMeta[id][1]===service)||null}
 function groupSlot(group){return state.activeTabs.get(group.id)||group.slots[0]}
 function newest(items){return items.sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))[0]||null}
 function effective(slot){return state.slots.get(slot)||state.legacy.get(slot)||null}
@@ -44,22 +47,23 @@ let mealShare=sharedPhoto('meal');
 function mealPhoto(slot,src){
  return {kind:'meal',album:slot,src};
 }
+const decorPhotoTitle=slot=>slotMeta[slot].join('／')+'布置';
 function coverView(group,slot,item){const images=imagesFor(item),pos=state.positions.get(slot)||0,idx=pos%Math.max(images.length,1);
- if(!images.length)return `<button type="button" class="meal-card-empty" data-edit-slot="${slot}"><span>＋</span><strong>尚未填寫餐點</strong><small>點擊開始填寫</small></button>`;
+ if(!images.length)return `<button type="button" class="meal-card-empty" data-edit-slot="${slot}"><span>＋</span><strong>${isDecor(slot)?'尚未上傳布置照片':'尚未填寫餐點'}</strong><small>${isDecor(slot)?'點擊上傳':'點擊開始填寫'}</small></button>`;
  return `<div class="meal-card-photo-wrap ${images.length>1?'meal-photo-stack':''}">
- <button class="meal-card-cover" type="button" data-open-gallery="${slot}" aria-label="打開${escapeHTML(group.name)}餐點相簿"><img src="${escapeHTML(images[idx])}" alt="${escapeHTML(item.mealName)} 第 ${idx+1} 張照片"><span class="meal-card-photo-counter">${idx+1} / ${images.length}</span><span class="meal-card-photo-open">點開查看全部照片 ↗</span></button>
+ <button class="meal-card-cover" type="button" data-open-gallery="${slot}" aria-label="打開${escapeHTML(group.name)}${isDecor(slot)?'布置':'餐點'}相簿"><img src="${escapeHTML(images[idx])}" alt="${escapeHTML(item.mealName||decorPhotoTitle(slot))} 第 ${idx+1} 張照片"><span class="meal-card-photo-counter">${idx+1} / ${images.length}</span><span class="meal-card-photo-open">點開查看全部照片 ↗</span></button>
  ${images.length>1?`<button class="meal-card-arrow meal-card-arrow-prev" type="button" data-slide="${slot}" data-step="-1" aria-label="上一張">‹</button><button class="meal-card-arrow meal-card-arrow-next" type="button" data-slide="${slot}" data-step="1" aria-label="下一張">›</button>`:''}
  </div><photo-reactions-bar class="photo-social" data-meal-photo-social="${slot}" hidden></photo-reactions-bar>`;
 }
 function groupHTML(g){const slot=groupSlot(g),item=effective(slot),tabs=g.slots.length>1?`<div class="meal-card-tabs">${g.slots.map(s=>`<button type="button" data-select-slot="${s}" data-group="${g.id}" class="${s===slot?'active':''}">${escapeHTML(slotMeta[s][1])}${state.admin&&pendingFor(s).length?'<i class="meal-tab-dot" aria-label="待審核"></i>':''}</button>`).join('')}</div>`:'';
  const pendingCount=state.admin?pendingFor(slot).length:0;
  return `<article class="public-meal-card meal-category-card" data-category="${g.id}">
- <div class="meal-card-head"><div><small>BRANCH HOSPITALITY</small><h3>${escapeHTML(g.name)}</h3></div><span class="meal-card-badge ${item?'ready':'empty'}">${item?'已填寫':'待填寫'}</span></div>
+ <div class="meal-card-head"><div>${isDecor(slot)?'':'<small>BRANCH HOSPITALITY</small>'}<h3>${escapeHTML(g.name)}</h3></div><span class="meal-card-badge ${item?'ready':'empty'}">${item?'已填寫':'待填寫'}</span></div>
  ${tabs}${coverView(g,slot,item)}
- <div class="meal-card-details">${item?`<h4>${escapeHTML(item.mealName)}</h4><div class="meal-card-prices"><span>每套 ${money(item.unitPrice)}</span><strong>總預算 ${money(item.totalBudget)}</strong></div>${item.note?`<p>${escapeHTML(item.note)}</p>`:''}`:'<p class="meal-card-placeholder">請點擊「填寫餐點」上傳圖片與預算。</p>'}</div>
+ <div class="meal-card-details">${isDecor(slot)?(item?.note?`<p>${escapeHTML(item.note)}</p>`:''):item?`<h4>${escapeHTML(item.mealName)}</h4><div class="meal-card-prices"><span>每套 ${money(item.unitPrice)}</span><strong>總預算 ${money(item.totalBudget)}</strong></div>${item.note?`<p>${escapeHTML(item.note)}</p>`:''}`:'<p class="meal-card-placeholder">請點擊「填寫餐點」上傳圖片與預算。</p>'}</div>
  <div class="meal-card-footer">
   <div class="meal-card-edit-actions">
-   <button class="meal-card-edit" type="button" data-edit-slot="${slot}">${item?'編輯餐點':'＋ 填寫餐點'}</button>
+   <button class="meal-card-edit" type="button" data-edit-slot="${slot}">${isDecor(slot)?(item?'編輯照片':'＋ 上傳照片'):(item?'編輯餐點':'＋ 填寫餐點')}</button>
    ${state.admin&&item?`<button class="meal-card-delete" type="button" data-delete-slot="${slot}">刪除</button>`:''}
   </div>
   ${state.admin?`<button type="button" class="meal-card-review" data-review-slot="${slot}"${pendingCount?'':' disabled'}>${pendingCount?'<span class="meal-review-dot"></span>':''} 審核${pendingCount?' '+pendingCount:''}</button>`:''}
@@ -69,7 +73,11 @@ function groupHTML(g){const slot=groupSlot(g),item=effective(slot),tabs=g.slots.
 }
 let suppressGalleryClickUntil=0;
 function slide(slot,step){const images=imagesFor(effective(slot));if(images.length<2)return;state.positions.set(slot,((state.positions.get(slot)||0)+step+images.length)%images.length);renderCards()}
-function renderCards(){const root=$('featuredMeals');if(!root)return;root.innerHTML=groups.map(groupHTML).join('');
+function renderCards(){
+ renderGrid($('featuredMeals'),groups);
+ renderGrid($('featuredDecor'),decorGroups);
+}
+function renderGrid(root,entries){root.innerHTML=entries.map(groupHTML).join('');
  
  root.querySelectorAll('[data-meal-photo-social]').forEach(element=>{
   const slot=element.dataset.mealPhotoSocial,item=effective(slot),images=imagesFor(item);
@@ -140,7 +148,7 @@ async function prepareImageList(){const target=Math.min(95000,Math.floor(MAX_TOT
  let result=[];for(let i=0;i<state.images.length;i++){const photo=state.images[i];result.push(photo.length<=target?photo:await resizeImage(photo,target))}
  if(result.reduce((n,x)=>n+x.length,0)>MAX_TOTAL_CHARS)throw Error('照片總量過大，請減少張數');return result;
 }
-function renderPreviews(){const box=$('mealPhotoPreviews');box.innerHTML=state.images.map((src,i)=>`<div class="meal-upload-thumb"><img src="${escapeHTML(src)}" alt="餐點照片第 ${i+1} 張"><button type="button" class="meal-upload-remove" data-remove-photo="${i}" aria-label="移除第 ${i+1} 張">×</button>${i===0?'<span class="meal-cover-label">封面</span>':''}</div>`).join('');
+function renderPreviews(){const box=$('mealPhotoPreviews');box.innerHTML=state.images.map((src,i)=>`<div class="meal-upload-thumb"><img src="${escapeHTML(src)}" alt="照片第 ${i+1} 張"><button type="button" class="meal-upload-remove" data-remove-photo="${i}" aria-label="移除第 ${i+1} 張">×</button>${i===0?'<span class="meal-cover-label">封面</span>':''}</div>`).join('');
  $('mealPhotoHint').textContent=`已選 ${state.images.length} / ${MAX_PHOTOS} 張 · 支援多選與拖曳`;
  box.querySelectorAll('[data-remove-photo]').forEach(b=>b.addEventListener('click',()=>{state.images.splice(Number(b.dataset.removePhoto),1);renderPreviews();saveDraft()}));
 }
@@ -192,11 +200,14 @@ function renderEditorMode(){
  const manual=state.editing&&!state.autoApprove;
  $('mealSubmissionMode').textContent=manual?'修改須審核':'立即公開';
  $('mealDialogSubtitle').textContent=manual?'管理者核准後會更新首頁。':'免登入，送出後直接公開。';
- $('mealReporterWrap').hidden=!manual;
+ $('mealReporterWrap').hidden=!manual||isDecor(state.currentSlot);
  $('submitPublicMeals').textContent=manual?'送出修改申請':'送出並公開';
 }
-async function openEditor(slot){if(!slotMeta[slot])return;state.currentSlot=slot;const existing=effective(slot);state.editing=!!existing;
- $('mealDialogTitle').textContent=`${slotMeta[slot].join('／')}｜${existing?'修改餐點':'首次填寫'}`;
+async function openEditor(slot){if(!slotMeta[slot]||state.busy||state.processing)return;state.currentSlot=slot;const existing=effective(slot);state.editing=!!existing;
+ const decor=isDecor(slot);
+ $('mealNameField').hidden=decor;
+ $('mealPriceFields').hidden=decor;
+ $('mealDialogTitle').textContent=`${slotMeta[slot].join('／')}｜${decor?'整體氛圍布置':existing?'修改餐點':'首次填寫'}`;
  $('mealSelectedService').textContent=slotMeta[slot].join('／');
  renderEditorMode();
  form.reset();photoStatus('');const d=readDraft(slot)||{};
@@ -235,12 +246,17 @@ photoInput.addEventListener('change',async()=>{
 dropZone.addEventListener('drop',e=>addFiles(Array.from(e.dataTransfer?.files||[])));
 form.addEventListener('input',saveDraft);
 function readForm(){if(!state.currentSlot)throw Error('請先選擇分堂場次');const mealName=$('mealName').value.trim(),unitPrice=Number($('mealUnit').value),totalBudget=Number($('mealBudget').value),note=$('mealNote').value.trim();
+ if(isDecor(state.currentSlot)){
+  if(!state.images.length)throw Error('請至少上傳一張照片');
+  return {note};
+ }
  if(!mealName)throw Error('請填寫餐點名稱');if($('mealUnit').value===''||$('mealBudget').value==='')throw Error('請填寫每套單價與總預算');
  if(!Number.isInteger(unitPrice)||unitPrice<0||unitPrice>100000||!Number.isInteger(totalBudget)||totalBudget<0||totalBudget>5000000)throw Error('金額格式不正確');
- if(!state.images.length)throw Error('請至少上傳一張餐點照片');return {mealName,unitPrice,totalBudget,note};
+ if(!state.images.length)throw Error('請至少上傳一張餐點照片');
+ return {mealName,unitPrice,totalBudget,note};
 }
 async function submitRevision(slot,data){
- const change={...data,slotId:slot,reporter:$('mealReporter').value.trim(),status:'pending',submittedAt:serverTimestamp()};
+ const change={...data,slotId:slot,reporter:isDecor(slot)?'':$('mealReporter').value.trim(),status:'pending',submittedAt:serverTimestamp()};
  const requests=collection(state.db,'christmas2026','main','mealChangeRequests');
  if(state.settingsError)return (await addDoc(requests,change)).id;
  const proposal=doc(requests);
@@ -259,15 +275,15 @@ async function submitRevision(slot,data){
 form.addEventListener('submit',async e=>{e.preventDefault();if(state.busy||state.processing||!state.db)return;let record;try{record=readForm()}catch(err){shortStatus(err.message,true);return}
  const slot=state.currentSlot,existing=effective(slot);state.busy=true;$('submitPublicMeals').disabled=true;
  try{shortStatus('正在壓縮照片並送出…');const images=await prepareImageList();const data={...record,imageData:images[0],images};
- if(!existing){try{await setDoc(slotRef(slot),{...data,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});shortStatus('首次餐點已直接公開！');clearDraft(slot);dialog.close();renderCards()}
-  catch(e){if(e.code==='permission-denied'){shortStatus('這個場次剛剛已有其他人完成首次填寫，請關閉後重新開啟修改；資料未被覆蓋。',true)}else throw e} }
- else{const proposalId=await submitRevision(slot,data);clearDraft(slot);dialog.close();if(!proposalId){showToast('餐點修改已公開。');return}shortStatus('修改已提交，待管理者審核。',false);showToast(sent?'修改申請已提交，已通知管理者。':'修改申請已保存，請提醒管理者查看紅點。')}
+ if(!existing){try{await setDoc(slotRef(slot),{...data,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});showToast(isDecor(slot)?'布置照片已公開。':'首次餐點已直接公開！');clearDraft(slot);dialog.close();renderCards()}
+  catch(e){if(e.code==='permission-denied'){shortStatus(isDecor(slot)?'無法上傳。請重新開啟表單再試一次。':'這個場次剛剛已有其他人完成首次填寫，請關閉後重新開啟修改；資料未被覆蓋。',true)}else throw e} }
+ else{const proposalId=await submitRevision(slot,data);clearDraft(slot);dialog.close();if(!proposalId){showToast(isDecor(slot)?'布置照片已更新。':'餐點修改已公開。');return}shortStatus('修改已提交，待管理者審核。',false);showToast('修改申請已保存，請提醒管理者查看紅點。')}
  }catch(err){console.error('meal save error',err);shortStatus('送出失敗：'+(err.code||err.message||'請稍後再試'),true)}finally{state.busy=false;$('submitPublicMeals').disabled=false}
 });
 $('mealDialogClose').addEventListener('click',()=>dialog.close());
 function showToast(msg){const t=$('toast');if(!t)return;t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5200)}
 async function openGallery(slot,index=state.positions.get(slot)||0){const item=effective(slot);if(!item)return;state.gallerySlot=slot;state.selectedGallery=imagesFor(item);state.galleryIndex=index;
- $('mealGalleryTitle').textContent=slotMeta[slot].join('／')+' · '+item.mealName;
+ $('mealGalleryTitle').textContent=isDecor(slot)?decorPhotoTitle(slot):slotMeta[slot].join('／')+' · '+item.mealName;
  drawGallery();if(!gallery.open)gallery.showModal();
  if(item.legacy&&Number(item.photoCount||1)>1&&state.selectedGallery.length<Number(item.photoCount||1)){
   try{const snap=await getDocs(imgCol(item.id));if(state.gallerySlot!==slot||!gallery.open)return;
@@ -290,7 +306,7 @@ document.addEventListener('keydown',e=>{if(!gallery.open)return;if(e.key==='Arro
 let touchX=null;$('mealGalleryImage').addEventListener('touchstart',e=>{touchX=e.changedTouches[0]?.clientX??null},{passive:true});$('mealGalleryImage').addEventListener('touchend',e=>{if(touchX==null)return;const d=e.changedTouches[0].clientX-touchX;touchX=null;if(Math.abs(d)>45)moveGallery(d<0?1:-1)},{passive:true});
 async function deleteEntry(slot){
  if(!state.admin||!state.db||state.busy)return;
- if(!confirm(`確定刪除「${slotMeta[slot].join('／')}」的正式餐點與舊版紀錄？此動作無法復原。`))return;
+ if(!confirm(`確定刪除「${slotMeta[slot].join('／')}」的${isDecor(slot)?'布置照片':'正式餐點與舊版紀錄'}？此動作無法復原。`))return;
  state.busy=true;
  try{
   const batch=writeBatch(state.db);if(state.slots.has(slot))batch.delete(slotRef(slot));
@@ -308,16 +324,16 @@ function openReview(slot){if(!state.admin||!slotMeta[slot])return;state.reviewSl
  $('mealReviewTitle').textContent=slotMeta[slot].join('／')+'｜待審核';drawReview();if(!reviewDialog.open)reviewDialog.showModal();}
 function drawReview(){const list=pendingFor(state.reviewSlot);
  const root=$('mealReviewList');if(!list.length){root.innerHTML='<p class="meal-review-empty">目前沒有待審核的修改。</p>';return}
- root.innerHTML=list.map(p=>{const old=effective(p.slotId);const changed=[['餐點名稱',old?.mealName,p.mealName],['每套單價',old?.unitPrice,p.unitPrice],['總預算',old?.totalBudget,p.totalBudget],['備註',old?.note,p.note],['照片張數',imagesFor(old).length,p.images?.length||0]];
+ root.innerHTML=list.map(p=>{const old=effective(p.slotId);const changed=[...(isDecor(p.slotId)?[]:[['餐點名稱',old?.mealName,p.mealName],['每套單價',old?.unitPrice,p.unitPrice],['總預算',old?.totalBudget,p.totalBudget]]),['備註',old?.note,p.note],['照片張數',imagesFor(old).length,p.images?.length||0]];
  const diff=changed.filter(([k,a,b])=>String(a??'')!==String(b??'')).map(([k,a,b])=>`<div class="meal-review-diff"><b>${k}</b><span>${escapeHTML(a??'未填')}</span><strong>→ ${escapeHTML(b??'無')}</strong></div>`).join('')||'<p>資料內容未改動，請確認照片是否有變更。</p>';
- return `<article class="meal-review-record" data-review-id="${escapeHTML(p.id)}"><header><strong>${escapeHTML(slotMeta[p.slotId]?.join('／')||p.slotId)}</strong><small>填報人：${escapeHTML(p.reporter||'未署名')}</small></header>${p.images?.length?`<img class="meal-review-cover" src="${escapeHTML(p.images[0])}" alt="修改提案的餐點照片">`:''}<div>${diff}</div><div class="meal-review-actions"><button type="button" class="primary-btn" data-approve="${escapeHTML(p.id)}">核准並公開</button><button type="button" class="secondary-btn" data-reject="${escapeHTML(p.id)}">退回</button></div></article>`}).join('');
+ return `<article class="meal-review-record" data-review-id="${escapeHTML(p.id)}"><header><strong>${escapeHTML(slotMeta[p.slotId]?.join('／')||p.slotId)}</strong><small>填報人：${escapeHTML(p.reporter||'未署名')}</small></header>${p.images?.length?`<img class="meal-review-cover" src="${escapeHTML(p.images[0])}" alt="修改提案的照片">`:''}<div>${diff}</div><div class="meal-review-actions"><button type="button" class="primary-btn" data-approve="${escapeHTML(p.id)}">核准並公開</button><button type="button" class="secondary-btn" data-reject="${escapeHTML(p.id)}">退回</button></div></article>`}).join('');
  root.querySelectorAll('[data-approve]').forEach(b=>b.addEventListener('click',()=>decide(b.dataset.approve,true)));
  root.querySelectorAll('[data-reject]').forEach(b=>b.addEventListener('click',()=>decide(b.dataset.reject,false)));
 }
 async function decide(id,approve){if(!state.admin||!state.db||state.busy)return;const p=state.requests.get(id);if(!p||p.status!=='pending')return;
  if(!approve&&!confirm('確定退回這份修改？'))return;
  state.busy=true;
- try{const batch=writeBatch(state.db);if(approve){const existing=state.slots.get(p.slotId);const docData={mealName:p.mealName,unitPrice:p.unitPrice,totalBudget:p.totalBudget,note:p.note,imageData:p.imageData,images:p.images,createdAt:existing?.createdAt||serverTimestamp(),updatedAt:serverTimestamp(),lastApprovedBy:state.user.email};batch.set(slotRef(p.slotId),docData)}
+ try{const batch=writeBatch(state.db);if(approve){const existing=state.slots.get(p.slotId);const docData={...(isDecor(p.slotId)?{}:{mealName:p.mealName,unitPrice:p.unitPrice,totalBudget:p.totalBudget}),note:p.note,imageData:p.imageData,images:p.images,createdAt:existing?.createdAt||serverTimestamp(),updatedAt:serverTimestamp(),lastApprovedBy:state.user.email};batch.set(slotRef(p.slotId),docData)}
  batch.update(requestRef(id),{status:approve?'approved':'rejected',reviewedAt:serverTimestamp(),reviewedBy:state.user.email});await batch.commit();showToast(approve?'已核准，首頁資料正在更新。':'已退回修改申請。')}
  catch(e){console.error('meal review',e);showToast('操作失敗：'+(e.message||e.code||'未知錯誤'))}
  finally{state.busy=false}

@@ -333,3 +333,5 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 #receptionChecklistTitleInput{min-width:0;flex:1;padding:8px 11px;border:1px solid var(--line);border-radius:8px}
 #receptionChecklistStatus{margin:8px 0 0;font-size:14px;color:#536957}
 #receptionChecklistStatus:empty{display:none}
+
+#mealNameField[hidden],#mealPriceFields[hidden],#mealReporterWrap[hidden]{display:none}
