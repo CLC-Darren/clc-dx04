@@ -159,6 +159,16 @@
       document.body.classList.remove('home-appearance-playing');
     }
 
+    // LF 外殼把這一頁放在背後預載（看不到）時暫停背景影片，換到前面再播，省電（2026-12-01 LF 框裡預載左右兩站）
+    window.addEventListener('clc-shell-visibility', event => {
+      const on = !!(event.detail && event.detail.visible), p = activePlayer;
+      if (!p) return;
+      try {
+        if (p.tagName && p.tagName.toLowerCase() === 'video') { if (on) p.play().catch(() => {}); else p.pause(); }
+        else if (p.contentWindow) p.contentWindow.postMessage(JSON.stringify({ event: 'command', func: on ? 'playVideo' : 'pauseVideo', args: [] }), '*');
+      } catch (_) {}
+    });
+
     function stopVideo() {
       playbackVersion++;
       hideBackground();
@@ -201,6 +211,7 @@
         const showVideo = () => {
           if (shown || version !== playbackVersion) return;
           shown = true; window.removeEventListener('message', onYT);
+          if (window.__clcShellHidden) try { iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'pauseVideo', args: [] }), '*'); } catch (_) {} // 在 LF 背後預載中：先停
           background.dataset.playing = 'true';
           document.body.classList.add('home-appearance-playing');
           setTimeout(pageReady, 250);
