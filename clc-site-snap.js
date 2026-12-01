@@ -88,7 +88,23 @@
       if (!window.CLCSiteEnter) return;
       const p = paint();
       window.CLCSiteEnter.putCard(i, { w: innerWidth, h: innerHeight, bg: p.bg, img: p.img, at: Date.now() });
+      upload(i, p);
     } catch (_) {} // 畫到外部圖片等：這次不存
+  }
+  // YA、SR 的站卡也上傳一份到網站，當作第一次來的人的預設站卡（_worker.js /api/site-card）。只有 Superuser、最多 6 小時一次。
+  function upload(i, p) {
+    if (!i || !window.isSuperuser) return;
+    const form = innerWidth < 768 ? 'phone' : 'desktop', mark = 'clc_card_up_' + i + '_' + form;
+    let tok = null;
+    try {
+      if (Date.now() - (+localStorage.getItem(mark) || 0) < 6 * 3600000) return;
+      const o = JSON.parse(localStorage.getItem('clc_sso_google') || 'null');
+      if (o && o.t && o.exp > Date.now() + 60000) tok = o.t;
+    } catch (_) {}
+    if (!tok) return;
+    try { localStorage.setItem(mark, String(Date.now())); } catch (_) {}
+    fetch('/api/site-card', { method: 'POST', keepalive: p.img.length < 60000, headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ idToken: tok, site: ['dx', 'ya', 'sr'][i], form, img: p.img, bg: p.bg }) }).catch(() => {});
   }
   function clear() { try { window.CLCSiteEnter && window.CLCSiteEnter.clearCards(); } catch (_) {} }
 

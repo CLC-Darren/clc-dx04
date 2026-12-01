@@ -6,6 +6,7 @@
 # clc-dx04 和 LinFamily 放在同一層（或用 LF_DIR 指定 LinFamily 的位置）
 node tests/assist/regression.js
 node tests/assist/manifest-scope.test.mjs   # LF App 範圍只管 /lf/（不可蓋到 DX）
+node tests/assist/site-card.test.mjs        # 網站預設站卡上傳只收 Superuser
 ```
 
 不用連網：把 clc-dx04.pages.dev 導到本機兩個 repo（/lf/ → LinFamily），電腦和手機（iPhone 13）各跑一次。
@@ -23,6 +24,8 @@ node tests/assist/manifest-scope.test.mjs   # LF App 範圍只管 /lf/（不可�
 | 站卡 | 滑過來第一個畫面就是站卡＋經文、只有一層（沒有另外的暗層、濾鏡）；滑動和進站同一張；直接開首頁有站卡也先貼；離開首頁會畫出霧化圖存起來；沒站卡不蓋；蓋板在時不跳第二層等待 |
 | LF 框裡換站 | 舊框蓋到新站好了才淡出、全程沒有空白；返回回上一站 |
 | LF 框裡預載＋滑真的頁面 | 背後兩站全尺寸藏著、不加瀏覽紀錄；拖的是真的頁面、放手換過去、沒有站卡；返回直接換回背後的上一站；關框一起清掉 |
+| 直接開 DX 預先轉譯 | 首頁閒下來後加 Speculation Rules，預先轉譯左右兩站首頁（測試環境開著 DevTools 不會真的轉譯） |
+| 預設站卡 | 這台沒有站卡時，用網站寫進 HTML 的預設站卡 |
 | 一般開頁 | 經文等待照舊（霧化） |
 | 下拉重新整理 | 手機：框裡頁面捲到頂往下拉，只重載框裡那頁 |
 | 錯誤 | 全程沒有 JS 錯誤 |
@@ -31,6 +34,8 @@ node tests/assist/manifest-scope.test.mjs   # LF App 範圍只管 /lf/（不可�
 - 站卡：每站（DX/YA/SR）一張霧化圖，霧化、壓暗（rgba(9,10,15,.45)）、圓角都畫在圖裡（clc-site-snap.js `paint()`），存在 localStorage `clc_card_<站>`（依寬度各一張）。顯示一律用 clc-site-enter.js 的 `CLCSiteEnter.cover()`：滑動中（clc-sso.js）和新站進來是同一個函式、同一張圖，不另外加暗層或濾鏡。
 - 各站自己負責進站畫面：剛滑過來，或直接開首頁且有站卡，就在第一個畫面貼站卡；全部好了才淡出一次（沒登入時馬上收掉讓登入畫面出來）。登出清掉站卡。
 - LF 框裡預載（2026-12-01 Henry 選定）：首頁閒下來後 clc-sso.js 呼叫 `lfShellPreload`，外殼在背後把左右兩站首頁載好（框保持全尺寸、visibility:hidden、移到畫面外，不可 display:none；建立時就設 src，不加瀏覽紀錄；省數據模式不預載；背景影片收到 `clc-shell-visibility` 暫停）。載好了（`lfShellReady`）滑動就用 `lfShellDrag` 拖真的頁面，不畫站卡；換過去後舊站留在背後，返回鍵直接換回。
+- 直接開（不在 LF 框）：首頁閒下來後 clc-sso.js 加 Speculation Rules，請 Chrome 在背後預先轉譯左右兩站首頁，滑過去瞬間到；沒轉譯好就照常換頁＋站卡。
+- 網站預設站卡：YA、SR 的站卡由 Superuser 裝置上傳（`/api/site-card`，R2 `site-card/`，最多 6 小時一次），轉送首頁時寫進 HTML（`window.CLC_DEFAULT_CARD`）；這台裝置沒有站卡才用。DX 不上傳。
 - LF 框裡還沒載好：不換頁，`lfShellSwap` 在背後另開框載新站，舊框（顯示同一張站卡）蓋到 `lfShellSwapReady` 才淡出。
 - 換站蓋板在時頁面自己的經文等待不跳出來；一般開頁的經文等待照舊。框裡換網址一律 location.replace／reload，不改 iframe.src。
 
