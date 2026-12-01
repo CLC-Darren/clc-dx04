@@ -186,6 +186,17 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     ok(tag, '換站軌道：滑到下一站、回到中間、網址換站、不加瀏覽紀錄', tr.site === 'dx' && /site=dx/.test(tr.url) && tr.hist && tr.centered, JSON.stringify(tr));
     ok(tag, '換站軌道：開了 App（離開首頁）就不能左右滑', tr.locked, JSON.stringify(tr));
     ok(tag, '換站軌道：框裡的站照常顯示 header（不當成被嵌入）', tr.header, JSON.stringify(tr));
+    // header 還沒出來前，那一站不淡入（2026-12-01 Henry：要 header 先出來，不能內容先出）
+    await p.goto(H + '/sites/?site=ya'); await p.waitForTimeout(300);
+    const hd = await p.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), f = CLCTrack.frame('ya'), s = f.parentElement;
+      for (let i = 0; i < 40 && !f.contentDocument.body; i++) await wait(50);
+      const d = f.contentDocument, h = d.createElement('div'); h.id = 'clc-header'; d.body.prepend(h);
+      await wait(1500); const before = s.classList.contains('ready');
+      h.innerHTML = '<div style="height:56px">header</div>'; await wait(1200);
+      return { before, after: s.classList.contains('ready') };
+    });
+    ok(tag, '換站軌道：header 出來前不淡入、出來後才淡入', !hd.before && hd.after, JSON.stringify(hd));
     // L. 直接開首頁（能換站的人）：手機換到軌道、記下記號；電腦不換（用邊緣箭頭）。LF 裡開這三站：手機開軌道（帶 LF 入口）
     await p.goto(H + '/');
     await p.evaluate(() => { localStorage.removeItem('clc_track_ok'); window.isSuperuser = true; const s = document.createElement('script'); s.src = '/clc-sso.js?v=t'; s.dataset.clcSite = 'dx'; document.head.appendChild(s); });
