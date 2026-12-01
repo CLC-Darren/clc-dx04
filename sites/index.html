@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#0f1117">
+<link rel="manifest" href="/manifest.json"><link rel="icon" href="/favicon.svg">
+<title>CLC</title>
+<!-- 換站軌道（2026-12-01 Henry 定案）：DX／YA／SR 三站首頁並排在瀏覽器原生的橫向捲動軌道上（scroll-snap），
+     左右滑是瀏覽器自己在滑（不靠程式搬頁面，手機忙也跟手、不會停在一半、沒有縫）。
+     手機直接開 DX／YA／SR 首頁（能換站的人）會自動換到這頁；LF 裡開這三站也是開這頁。網址一直是 DX 網域，返回不會回 LF。
+     新站還沒好時那一格放它的站卡（最差黑底＋經文），好了淡入一次、拿掉站卡。
+     規則與測試：tests/assist/README.md「換站軌道」。 -->
+<style>
+  html,body{margin:0;height:100%;background:#0f1117;overflow:hidden;overscroll-behavior:none}
+  #clcTrack{display:flex;width:100vw;height:100dvh;overflow-x:hidden;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+  #clcTrack.on{overflow-x:auto}
+  #clcTrack::-webkit-scrollbar{display:none}
+  .slot{position:relative;flex:0 0 100vw;height:100%;scroll-snap-align:center;scroll-snap-stop:always;overflow:hidden;background:#0f1117}
+  .slot > .card{position:absolute !important;inset:0}
+  .slot iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .25s}
+  .slot.ready iframe{opacity:1}
+  #ptr{position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));z-index:3;width:36px;height:36px;margin-left:-18px;border-radius:50%;display:grid;place-items:center;font:700 20px/1 sans-serif;background:#E6E7E9;color:#4E8B7E;box-shadow:0 2px 10px rgba(0,0,0,.18);opacity:0;transform:translateY(-50px);pointer-events:none}
+</style>
+<script src="/verse-wait.js?v=9"></script>
+<script src="/clc-site-enter.js?v=20261201k"></script>
+</head><body>
+<div id="clcTrack"></div>
+<div id="ptr" aria-hidden="true">↻</div>
+<script src="/sites/track.js?v=1"></script>
+</body></html>
