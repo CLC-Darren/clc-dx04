@@ -43,6 +43,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     ok(tag, '?app= 一進來就開框', await p.evaluate(() => !document.getElementById('lfShell').hidden));
     await tap('.cab-main'); await p.waitForTimeout(400);   // 只有 🏠 一個選項時也先展開（一律顯示 PINKY-L）
     ok(tag, '只有一個選項也顯示 PINKY-L 並展開', (await p.$('.cab-main .cab-eve')) && (await items()) === 1);
+    ok(tag, '展開時 PINKY-L 實心、標籤滑出（各裝置一致）', await p.$eval('.cab-main', e => { const c = getComputedStyle(e); return c.opacity === '1' && c.width === '60px'; }));
     await tap('.cab-item >> nth=0'); await p.waitForTimeout(800);
     ok(tag, '?app= 開的框按 🏠 關框', await p.evaluate(() => document.getElementById('lfShell').hidden));
 
