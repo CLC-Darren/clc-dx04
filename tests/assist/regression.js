@@ -101,17 +101,32 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await p.waitForTimeout(800);
     ok(tag, '框裡第一次載入：不跳經文等待、骨架等到讀完', !sawVerse && holding && await p.evaluate(() => !document.getElementById('lfShell').classList.contains('lf-loading')));
     await p.goBack(); await p.waitForTimeout(500);
-    // G. 直接開（不在 LF 框）滑換站進來：第一個畫面就是霧化小圖片＋暗層＋經文，蓋板在時頁面自己的經文等待不跳出來，好了一次淡出
+    // G. 站卡（2026-12-01 Henry 定案）：滑過來的新頁第一個畫面就是同一張站卡（霧化＋壓暗都畫在圖裡，沒有另外的暗層或濾鏡），
+    //    蓋板在時頁面自己的經文等待不跳出來，好了一次淡出；直接開首頁、有站卡也一樣
     const IMG = 'data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=';
-    await p.evaluate(img => { sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), bg: '#0f1117', verse: 2, img })); sessionStorage.setItem('clc_verse_next', '2'); }, IMG);
-    await p.addInitScript(() => { if (!/\/sr\/e\.html/.test(location.pathname)) return; window.__busy = false;
-      new MutationObserver((m, o) => { const c = document.getElementById('clc-site-enter'); if (c && window.__first === undefined) window.__first = { img: /gif/.test(c.style.backgroundImage), veil: [...c.children].some(x => /0\.45/.test(x.style.background)) }; if (c && document.getElementById('clc-sso-busy')) window.__busy = true; }).observe(document, { childList: true, subtree: true }); });
+    await p.goto(H + '/sr/a.html'); await p.waitForTimeout(300);
+    const vw0 = await p.evaluate(() => innerWidth);
+    await p.evaluate(({ img, w }) => { localStorage.setItem('clc_card_sr', JSON.stringify([{ w, h: 800, bg: '#112233', img, at: Date.now() }]));
+      sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), verse: 2 })); sessionStorage.setItem('clc_verse_next', '2'); }, { img: IMG, w: vw0 });
+    await p.addInitScript(() => { if (!/^\/sr\/(e\.html)?$/.test(location.pathname)) return; window.__busy = false;
+      new MutationObserver(() => { const c = document.getElementById('clc-site-enter'); if (c && window.__first === undefined) window.__first = { img: /gif/.test(c.style.backgroundImage), bg: c.style.backgroundColor, layers: c.children.length, filter: c.style.filter || '', verse: !!c.querySelector('[data-v]') }; if (c && document.getElementById('clc-sso-busy')) window.__busy = true; }).observe(document, { childList: true, subtree: true }); });
     await p.goto(H + '/sr/e.html', { waitUntil: 'commit' });
     await p.waitForSelector('#clc-site-enter', { state: 'attached' });
     const first = await p.evaluate(() => window.__first || {});
     await p.waitForTimeout(2500);
-    ok(tag, '直接開換站：第一個畫面就有霧化圖＋暗層', first.img && first.veil, JSON.stringify(first));
-    ok(tag, '直接開換站：蓋板在時不跳第二層等待、好了全部收掉', await p.evaluate(() => !window.__busy && !document.getElementById('clc-site-enter') && !document.getElementById('clc-sso-busy')));
+    ok(tag, '站卡：滑過來第一個畫面就是站卡＋經文，只有一層（沒有另外的暗層、濾鏡）', first.img && first.bg === 'rgb(17, 34, 51)' && first.layers === 1 && first.verse && !first.filter, JSON.stringify(first));
+    ok(tag, '站卡：蓋板在時不跳第二層等待、好了全部收掉', await p.evaluate(() => !window.__busy && !document.getElementById('clc-site-enter') && !document.getElementById('clc-sso-busy')));
+    ok(tag, '站卡：滑動用的畫面和進站的是同一張', await p.evaluate(() => { const a = CLCSiteEnter.cover(2, 2); return /gif/.test(a.style.backgroundImage) && a.style.backgroundColor === 'rgb(17, 34, 51)' && a.children.length === 1; }));
+    await p.goto(H + '/sr/', { waitUntil: 'commit' });
+    await p.waitForSelector('#clc-site-enter', { state: 'attached', timeout: 3000 }).catch(() => {});
+    const home = await p.evaluate(() => window.__first || {});
+    ok(tag, '站卡：直接開首頁也先貼站卡', home.img && home.layers === 1, JSON.stringify(home));
+    await p.waitForTimeout(2000);
+    const painted = await p.evaluate(() => new Promise(r => { const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=t'; s.onload = () => { CLCSiteSnap.save(2); const c = CLCSiteEnter.card(2); r({ jpeg: !!c && /^data:image\/jpeg/.test(c.img), size: c ? c.img.length : 0 }); }; document.head.appendChild(s); }));
+    ok(tag, '站卡：離開首頁時畫出霧化圖、存起來', painted.jpeg && painted.size < 200000, JSON.stringify(painted));
+    await p.evaluate(() => { localStorage.removeItem('clc_card_sr'); });
+    await p.goto(H + '/sr/', { waitUntil: 'commit' }); await p.waitForTimeout(400);
+    ok(tag, '站卡：沒有站卡的直接開首頁不蓋', await p.evaluate(() => !document.getElementById('clc-site-enter')));
 
     // I. LF 框裡換站：不換頁，新站在背後的框載好前舊框一直蓋著（零時差），好了才淡出；返回回上一站
     await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);

@@ -158,6 +158,7 @@
 
   async function logoutAll() {
     try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
+    ['dx', 'ya', 'sr'].forEach(k => { try { localStorage.removeItem('clc_card_' + k); } catch (_) {} }); // 站卡有個人畫面的影子：登出就清掉
     for (const st of [localStorage, sessionStorage]) {
       try {
         Object.keys(st).filter(k => k.indexOf(AUTH_PREFIX) === 0).forEach(k => st.removeItem(k));
@@ -390,7 +391,7 @@
   function installSiteSwipe() {
     if (framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201b'; s.async = true; document.head.appendChild(s);
+      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201c'; s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     const dirtyForms = new Set();
@@ -424,44 +425,13 @@
     }
     const routes = ['/', '/ya/', '/sr/'], labels = ['DX04', 'YA', 'SR'];
     const currentSite = () => /^\/ya(?:\/|$)/.test(location.pathname) ? 1 : /^\/sr(?:\/|$)/.test(location.pathname) ? 2 : 0;
-    // 換站畫面：下一站上次的畫面（clc-site-snap.js 存的假頁面）跟著手指滑進來，放手後蓋上旋轉圖示，
-    // 真的頁面載好後淡入取代（支援跨頁轉場的瀏覽器）。沒存過畫面時，用該站名稱＋底色頂替。
+    // 換站畫面＝下一站的「站卡」（clc-site-enter.js 的 CLCSiteEnter.cover）：霧化圖＋經文卡跟著手指滑進來。
+    // 新站進來時貼的是同一張，所以從滑動到進站畫面不換（2026-12-01 Henry 定案）。沒存過站卡時用底色＋經文。
     const snap = () => window.CLCSiteSnap;
-    const neighbors = () => [(currentSite() + 1) % 3, (currentSite() + 2) % 3];
-    let warmed = false, warmTries = 0, verseIdx = -1, dragCard = null;
-    const SWIPE_DIM = 'rgba(9,10,15,.45)', SWIPE_BLUR = '10px'; // 換站等待的樣子：和 clc-site-enter.js 同一組值
-    // 滑動中的經文卡：只建一次重複用；不用霧面模糊、不在滑動時插入 <style>（每一格都重算會卡）
-    function verseCard() {
-      if (dragCard) return dragCard;
-      const vw = window.clcVerseWait;
-      if (!vw || !vw.build) return null;
-      if (verseIdx < 0) verseIdx = Math.floor(Math.random() * (vw.count || 1));
-      if (!document.getElementById('clc-site-swipe-css')) {
-        const st = document.createElement('style'); st.id = 'clc-site-swipe-css';
-        st.textContent = '@keyframes clcSsoSpin{to{transform:rotate(360deg)}}';
-        document.head.appendChild(st);
-      }
-      const card = vw.build(verseIdx);
-      card.removeAttribute('id'); card.removeAttribute('role'); card.removeAttribute('aria-busy');
-      card.querySelectorAll('style').forEach(n => n.remove());
-      Object.assign(card.style, { position:'absolute', opacity:'1', zIndex:'1', transition:'none', background:SWIPE_DIM, backdropFilter:'none', webkitBackdropFilter:'none' });
-      return (dragCard = card);
-    }
-    if (!window.clcVerseWait) import('/verse-wait.js?v=9').catch(() => {}); // 滑動時要用的經文等待畫面（很小，先載）
-    // 快照只給手機（觸控）用；電腦版用箭頭換站、視窗大小常變，一律黑卡＋經文等待
-    const useShots = !matchMedia('(hover: hover) and (pointer: fine)').matches;
-    function warm() { // 先把左右兩站的假頁面排版好（只做一次），滑的時候才不會空白
-      if (!useShots) return;
-      if (warmed || navigating || !isHome()) return;
-      if (!snap() || !window.isSuperuser) { // 登入權限通常晚一點才確定：每 0.5 秒再試，最多 20 秒
-        if (++warmTries <= 40) setTimeout(warm, 500);
-        return;
-      }
-      warmed = true;
-      neighbors().forEach(i => snap().frame(i));
-    }
+    let verseIdx = -1;
+    if (!window.clcVerseWait) import('/verse-wait.js?v=9').catch(() => {}); // 站卡上的經文（很小，先載）
     function saveSelf() {
-      if (!useShots || !snap() || navigating || visual || !isHome() || !window.isSuperuser || document.documentElement.classList.contains('dx-locked')) return;
+      if (!snap() || navigating || visual || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('clc-site-entering')) return;
       snap().save(currentSite());
     }
     function setParts(t) { visual.parts.forEach(el => { el.style.transform = t; }); }
@@ -470,26 +440,14 @@
       if (visual && visual.next === next) return;
       const prev = visual ? { css:visual.css, overflow:visual.overflow } : null; // 滑到一半改方向：保留 body 原本的樣式
       if (visual) restore(true);
-      const body = document.body, layer = document.createElement('div');
-      const frame = useShots && snap() ? snap().ready(next) : null;
+      const body = document.body;
+      if (verseIdx < 0 && window.clcVerseWait) verseIdx = Math.floor(Math.random() * (window.clcVerseWait.count || 1));
+      const layer = window.CLCSiteEnter ? window.CLCSiteEnter.cover(next, verseIdx) : document.createElement('div');
       layer.id = 'clc-site-transition';
-      layer.setAttribute('aria-hidden', 'true');
-      // 只是底色；假頁面（iframe）疊在下面。還沒排版好的話，好了就補上
-      layer.style.cssText = 'position:fixed;inset:0;z-index:0;pointer-events:none;will-change:transform;' +
-        (frame ? 'background:transparent;' : 'background:#0f1117;'); // 沒有快照：黑卡
-      // 滑進來的同時就看到經文等待（跟新頁同一段經文，新頁接手後畫面不跳）
-      const card = verseCard();
-      if (card) layer.appendChild(card);
-      if (!frame && useShots && snap()) snap().frame(next).then(f => {
-        if (!f || !visual || visual.layer !== layer || visual.frame) return;
-        visual.frame = f; visual.parts.unshift(f);
-        f.style.transition = layer.style.transition; f.style.transform = layer.style.transform; f.style.filter = 'blur(' + SWIPE_BLUR + ')'; f.style.visibility = 'visible';
-        layer.style.background = 'transparent';
-      });
-      visual = { layer, frame, next, parts: frame ? [frame, layer] : [layer], css: prev ? prev.css : { transform:body.style.transform, transition:body.style.transition, position:body.style.position, zIndex:body.style.zIndex, willChange:body.style.willChange }, overflow: prev ? prev.overflow : document.documentElement.style.overflowX };
+      layer.style.position = 'fixed'; layer.style.inset = '0'; layer.style.zIndex = '0'; layer.style.pointerEvents = 'none'; layer.style.willChange = 'transform';
+      if (!window.CLCSiteEnter) layer.style.background = '#0f1117';
+      visual = { layer, next, parts: [layer], css: prev ? prev.css : { transform:body.style.transform, transition:body.style.transition, position:body.style.position, zIndex:body.style.zIndex, willChange:body.style.willChange }, overflow: prev ? prev.overflow : document.documentElement.style.overflowX };
       document.documentElement.appendChild(layer);
-      // 快照一出現就是霧化的（滑進來時就霧化，不是停下來才變；2026-12-01 Henry）
-      if (frame) { frame.style.transition = 'none'; frame.style.filter = 'blur(' + SWIPE_BLUR + ')'; frame.style.visibility = 'visible'; }
       document.documentElement.style.overflowX = 'hidden';
       body.style.position = 'relative'; body.style.zIndex = '1'; body.style.willChange = 'transform'; body.style.transition = 'none';
     }
@@ -505,7 +463,6 @@
         Object.assign(document.body.style, visual.css);
         document.documentElement.style.overflowX = visual.overflow;
       }
-      if (visual.frame) { visual.frame.style.visibility = 'hidden'; visual.frame.style.transition = 'none'; visual.frame.style.transform = ''; visual.frame.style.filter = ''; }
       visual.layer.remove(); visual = null;
     }
     function cancel() {
@@ -523,7 +480,6 @@
       if (navigating) return;
       restore(); gesture = null;
       if (e.touches.length !== 1 || !canSwipe() || blocked(e.target)) return;
-      warm();
       const t = e.touches[0];
       const edge = Math.max(16, innerWidth * .05); // 只留很窄的邊給系統返回手勢
       if (t.clientX < edge || t.clientX > innerWidth - edge) return;
@@ -557,11 +513,9 @@
     const inShell = () => { try { const f = window.frameElement; return !!(f && f.parentElement && f.parentElement.id === 'lfShell' && typeof parent.lfShellSwap === 'function'); } catch (_) { return false; } };
     function commit(dx) { // dx < 0：往右邊的站（下一站）；dx > 0：往左邊的站（上一站）
       makeVisual(dx);
-      if (snap()) snap().save(currentSite(), visual.css, visual.overflow); // 這一站目前的畫面，下次滑回來用
+      if (snap()) snap().save(currentSite()); // 這一站目前的站卡，下次滑回來用
       const shell = inShell();
-      const shot = visual.frame && visual.frame.snap;
-      const enter = { at: Date.now(), bg: shot ? shot.bg : '#0f1117', verse: verseIdx, swap: shell, img: !shell && shot && shot.img || '' };
-      try { sessionStorage.setItem('clc_site_enter', JSON.stringify(enter)); } catch (_) { try { delete enter.img; sessionStorage.setItem('clc_site_enter', JSON.stringify(enter)); } catch (_) {} }
+      try { sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), verse: verseIdx, swap: shell })); } catch (_) {}
       navigating = true;
       const next = visual.next;
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -633,8 +587,6 @@
     window.addEventListener('pageshow', () => { navigating = false; gesture = null; restore(); setViewTransition(false); });
     window.addEventListener('pagehide', saveSelf); // 離開首頁（開 App、換頁）時存下畫面
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSelf(); });
-    const load = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(warm), 2500);
-    if (document.readyState === 'complete') load(); else window.addEventListener('load', load, { once:true });
 
   }
   installSiteSwipe();

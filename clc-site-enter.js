@@ -1,46 +1,67 @@
-// 左右滑換站進來的新頁：在 <head> 同步載入（DX 首頁直接引用，YA／SR 由 _worker.js 插入）。
-// 只有剛從別站滑過來時才作用：先蓋上這一站上次的畫面＋共用經文等待（verse-wait.js）、把真頁面藏起來，
-// 等 App、圖片都長好、畫面穩定了，再淡出蓋板露出真頁面。平常開頁面時什麼都不做。
+// 站卡（2026-12-01 Henry 定案）：每站（DX、YA、SR）一張「霧化＋壓暗＋圓角都已經畫進去」的圖，
+// 滑動中、進站等待用的都是同一張，畫面從頭到尾不換、不變亮變暗。在 <head> 同步載入（DX 首頁直接引用，YA／SR 由 _worker.js 插入）。
+// 圖由各站離開首頁時自己存（clc-site-snap.js），存在 localStorage，第一個畫面就讀得到。
+// 什麼時候蓋：剛從別站滑過來；或直接開首頁且這台裝置有這站的站卡。等頁面全好了才淡出一次。
 (function () {
+  const SITES = ['dx', 'ya', 'sr'];
+  const siteOf = p => /^\/ya(?:\/|$)/.test(p) ? 1 : /^\/sr(?:\/|$)/.test(p) ? 2 : 0;
+  const isHome = p => /^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(p);
+  const key = i => 'clc_card_' + SITES[i];
+  // 同一站可能有手機直、橫、電腦等寬度，各存一張；寬度差 2px 內才用（排版不同的圖會對不上）
+  function card(i) {
+    try {
+      const list = JSON.parse(localStorage.getItem(key(i)) || '[]');
+      return list.find(c => c && c.img && Math.abs(c.w - innerWidth) <= 2) || null;
+    } catch (_) { return null; }
+  }
+  function putCard(i, c) {
+    try {
+      const list = JSON.parse(localStorage.getItem(key(i)) || '[]').filter(x => x && Math.abs(x.w - c.w) > 2);
+      list.unshift(c);
+      localStorage.setItem(key(i), JSON.stringify(list.slice(0, 3)));
+    } catch (_) {}
+  }
+  function clearCards() { SITES.forEach((_, i) => { try { localStorage.removeItem(key(i)); } catch (_) {} }); }
+  // 站卡畫面：圖（沒有就用底色）＋經文卡。滑動（clc-sso.js）和進站都用這一個，所以長得一模一樣。
+  function cover(i, verse) {
+    const c = card(i), el = document.createElement('div');
+    el.setAttribute('aria-hidden', 'true');
+    el.style.cssText = 'position:fixed;inset:0;pointer-events:none;background-color:' + (c && c.bg || '#0f1117') + ';' +
+      (c ? 'background-image:url("' + c.img + '");background-size:100% 100%;' : '');
+    const vw = window.clcVerseWait;
+    if (vw && vw.build) {
+      const v = vw.build(verse);
+      v.removeAttribute('id'); v.removeAttribute('role'); v.removeAttribute('aria-busy');
+      Object.assign(v.style, { position:'absolute', opacity:'1', zIndex:'1', transition:'none', background:'transparent', backdropFilter:'none', webkitBackdropFilter:'none' });
+      el.appendChild(v);
+    }
+    return el;
+  }
+  window.CLCSiteEnter = { card, putCard, clearCards, cover, siteOf, isHome };
+
   let info = null;
   try { info = JSON.parse(sessionStorage.getItem('clc_site_enter') || 'null'); sessionStorage.removeItem('clc_site_enter'); } catch (_) {}
-  // LF 外殼（#lfShell）框裡的頁面就是使用者眼前的整頁，也要蓋快照（不然換站時畫面一塊一塊長出來）
+  // LF 外殼（#lfShell）框裡的頁面就是使用者眼前的整頁
   const inLfShell = () => { try { const f = window.frameElement; return !!(f && f.parentElement && f.parentElement.id === 'lfShell'); } catch (_) { return false; } };
-  if (!info || Date.now() - (info.at || 0) > 15000 || (window.top !== window && !inLfShell())) return;
+  if (window.top !== window && !inLfShell()) return;
+  if (info && Date.now() - (info.at || 0) > 15000) info = null;
+  // 直接開首頁（不在框裡、不是滑過來的）：這台裝置有這站的站卡才蓋
+  if (!info && !(window.top === window && isHome(location.pathname) && card(siteOf(location.pathname)))) return;
+  if (!info) info = { verse: -1 };
   const d = document.documentElement;
   d.classList.add('clc-site-entering');
   const st = document.createElement('style');
   st.id = 'clc-site-enter-css';
   st.textContent = (info.swap ? '' : '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}') +
-    // 真頁面不藏起來，只被蓋板蓋住：藏起來的話背景影片不會開始播，就永遠等不到
+    // 真頁面不藏起來，只被蓋板蓋住：藏起來的話背景影片不會開始播
     '#clc-site-enter{position:fixed;inset:0;z-index:2147483645;pointer-events:none;transition:opacity .3s ease-out;}';
   (document.head || d).appendChild(st);
 
-  // 換站等待的樣子（2026-12-01 Henry 定案）：霧化快照＋暗層＋經文，和 clc-sso.js 滑動時同一組值（SWIPE_DIM）。
-  // 在 LF 框裡（info.swap）：這一頁是在背後載入的新框，舊框還蓋在上面，所以這裡什麼都不畫，只負責判斷「好了沒」再通知 LF。
-  // 直接開：第一個畫面就貼上舊頁帶過來、已經霧化好的小圖片（不用排版，沒有空白的那一下）。
+  // 在 LF 框裡（info.swap）：這一頁是在背後載入的新框，舊框還蓋在上面（顯示同一張站卡），這裡只負責判斷「好了沒」再通知 LF。
   // 這個蓋板在的時候，頁面自己的經文等待不會跳出來（verse-wait.js），整個換站只有這一層。
-  const DIM = 'rgba(9,10,15,.45)';
-  const cover = document.createElement('div');
-  cover.id = 'clc-site-enter';
-  cover.setAttribute('aria-hidden', 'true');
-  let card = null;
-  if (!info.swap) {
-    cover.style.background = info.bg || '#0f1117';
-    if (info.img) { cover.style.backgroundImage = 'url("' + info.img + '")'; cover.style.backgroundSize = '100% 100%'; }
-    const veil = document.createElement('div');
-    veil.style.cssText = 'position:absolute;inset:0;z-index:1;background:' + DIM + ';';
-    cover.appendChild(veil);
-    const vw = window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=9');
-    vw.then(() => {
-      if (card || !cover.isConnected || !window.clcVerseWait || !window.clcVerseWait.build) return;
-      card = window.clcVerseWait.build(info.verse);
-      card.removeAttribute('id'); card.removeAttribute('role'); card.removeAttribute('aria-busy');
-      Object.assign(card.style, { position:'absolute', opacity:'1', zIndex:'2', transition:'none', background:'transparent', backdropFilter:'none', webkitBackdropFilter:'none' });
-      cover.appendChild(card);
-    }, () => {});
-  }
-  d.appendChild(cover);
+  const cover0 = info.swap ? document.createElement('div') : cover(siteOf(location.pathname), info.verse);
+  cover0.id = 'clc-site-enter';
+  d.appendChild(cover0);
   const doneWait = null;
   function startWait() {}
 
@@ -65,15 +86,17 @@
     try { sessionStorage.removeItem('clc_verse_next'); } catch (_) {}
     d.classList.remove('clc-site-entering');
     if (info.swap) { // 通知 LF：新框好了，把蓋在上面的舊框淡出
-      cover.remove(); st.remove();
+      cover0.remove(); st.remove();
       try { parent.lfShellSwapReady(window); } catch (_) {}
       return;
     }
-    cover.style.opacity = '0';
-    setTimeout(() => { cover.remove(); st.remove(); }, 320);
+    cover0.style.opacity = '0';
+    setTimeout(() => { cover0.remove(); st.remove(); }, 320);
   }
   function tick() {
     const now = Date.now();
+    // 登入確定是「沒登入」（DX 鎖著、已不在確認中）：馬上收掉，讓歡迎／登入畫面出來
+    if (d.classList.contains('dx-locked') && !d.classList.contains('dx-auth-pending') && document.readyState !== 'loading') return finish();
     const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 800 && !d.dataset.clcWait && pageWaitDone() && imgsDone() && videosDone() && framesDone();
     if (ok || now - start > 10000) finish(); else setTimeout(tick, 100);
   }
