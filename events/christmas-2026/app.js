@@ -33,7 +33,10 @@ const admin=()=>isAdminUser(state.user);
 const collectionRef=name=>collection(state.db,'christmas2026','main',name);
 const docRef=(name,id)=>doc(state.db,'christmas2026','main',name,id);
 const sortTime=r=>r?.submittedAt?.seconds??r?.createdAt?.seconds??0;
-const sortedUpdates=()=>[...state.updates.entries()].map(([id,v])=>({...v,id})).sort((a,b)=>sortTime(b)-sortTime(a));
+// Voucher notes reuse the admin-protected central update schema without changing work progress.
+const voucherNotePrefix='voucher-note-';
+const isVoucherNote=record=>record.sectionId==='central'&&record.id.startsWith(voucherNotePrefix);
+const sortedUpdates=()=>[...state.updates.entries()].map(([id,v])=>({...v,id})).filter(record=>!isVoucherNote(record)).sort((a,b)=>sortTime(b)-sortTime(a));
 const latestFor=id=>sortedUpdates().find(r=>r.sectionId===id);
 const baseFor=id=>seed.find(s=>s.id===id);
 function getSection(id){const s=baseFor(id);if(!s)return null;const old=state.sections.get(id)||{},latest=latestFor(id);return {...s,...old,...(latest?.fields||{}),lastUpdateId:latest?.id,hasContent:!!latest||!!state.sections.has(id),reporter:latest?.reporter||''}}
@@ -390,6 +393,52 @@ accountMenu.addEventListener('keydown',event=>{
   accountMenu.open=false;
   accountMenu.querySelector('summary').focus();
 });
+const voucherNoteDefault=$('voucherNoteText').textContent;
+const voucherNoteForm=$('voucherNoteForm');
+const voucherNoteInput=$('voucherNoteInput');
+const voucherNoteSave=$('saveVoucherNote');
+const voucherNoteStatus=$('voucherNoteStatus');
+function renderVoucherNote(){
+  const revisions=[...state.updates].map(([id,record])=>({...record,id})).filter(isVoucherNote);
+  revisions.sort((a,b)=>sortTime(b)-sortTime(a)||(b.submittedAt?.nanoseconds??0)-(a.submittedAt?.nanoseconds??0));
+  $('voucherNoteText').textContent=revisions[0]?.fields?.notes??voucherNoteDefault;
+  if(!admin()) voucherNoteForm.hidden=true;
+  $('voucherNoteText').hidden=!voucherNoteForm.hidden;
+  $('editVoucherNote').hidden=!admin()||!voucherNoteForm.hidden;
+}
+function closeVoucherNoteEditor(){
+  voucherNoteForm.hidden=true;
+  voucherNoteStatus.textContent='';
+  renderVoucherNote();
+}
+$('editVoucherNote').addEventListener('click',()=>{
+  if(!admin())return;
+  voucherNoteStatus.textContent='';
+  voucherNoteInput.value=$('voucherNoteText').textContent;
+  voucherNoteForm.hidden=false;
+  renderVoucherNote();
+  voucherNoteInput.focus();
+});
+$('cancelVoucherNote').addEventListener('click',closeVoucherNoteEditor);
+$('voucherNoteDialog').addEventListener('close',closeVoucherNoteEditor);
+voucherNoteForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const notes=voucherNoteInput.value.trim();
+  if(!admin()||!state.db||voucherNoteSave.disabled)return;
+  if(!notes){voucherNoteStatus.textContent='請輸入備註。';return;}
+  voucherNoteSave.disabled=true;
+  voucherNoteStatus.textContent='儲存中…';
+  try{
+    const id=voucherNotePrefix+doc(collectionRef('publicUpdates')).id;
+    await setDoc(docRef('publicUpdates',id),{
+      sectionId:'central',fields:{notes},reporter:'',submittedAt:serverTimestamp()
+    });
+    closeVoucherNoteEditor();
+    toast('餐點兌換券備註已更新。');
+  }catch(error){voucherNoteStatus.textContent='儲存失敗：'+safeMsg(error)}
+  finally{voucherNoteSave.disabled=false}
+});
+
 setupForm();renderLogin();
 if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);state.auth=getAuth(app);renderLogin();
   const authStatus=$('accountAuthStatus');
@@ -437,10 +486,11 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
     state.user=user;
     renderLogin();
     loadChecklist();
+    renderVoucherNote();
   });
   const sub=(name,handler)=>onSnapshot(collectionRef(name),snap=>handler(snap),error=>{console.error('Firestore listener',name,error);notice(`讀取 ${name} 失敗：${safeMsg(error)}。請核對 Firestore Database → Rules 已 Publish。`,true)});
   sub('sections',snap=>{state.sections=new Map(snap.docs.map(d=>[d.id,d.data()]));renderSections()});
-  sub('publicUpdates',snap=>{state.updates=new Map(snap.docs.map(d=>[d.id,d.data()]));renderSections()});
+  sub('publicUpdates',snap=>{state.updates=new Map(snap.docs.map(d=>[d.id,d.data()]));renderSections();renderVoucherNote()});
   sub('counts',snap=>{state.counts=new Map(snap.docs.map(d=>[d.id,d.data()]));renderCounts()});
   sub('centralAssets',snap=>{state.centralAssets=new Map(snap.docs.map(d=>[d.id,d.data()]));renderCentralAssets()});
   // Listen to each album's individual photos; the legacy single-photo documents remain visible.

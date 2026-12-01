@@ -376,3 +376,10 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 @media (prefers-reduced-motion: reduce) {
   #openCountFromHero[data-count-guide] .count-link-arrow { animation: none; }
 }
+
+.voucher-note-dialog { width: min(580px, calc(100vw - 26px)); }
+.voucher-note-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.voucher-note-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.central-asset-card > .voucher-note-actions { padding: 0 12px 10px; margin-top: auto; }
+#voucherNoteDialog [hidden] { display: none; }
+#voucherNoteInput { display: block; box-sizing: border-box; width: 100%; resize: vertical; margin: 6px 0 12px; }

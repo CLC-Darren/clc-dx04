@@ -10,7 +10,7 @@
   <link rel="icon" href="assets/favicon-32.png?v=20261111" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261201-count-red">
+  <link rel="stylesheet" href="styles.css?v=20261201-voucher-note">
 </head>
 <body>
   <a class="skip-link" href="#overview">跳至主要內容</a>
@@ -119,6 +119,7 @@
                 </div>
                 <p id="centralAssetProgress-voucher" class="central-upload-progress" role="status" aria-live="polite"></p>
               </div>
+              <div class="voucher-note-actions"><button id="openVoucherNote" class="card-button" type="button" aria-haspopup="dialog">備註</button></div>
             </section>
           </div>
         </aside>
@@ -212,6 +213,31 @@
       <div class="dialog-actions"><button id="submitReview" type="button" class="primary-btn">送出並公開</button></div>
     </form>
   </dialog>
+  <dialog id="voucherNoteDialog" class="submission-dialog voucher-note-dialog" aria-labelledby="voucherNoteTitle">
+    <div class="submission-dialog-head">
+      <h2 id="voucherNoteTitle">餐點兌換券備註</h2>
+      <button id="closeVoucherNote" class="submission-dialog-close" type="button" aria-label="關閉備註">×</button>
+    </div>
+    <div class="submission-dialog-body">
+      <p id="voucherNoteText" class="voucher-note-text">@All 提醒大家～這張兌換券是要夾在月刊裡的。請把 12 月月刊裡原本的餐券抽掉，換成這張。1 月就恢復使用原本的餐券。
+
+這張不要當酷卡發喔！
+
+兌換券限 12 月在教會使用。宏匯現場也會發這張券，請邀請新朋友帶到教會兌換點心。宏匯現場另外有小禮物，填寫「新人名單」後才可以領取。
+
+這張券是用來邀請新朋友來教會兌換點心的！</p>
+      <div class="voucher-note-actions"><button id="editVoucherNote" class="card-button" type="button" hidden>修改備註</button></div>
+      <form id="voucherNoteForm" hidden>
+        <label for="voucherNoteInput">備註</label>
+        <textarea id="voucherNoteInput" rows="9" maxlength="1200" required></textarea>
+        <div class="voucher-note-actions">
+          <button id="cancelVoucherNote" class="card-button" type="button">取消</button>
+          <button id="saveVoucherNote" class="primary-btn" type="submit">儲存備註</button>
+        </div>
+        <p id="voucherNoteStatus" class="meal-form-message" role="status"></p>
+      </form>
+    </div>
+  </dialog>
   <dialog id="centralGalleryDialog" class="central-gallery-dialog" aria-label="物資照片相簿">
     <div class="central-gallery-head"><div><small>CHRISTMAS 2026 · PHOTO GALLERY</small><h2 id="centralGalleryTitle">物資照片</h2></div><button id="centralGalleryClose" class="central-gallery-close" type="button" aria-label="關閉相簿">×</button></div>
     <div class="central-gallery-stage">
@@ -236,11 +262,9 @@
   </dialog>
   <dialog id="installHelpDialog" class="install-help-dialog" aria-labelledby="installHelpTitle"><div class="install-help-header"><h2 id="installHelpTitle">建立桌面捷徑</h2><button id="installHelpClose" type="button" aria-label="關閉說明">×</button></div><p id="installHelpText"></p><button type="button" id="installHelpDone" class="primary-btn">知道了</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261201-hero-count"></script>
+  <script type="module" src="app.js?v=20261201-voucher-note"></script>
   <script type="module" src="meal-public.js?v=20261201-decor"></script>
-  <script defer src="modal-ui.js?v=20261201-count-pulse"></script>
+  <script defer src="modal-ui.js?v=20261201-voucher-note"></script>
   <script defer src="pwa.js?v=20261111-shortcut-v2"></script>
-  <script defer src="https://clc-dx04.pages.dev/lf-back.js?v=20" data-home="https://clc-dx04.pages.dev/lf/"></script>
-  <script defer src="https://clc-dx04.pages.dev/lf/js/lf-menu.js?v=3"></script>
 </body>
 </html>

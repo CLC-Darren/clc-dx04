@@ -710,6 +710,7 @@ export default {
         out.headers.set('Access-Control-Allow-Origin', '*');
         return out;
       }
+      if (url.pathname === '/events/christmas-2026' || url.pathname.startsWith('/events/christmas-2026/')) return res;
       return injectLfBack(res);
     }
     return new Response('Not found', { status: 404 });

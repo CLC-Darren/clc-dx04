@@ -19,6 +19,7 @@
   };
   setup('mealDialog','mealDialogClose',['openMealFromHero','openMealFromShowcase','openMealFromWorkstreams']);
   setup('countDialog','countDialogClose',['openCountFromHero']);
+  setup('voucherNoteDialog','closeVoucherNote',['openVoucherNote']);
   const countButton=byId('openCountFromHero');
   const entry=new URL(location.href);
   const legacyCountLink=['#openCountFromHero','#openCountFromSection'].includes(entry.hash);
