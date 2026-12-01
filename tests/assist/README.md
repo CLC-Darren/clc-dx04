@@ -5,6 +5,7 @@
 ```
 # clc-dx04 和 LinFamily 放在同一層（或用 LF_DIR 指定 LinFamily 的位置）
 node tests/assist/regression.js
+node tests/assist/manifest-scope.test.mjs   # LF App 範圍只管 /lf/（不可蓋到 DX）
 ```
 
 不用連網：把 clc-dx04.pages.dev 導到本機兩個 repo（/lf/ → LinFamily），電腦和手機（iPhone 13）各跑一次。
