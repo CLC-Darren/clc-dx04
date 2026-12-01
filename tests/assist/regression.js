@@ -209,6 +209,11 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     const lfo = await p.evaluate(() => { const u = new URL(document.querySelector('#lfShell iframe').contentWindow.location.href); return { path: u.pathname, site: u.searchParams.get('site'), lf: u.searchParams.get('lfhome') }; });
     ok(tag, mobile ? 'LF 裡開 YA 首頁（手機）：開換站軌道、帶 LF 入口' : 'LF 裡開 YA 首頁（電腦）：照舊開 YA', mobile ? lfo.path === '/sites/' && lfo.site === 'ya' && /\/lf\/$/.test(lfo.lf || '') : lfo.path === '/ya/', JSON.stringify(lfo));
     await p.evaluate(() => localStorage.removeItem('clc_track_ok'));
+    // 轉送頁面最前面插的換站轉址（_worker.js TRACK_GO）不能留全域變數：曾因 var p 跟 LF open.html 的 const p 撞名，QT、查經整頁空白
+    const tg = eval(require('fs').readFileSync(require('path').join(__dirname, '../../_worker.js'), 'utf8').match(/const TRACK_GO = ('.*?');\n/s)[1]);
+    await p.goto(H + '/lf/t.html'); await p.waitForTimeout(300);
+    const tgOk = await p.evaluate(code => { const keys = new Set(Object.keys(window)); const s = document.createElement('script'); s.textContent = code.replace(/<\/?script[^>]*>/g, ''); document.head.appendChild(s); const leaked = Object.keys(window).filter(k => !keys.has(k)); const t = document.createElement('script'); t.textContent = 'const p = 1, h = 2; window.__tgOk = p + h;'; document.head.appendChild(t); return { leaked, after: window.__tgOk }; }, tg);
+    ok(tag, '換站轉址小程式不留全域變數（LF open.html 的 const p 不會壞）', !tgOk.leaked.length && tgOk.after === 3, JSON.stringify(tgOk));
 
     // J. 一般開頁（不是換站）的經文等待維持原樣（霧化、會出現）
     await p.goto(H + '/sr/w.html'); await p.waitForTimeout(300);
