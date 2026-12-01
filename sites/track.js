@@ -28,6 +28,10 @@
   function ready(i) {
     var f = frameOf(i); if (!f || !f.__loadAt || Date.now() - f.__loadAt < 300) return false;
     try { var d = f.contentDocument, w = f.contentWindow, vw = w.clcVerseWait;
+      // header 先要出來（2026-12-01 Henry：不能內容先出、header 才出），而且畫面 0.4 秒內沒再變
+      var h = d.getElementById('clc-header') || d.querySelector('header');
+      if (h && !(h.offsetHeight > 20 && h.firstElementChild)) return false;
+      if (Date.now() - f.__loadAt < 3000 && Date.now() - (f.__mutAt || 0) < 400) return false; // 最多等穩定 3 秒（一直在動的頁面不卡住）
       return !d.getElementById('clc-site-enter') && !d.getElementById('clc-sso-busy') && !d.documentElement.classList.contains('clc-site-entering') && !(vw && vw.pending && vw.pending() > 0);
     } catch (_) { return false; }
   }
@@ -63,6 +67,7 @@
   function onLoad(i) {
     var f = frameOf(i), w = win(i), d; try { d = f.contentDocument; } catch (_) { return; }
     if (!d) return;
+    try { new w.MutationObserver(function () { f.__mutAt = Date.now(); }).observe(d.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); } catch (_) {}
     ['touchstart', 'touchmove', 'scroll'].forEach(function (t) { d.addEventListener(t, function () { lastTouch = Date.now(); }, { passive: true, capture: true }); });
     show(i, i === cur);
     pull(d, w, f);
