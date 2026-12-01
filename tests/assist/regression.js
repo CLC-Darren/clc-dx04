@@ -41,7 +41,9 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     // B. 帶 ?app= 一進來就開框，🏠 關框
     await p.goto(H + '/lf/t.html?app=' + encodeURIComponent(H + '/sr/a.html')); await p.waitForTimeout(1500);
     ok(tag, '?app= 一進來就開框', await p.evaluate(() => !document.getElementById('lfShell').hidden));
-    await tap('.cab-main'); await p.waitForTimeout(800);
+    await tap('.cab-main'); await p.waitForTimeout(400);   // 只有 🏠 一個選項時也先展開（一律顯示 PINKY-L）
+    ok(tag, '只有一個選項也顯示 PINKY-L 並展開', (await p.$('.cab-main .cab-eve')) && (await items()) === 1);
+    await tap('.cab-item >> nth=0'); await p.waitForTimeout(800);
     ok(tag, '?app= 開的框按 🏠 關框', await p.evaluate(() => document.getElementById('lfShell').hidden));
 
     // C. 單獨開的 SR 頁（lf-back.js）：🏠 🎵，點外面收回，🏠 回 LF

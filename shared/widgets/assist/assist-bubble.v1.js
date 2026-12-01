@@ -5,7 +5,7 @@
  * 臉是插畫 pinky-l.webp（同資料夾），眼睛、耳朵、頭的動作用 SVG 疊上去；表情庫見下面 FACES（ab.faces() 列出全部）。
  * 表情：打開選單／滑鼠移過去＝開心；音樂播放中＝點頭；Brain Dump 錄音＝專心聆聽、上傳＝處理任務中、存好＝完成任務、失敗＝難過；
  *   其他時間隨機（眨眼、張望、歪頭、想睡、愛心…）。
- *   - 只有一個選項時，點一下直接執行，圓鈕顯示那個項目的圖示（例如別站只有 🏠）。
+ *   - 只有一個選項時也一樣顯示 PINKY-L，點開弧形裡只有那一顆。
  *   - 手機按住約 0.3 秒、電腦直接拖；放開時一律吸到最近的左／右邊（同 iPhone AssistiveTouch）。位置記在這台裝置（同網域共用一份）。
  *   - 還原預設：拖的時候，預設位置會出現虛線圓框，拖到框附近放開就吸回原位。
  *     另外電腦按右鍵、手機長按不動放開，會跳出小選單「回到預設位置」（長按後一移動就變拖曳，同 iPhone 主畫面圖示）。
@@ -226,7 +226,7 @@
       var v = shown();
       main.hidden = hidden || !v.length;
       if (!v.length && isOpen) close();
-      var one = v.length === 1 && choices().length === 1;
+      var one = false;   // 一律顯示 PINKY-L（以前只有一個選項時會改成那個圖示、點了直接執行，看起來像舊版的淡淡小鈕）
       if (one) { if (oneIcon !== v[0].icon) { main.innerHTML = oneIcon = v[0].icon; eveOn = false; } }   // 只有一個選項：顯示那個圖示
       else if (!eveOn) { main.innerHTML = ''; main.appendChild(eve.el); eveOn = true; oneIcon = null; }
       if (eveOn && !main.hidden) eve.wake();
@@ -287,7 +287,6 @@
     }
     function activate(kb) {
       var c = choices();
-      if (c.length === 1) { if (c[0].onSelect) c[0].onSelect(); return; }
       if (isOpen) close(); else open(kb);
     }
     main.addEventListener('mouseenter', function () { if (!isOpen && !lifted) eve.emote('happy', 1300); });
