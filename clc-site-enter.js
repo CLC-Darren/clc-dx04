@@ -31,7 +31,8 @@
     const c = card(i), el = document.createElement('div');
     el.setAttribute('aria-hidden', 'true');
     el.style.cssText = 'position:fixed;inset:0;pointer-events:none;background-color:' + (c && c.bg || '#0f1117') + ';' +
-      (c ? 'background-image:url("' + c.img + '");background-size:100% 100%;' : '');
+      // 寬度貼齊、從頂端對齊，不拉長高度（網址列、LF 框高度不同時，拉長會讓 App 格子上下錯位）
+      (c ? 'background-image:url("' + c.img + '");background-size:100% auto;background-position:top center;background-repeat:no-repeat;' : '');
     const vw = window.clcVerseWait;
     if (vw && vw.build) {
       const v = vw.build(verse);
