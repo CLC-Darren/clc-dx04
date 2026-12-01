@@ -743,10 +743,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function pageUrl() {
     const frame = document.getElementById('appFrame');
     if (frame && !frame.classList.contains('hidden') && (frame.dataset.src || frame.getAttribute('src'))) {
+      // 頁面可用 window.CLC_SHARE_URL 指定分享網址（例：Serve 一律分享不帶季度的獨立網址）。
+      try { const share = frame.contentWindow.CLC_SHARE_URL; if (share) return share; } catch (_) {}
       try { const href = frame.contentWindow.location.href; if (href && href !== 'about:blank') return href; } catch (_) {}
       return new URL(frame.dataset.src || frame.getAttribute('src'), location.href).href;
     }
-    return location.href;
+    return window.CLC_SHARE_URL || location.href;
   }
   // 右鍵選單的網址使用各站自己的網域，並保留頁面路徑、查詢和錨點。
   const ORIGINAL_HOSTS = {
