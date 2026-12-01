@@ -131,6 +131,8 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await p.waitForTimeout(2000);
     const painted = await p.evaluate(() => new Promise(r => { const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=t'; s.onload = () => { CLCSiteSnap.save(2); const c = CLCSiteEnter.card(2); r({ jpeg: !!c && /^data:image\/jpeg/.test(c.img), size: c ? c.img.length : 0 }); }; document.head.appendChild(s); }));
     ok(tag, '站卡：離開首頁時畫出霧化圖、存起來', painted.jpeg && painted.size < 200000, JSON.stringify(painted));
+    await p.goto(H + '/sr/index.html', { waitUntil: 'commit' }); await p.waitForTimeout(2500);
+    ok(tag, '站卡：背景影片還沒好也照樣進站（影片之後再出來）', await p.evaluate(() => !document.getElementById('clc-site-enter') && !document.documentElement.classList.contains('clc-site-entering')));
     await p.evaluate(() => { localStorage.removeItem('clc_card_ya'); });
     await p.goto(H + '/ya/index.html', { waitUntil: 'commit' }); await p.waitForTimeout(200);
     ok(tag, '站卡：第一次來（這台沒有站卡）用網站寫進 HTML 的預設站卡', await p.evaluate(() => { const c = document.getElementById('clc-site-enter'); return !!c && /gif/.test(c.style.backgroundImage) && c.style.backgroundColor === 'rgb(51, 68, 85)'; }));
