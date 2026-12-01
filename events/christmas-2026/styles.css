@@ -336,6 +336,7 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 
 #mealNameField[hidden],#mealPriceFields[hidden],#mealReporterWrap[hidden]{display:none}
 
+html:has(#openCountFromSection:target) { scroll-behavior: auto; }
 #openCountFromSection:target {
   scroll-margin-top: 24px;
   animation: count-link-highlight 7s linear both;
