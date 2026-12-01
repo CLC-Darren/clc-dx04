@@ -517,7 +517,6 @@
         gesture.horizontal = true;
       }
       gesture.dx = dx;
-      if (e.cancelable) e.preventDefault();
       const url = urlFor(dx);
       if (liveReady(url) || gesture.live === url) {
         if (visual) restore();
@@ -526,7 +525,7 @@
         gesture.live = null;
       } else if (gesture.live) { try { parent.lfShellDrag(gesture.live, 0, 'cancel'); } catch (_) {} gesture.live = null; }
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) draw(dx);
-    }, { passive:false });
+    }, { passive:true }); // 不擋捲動：手機不用等這段程式跑完才開始捲（左右滑靠 touch-action，見下面）
     document.addEventListener('touchend', () => {
       const g = gesture;
       const fast = !!g && Math.abs(g.dx) >= 28 && performance.now() - g.at < 320; // 快速一撥也算
@@ -624,19 +623,30 @@
     // LF 框裡的首頁：載完、閒下來後請外殼在背後預載左右兩站（滑的時候拖真的頁面）
     // 只有能左右滑的人（isSuperuser，登入後才確定）才預載；每秒再看一次，最多 20 秒
     let preTries = 0;
+    // 首頁只讓瀏覽器處理上下捲動（和雙指縮放）：左右滑不會捲動頁面，所以 touchmove 不用擋，手指一放下去就能捲（2026-12-01 Henry 回報第一下滑不動）
+    if (isHome()) document.documentElement.style.touchAction = 'pan-y pinch-zoom';
+    // 重的事（畫站卡、預載左右站）等手指停下來 2.5 秒、瀏覽器閒下來才做，不跟滑動搶（2026-12-01 Henry）
+    let lastTouch = 0;
+    ['touchstart', 'touchmove', 'scroll', 'wheel'].forEach(t => addEventListener(t, () => { lastTouch = performance.now(); }, { passive:true, capture:true }));
+    function whenQuiet(fn) {
+      const wait = 2500 - (performance.now() - lastTouch);
+      if (wait > 0 || gesture || navigating) { setTimeout(() => whenQuiet(fn), Math.max(wait, 500)); return; }
+      (window.requestIdleCallback || setTimeout)(() => { if (performance.now() - lastTouch < 2500 || gesture) whenQuiet(fn); else fn(); }, { timeout: 3000 });
+    }
     // 首頁讀完、穩定後先存一張站卡（不用等離開才存；LF 背後預載的框也會有），頁面還在讀資料就晚點再試
     let saveTries = 0;
     function settledSave() {
       const vw = window.clcVerseWait;
       if ((vw && vw.pending && vw.pending() > 0) || document.documentElement.classList.contains('clc-site-entering')) { if (++saveTries <= 10) setTimeout(settledSave, 1500); return; }
-      saveSelf();
+      if (window.__clcShellHidden) { setTimeout(settledSave, 3000); return; } // LF 背後預載的框：等它換到前面才畫（不跟眼前那一頁搶）
+      whenQuiet(saveSelf);
     }
     function preloadNow() {
       if (!isHome()) return;
-      if (!preTries) { setTimeout(settledSave, 1500); setTimeout(prepCovers, 2000); }
+      if (!preTries) { setTimeout(settledSave, 1500); setTimeout(() => whenQuiet(prepCovers), 2000); }
       if (!window.isSuperuser) { if (++preTries <= 20) setTimeout(preloadNow, 1000); return; }
       const urls = [1, 2].map(k => withEntry(routes[(currentSite() + k) % routes.length]));
-      try { if (inShell() && typeof parent.lfShellPreload === 'function') { parent.lfShellPreload(urls); return; } } catch (_) {}
+      try { if (inShell() && typeof parent.lfShellPreload === 'function') { whenQuiet(() => parent.lfShellPreload(urls)); return; } } catch (_) {}
       // 直接開（不在框裡）的首頁：不預先轉譯左右兩站（2026-12-01 Henry：背後轉譯和這一頁搶效能，滑動會卡）。
       // 滑動用先做好的站卡，放手後才換頁。
     }
