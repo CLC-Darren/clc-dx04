@@ -10,6 +10,7 @@
 | `desktop/dashboard-todos.v1.js` `.css` | 今日待辦（`clcMountTodos`，參數 `collection`、`db`；原本在 LF `js/dashboard-todos.js`，舊網址留轉接） | v1（LF、DX 首頁） |
 | `desktop/dashboard-widgets.v1.css` `.js` | 首頁小工具外觀（原本在 DX `js/`，舊 css 網址留轉接） | v1（LF、DX 首頁） |
 | `upload/clc-icon-upload.v1.js` | App 圖示上傳＋裁切、`clcCropImage()`（頭像）、`clcIsDataIcon`；載入前可設 `CLC_ICON_UPLOAD={radius,squircle,appAccent}`（四站原本各一份，舊網址留轉接） | v1（LF、DX、YA、SR） |
+| `dialog/dialog-keyboard.v1.js` | 鍵盤打開時把最上層 `<dialog open>` 放進可見區（平板不會自動上推），載入即生效 | v1（LF、DX） |
 | `toolbar/toolbar.v1.js` `.css` | 頂部工具列：分頁＋放大鏡＋加號＋搜尋列 | v1（LF、DX 首頁） |
 | `search/fuzzy-search.v1.js` | 模糊搜尋（`match()` 會回比對原因；`pinyin` 參數可改用 pinyin-pro，SR Serve 姓名用；完全／開頭／包含／打錯字／同音字／台灣口音／部分字），規則同 YA 歌詞搜尋；瀏覽器、Worker、Node 都能用（用法寫在 js 檔頭） | v1（音樂播放器、SR Serve 姓名；網址 `?v=2`） |
 | `search/voice-input.v1.js` | 語音輸入（`CLCVoice.attach({button, input, onState, messages})`，以 SR Serve 版為底） | v1（YA 歌詞頁、SR Serve） |
