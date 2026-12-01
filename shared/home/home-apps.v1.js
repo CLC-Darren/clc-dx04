@@ -43,6 +43,9 @@
     #homeApps .ha-cell { position:relative; aspect-ratio:auto; min-width:0; }
     #homeApps[data-site] .ha-name { font-size:20.25px; line-height:1.4; letter-spacing:0.04em; min-height:2.8em; width:calc(100% + 14px); max-width:calc(100% + 14px); margin-inline:-7px; white-space:normal; overflow:visible; }
     @media (min-width:640px) { #homeApps[data-site] .ha-name { font-size:21.87px; } }
+    /* YA：一行 6 個字、超過才換第二行；字的大小跟著 App 圖示寬度，6 個字不超過圖示（2026-12-01 Henry） */
+    #homeApps[data-site="ya"] .ha-tile { container-type:inline-size; }
+    #homeApps[data-site="ya"] .ha-name { font-size:15px; font-size:calc(min(var(--ha-icon-size), 100cqi) / 6.6); width:min(var(--ha-icon-size),100%); max-width:min(var(--ha-icon-size),100%); margin-inline:auto; }
     #homeApps .slot-target { border-radius:var(--ha-squircle, 26% / 22%); }
 
     #homeApps .ha-tile { width:100%; height:100%; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:13px; background:none; color:var(--text,#1e293b); text-decoration:none; padding:0; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; user-select:none; font:inherit; overflow:visible; }
@@ -147,6 +150,7 @@
   let openEntryMenu = null;
   const nameSegmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
   function renderAppName(name) {
+    if (SITE === 'ya') return renderSixPerLine(name);
     const lines = name.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const firstLine = lines[0] || '';
     const splitCharacters = text => nameSegmenter
@@ -162,6 +166,14 @@
     return [first, second].filter(Boolean)
       .map(line => `<span class="ha-name-line">${esc(line)}</span>`)
       .join('');
+  }
+  // YA：一行最多 6 個字，超過才換行（自己打的換行也照用），最多兩行，再多用 … 結尾
+  function renderSixPerLine(name) {
+    const chars = t => nameSegmenter ? Array.from(nameSegmenter.segment(t), x => x.segment) : Array.from(t);
+    let out = [];
+    name.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(l => { const c = chars(l); for (let i = 0; i < c.length; i += 6) out.push(c.slice(i, i + 6).join('')); });
+    if (out.length > 2) out = [out[0], chars(out[1]).slice(0, 5).join('') + '…'];
+    return out.map(line => `<span class="ha-name-line">${esc(line)}</span>`).join('');
   }
   function bindHomeLink(link, entry, fromMenu) {
     const href = safeUrl(entry.url) || '#';
