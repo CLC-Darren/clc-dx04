@@ -7,6 +7,7 @@
 node tests/assist/regression.js
 node tests/assist/manifest-scope.test.mjs   # LF App 範圍只管 /lf/（不可蓋到 DX）
 node tests/assist/site-card.test.mjs        # 網站預設站卡上傳只收 Superuser
+node tests/assist/vault.test.js             # 登入保管箱：入口＝App 沙盒，登出只清自己的入口
 ```
 
 不用連網：把 clc-dx04.pages.dev 導到本機兩個 repo（/lf/ → LinFamily），電腦和手機（iPhone 13）各跑一次。

@@ -104,8 +104,9 @@ try {
   // 有些瀏覽器的廣告阻擋（例如 Brave Shields）或公司網路會擋 Firestore 的即時連線，
   // 自動偵測後改用相容的連線方式，避免名單一直讀不到、寫入卡住。
   try { window.db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) { console.warn('Firestore 連線設定', e); }
-  // 頁面設 window.CLC_AUTH_PERSISTENCE = 'session'（例：SR Serve）＝關掉分頁就登出；其他頁照舊保持登入。
-  window.auth.setPersistence(firebase.auth.Auth.Persistence[window.CLC_AUTH_PERSISTENCE === 'session' ? 'SESSION' : 'LOCAL']).catch(err => console.warn(window.CLC_HEADER_SITE + ' Auth 持續登入設定:', err));
+  // 有登入保管箱（shared/auth/vault.v1.js，入口＝App 沙盒）時一律存在分頁裡，由保管箱跟著入口保存。
+  // 單獨開分站原網域（沒有保管箱）時：頁面設 window.CLC_AUTH_PERSISTENCE = 'session'＝關掉分頁就登出；其他頁保持登入。
+  window.auth.setPersistence(firebase.auth.Auth.Persistence[(window.CLCVault || window.CLC_AUTH_PERSISTENCE === 'session') ? 'SESSION' : 'LOCAL']).catch(err => console.warn(window.CLC_HEADER_SITE + ' Auth 持續登入設定:', err));
 } catch (e) {
   console.error(window.CLC_HEADER_SITE + ' Firebase 初始化失敗:', e);
 }

@@ -52,8 +52,9 @@
     }
     const home = lfHome(url.searchParams.get('lfhome')) || lfHome(stored('lfHome'));
     const prior = stored('clc_entry_site');
-    const key = home ? 'lf' : Object.hasOwn(SITES, prior) ? prior : me;
-    return { key, home: home || SITES[key].home };
+    // 入口＝App 沙盒（shared/auth/vault.v1.js 決定，2026-12-02）；沒載保管箱時照舊
+    const key = window.CLCVault ? window.CLCVault.entry : home ? 'lf' : Object.hasOwn(SITES, prior) ? prior : me;
+    return { key, home: (key === 'lf' && home) || SITES[key].home };
   }
   // 被別的頁面嵌入？開在 LinFamily 外殼（#lfShell）框裡的不算，那就是使用者眼前的整頁
   function framed() {
@@ -98,7 +99,9 @@
     }
   } catch (_) {}
   const ancestors = [];
-  for (let key = SITES[me].parent; key; key = SITES[key].parent) ancestors.push(key);
+  // 只算同一個入口裡的上層：從 SR 單獨進來，DX、LF 不算（登入不往上帶，2026-12-02）
+  for (let key = SITES[me].parent; key && me !== entry.key; key = SITES[key].parent) { ancestors.push(key); if (key === entry.key) break; }
+  if (ancestors.length && ancestors[ancestors.length - 1] !== entry.key) ancestors.length = 0;
   async function ancestorLoggedIn() {
     for (const key of ancestors) {
       const apiKey = SITES[key].apiKey || (await siteConfig(key))?.firebase?.apiKey;
@@ -157,13 +160,21 @@
 
   async function hasAuthUser(apiKey) {
     const key = AUTH_PREFIX + apiKey + ':[DEFAULT]';
+    try { if (sessionStorage.getItem(key)) return true; } catch (_) {} // 保管箱模式：這個分頁的登入
     const r = await withStore('readonly', s => s.getKey(key));
     if (r && r.result !== undefined) return true;
     try { return !!localStorage.getItem(key); } catch (_) { return false; }
   }
 
-  async function logoutAll() {
+  // 登出這個入口（保管箱模式）。skipVault：保管箱已經清過（由 vault.v1.js 通知）
+  async function logoutAll(skipVault) {
     try { localStorage.removeItem('clc_track_ok'); } catch (_) {}
+    if (window.CLCVault) {
+      if (skipVault !== true) window.CLCVault.logoutEntry({ stay: true });
+      try { const o = JSON.parse(localStorage.getItem(TOKEN_KEY) || 'null'); if (o && SITES[o.src] && window.CLCVault.within(o.src, entry.key)) localStorage.removeItem(TOKEN_KEY); } catch (_) {}
+      ['dx', 'ya', 'sr'].forEach(k => { if (window.CLCVault.within(k, entry.key)) try { localStorage.removeItem('clc_card_' + k); } catch (_) {} });
+      return;
+    }
     try { localStorage.removeItem(TOKEN_KEY); } catch (_) {}
     ['dx', 'ya', 'sr'].forEach(k => { try { localStorage.removeItem('clc_card_' + k); } catch (_) {} }); // 站卡有個人畫面的影子：登出就清掉
     for (const st of [localStorage, sessionStorage]) {
@@ -190,7 +201,8 @@
     const existing = appMod.getApps().find(a => a.name === '[DEFAULT]');
     const app = existing || appMod.initializeApp(config);
     let auth;
-    try { auth = existing ? authMod.getAuth(app) : authMod.initializeAuth(app, { persistence: authMod.indexedDBLocalPersistence }); }
+    const persistence = window.CLCVault ? authMod.browserSessionPersistence : authMod.indexedDBLocalPersistence; // 保管箱模式：存進這個入口
+    try { auth = existing ? authMod.getAuth(app) : authMod.initializeAuth(app, { persistence }); }
     catch (_) { auth = authMod.getAuth(app); }
     try {
       await authMod.signInWithCredential(auth, authMod.GoogleAuthProvider.credential(tok.t));
@@ -237,8 +249,10 @@
   // 某站目前登入的 Email（沒登入回傳空字串）
   async function authEmail(apiKey) {
     const key = AUTH_PREFIX + apiKey + ':[DEFAULT]';
-    const r = await withStore('readonly', s => s.get(key));
-    let v = r && r.result ? r.result.value : null;
+    let v = null;
+    try { v = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
+    const r = v ? null : await withStore('readonly', s => s.get(key));
+    if (!v) v = r && r.result ? r.result.value : null;
     if (!v) { try { v = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {} }
     return v ? String(v.email || '?').toLowerCase() : '';
   }
@@ -330,10 +344,10 @@
   }
 
   let returningToLogin = false;
-  async function returnToLogin() {
+  async function returnToLogin(skipVault) {
     if (returningToLogin) return;
     returningToLogin = true;
-    await logoutAll();
+    await logoutAll(skipVault === true);
     try { indexedDB.deleteDatabase('clc_site_snap'); } catch (_) {} // 換站用的畫面也一起清掉
     if (entry.key === 'lf') {
       try { sessionStorage.removeItem('linfamily_entered'); } catch (_) {}
@@ -380,13 +394,15 @@
         else notice(`自動登入 ${name} 失敗，請按右上角 🔐 登入。（${err}）`);
       }
     }
-    // 分站登出（登入狀態被移除）→ 所有站一起登出。
-    setInterval(async () => {
+    // 登出不再靠輪詢猜（登入資料一時讀不到就被當成登出）：保管箱只在 Firebase 真的移除登入時通知（clc-entry-logout）。
+    if (!window.CLCVault) setInterval(async () => { // 沒有保管箱的舊頁面照舊
       const now = await hasAuthUser(config.apiKey);
       if (had && !now) await returnToLogin();
       had = now;
     }, 1500);
   }
+  // 這個入口登出了（本分頁或同入口的其他分頁）→ 回入口首頁
+  window.addEventListener('clc-entry-logout', e => { e.preventDefault(); returnToLogin(true); });
 
   // Same-origin DX04 / YA / SR cycling. No preloading or extra data listeners.
   // 換站時的淡入：只有左右滑換站這一次打開跨頁轉場，其他換頁不受影響（新頁那一半在 clc-site-enter.js）。
@@ -587,6 +603,7 @@
       lastWrite = t; try { localStorage.setItem(ACT_KEY, String(t)); } catch (_) {}
     }
     async function anySignedIn() {
+      try { if (Object.keys(sessionStorage).some(k => k.indexOf(AUTH_PREFIX) === 0)) return true; } catch (_) {}
       try { if (Object.keys(localStorage).some(k => k.indexOf(AUTH_PREFIX) === 0)) return true; } catch (_) {}
       const r = await withStore('readonly', st => st.getAllKeys());
       return !!(r && Array.isArray(r.result) && r.result.some(k => String(k).indexOf(AUTH_PREFIX) === 0));

@@ -72,7 +72,8 @@ if (!firebase.apps.length) {
 }
 window.auth = firebase.auth();
 window.db = firebase.firestore();
-window.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+// 有登入保管箱（shared/auth/vault.v1.js，入口＝App 沙盒）時存在分頁裡，由保管箱跟著入口保存；否則照舊
+window.auth.setPersistence(firebase.auth.Auth.Persistence[window.CLCVault ? 'SESSION' : 'LOCAL']);
 
 window.isAdmin = false;
 window.currentAdminEmail = "";

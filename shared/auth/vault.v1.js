@@ -1,0 +1,108 @@
+/*
+  CLC 登入保管箱 v1 — clc-dx04/shared/auth/vault.v1.js（2026-12-02 Henry 定案：入口＝App 沙盒）
+  - 每個入口（LF、DX、YA、SR）像一個 App：從哪個入口進來，這個分頁的 DX／YA／SR 登入就放在那個入口的保管箱。
+    同一入口的分頁（含安裝的 App）共用一箱；不同入口互不影響。
+  - 在入口裡任何地方登出（Firebase 登入資料被移除）＝這個入口全部登出，並通知同入口的其他分頁。
+  - Firebase 改用分頁自己的 sessionStorage（各站 header 看到 window.CLCVault 就用 SESSION），
+    本檔在頁面最前面把保管箱的登入放回 sessionStorage，Firebase 寫入時再同步回保管箱（localStorage clc_vault_<入口>）。
+  - LF 自己的登入仍在 IndexedDB（只有 LF 入口用得到）；LF 入口登出時一起清掉。
+  - 由 DX Worker 插在每一頁 <head> 最前面；同步執行、不留其他全域變數。
+*/
+(function () {
+  'use strict';
+  if (window.CLCVault) return;
+  const PREFIX = 'firebase:authUser:';
+  const LF_KEY = PREFIX + 'AIzaSyBPcURIjgwtEVi_nTaZT569e_nwJb4IsUs:[DEFAULT]';
+  const PARENT = { lf: '', dx: 'lf', ya: 'dx', sr: 'dx' };
+  const ss = window.sessionStorage, ls = window.localStorage;
+  const P = Storage.prototype, oGet = P.getItem, oSet = P.setItem, oRem = P.removeItem;
+  const isAuth = k => typeof k === 'string' && k.indexOf(PREFIX) === 0 && /:\[DEFAULT\]$/.test(k) && k !== LF_KEY;
+  const get = (st, k) => { try { return oGet.call(st, k); } catch (_) { return null; } };
+  const set = (st, k, v) => { try { oSet.call(st, k, v); } catch (_) {} };
+  const rem = (st, k) => { try { oRem.call(st, k); } catch (_) {} };
+
+  // ---------- 這個分頁的入口 ----------
+  const path = location.pathname;
+  const pageSite = /^\/lf(\/|$)/.test(path) ? 'lf' : /^\/ya(\/|$)/.test(path) ? 'ya' : /^\/sr(\/|$)/.test(path) ? 'sr' : 'dx';
+  const within = (site, entry) => { for (let s = site; s; s = PARENT[s]) if (s === entry) return true; return false; };
+  function findEntry() {
+    const q = new URLSearchParams(location.search);
+    if (q.get('lfhome')) return 'lf';
+    const stored = get(ss, 'clc_entry_site');
+    if (/^\/sites\/?/.test(path)) return PARENT.hasOwnProperty(stored) ? stored : (q.get('site') || 'dx'); // 換站軌道：沿用原入口
+    if (PARENT.hasOwnProperty(stored) && within(pageSite, stored)) return stored;
+    return pageSite; // 不在原入口底下（或新分頁）＝另一個 App
+  }
+  const entry = findEntry();
+  if (window.top === window) set(ss, 'clc_entry_site', entry);
+  const VAULT = 'clc_vault_' + entry;
+  const readVault = () => { try { return JSON.parse(get(ls, VAULT) || '{}') || {}; } catch (_) { return {}; } };
+
+  // ---------- 開頁：保管箱 → sessionStorage（Firebase 初始化前） ----------
+  const box = readVault();
+  Object.keys(box).forEach(k => { if (isAuth(k) && get(ss, k) === null) set(ss, k, box[k]); });
+
+  // ---------- Firebase 寫入／移除登入 → 同步保管箱 ----------
+  let loggingOut = false;
+  P.setItem = function (k, v) {
+    oSet.call(this, k, v);
+    if (this === ss && isAuth(k) && !loggingOut) { const b = readVault(); b[k] = String(v); set(ls, VAULT, JSON.stringify(b)); }
+  };
+  P.removeItem = function (k) {
+    const had = this === ss && isAuth(k) && !loggingOut && get(ss, k) !== null;
+    oRem.call(this, k);
+    if (had) logoutEntry(); // 只有真的登出（Firebase 移除登入）才會走到這裡
+  };
+
+  // 刪除 IndexedDB 裡的登入：LF 入口登出時刪 LF；舊版留下的 DX／YA／SR 登入一律刪（不再放這裡）
+  function clearIdb(includeLF) {
+    try {
+      const req = indexedDB.open('firebaseLocalStorageDb');
+      req.onupgradeneeded = () => { try { req.transaction.abort(); } catch (_) {} };
+      req.onsuccess = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('firebaseLocalStorage')) { db.close(); return; }
+        const tx = db.transaction('firebaseLocalStorage', 'readwrite'), cur = tx.objectStore('firebaseLocalStorage').openCursor();
+        cur.onsuccess = () => {
+          const c = cur.result; if (!c) return;
+          const k = String(c.key);
+          if (isAuth(k) || (includeLF && k === LF_KEY)) c.delete();
+          c.continue();
+        };
+        tx.oncomplete = tx.onabort = () => db.close();
+      };
+    } catch (_) {}
+  }
+
+  function clearTab() {
+    loggingOut = true;
+    try { Object.keys(ss).filter(isAuth).forEach(k => rem(ss, k)); } catch (_) {}
+    loggingOut = false;
+  }
+
+  // 這個入口全部登出：清保管箱、清本分頁、通知同入口其他分頁。opts.stay：不要換頁（呼叫端自己處理畫面）
+  function logoutEntry(opts) {
+    rem(ls, VAULT);
+    clearTab();
+    clearIdb(entry === 'lf');
+    set(ls, 'clc_logout', JSON.stringify({ entry, t: Date.now() }));
+    if (!(opts && opts.stay)) announce(false);
+  }
+  // 通知 clc-sso.js 回入口首頁；沒人接手（例如沒載 clc-sso 的頁面）就重新整理
+  function announce(remote) {
+    if (window.top !== window) return; // 框裡的頁面交給最外層
+    const ev = new CustomEvent('clc-entry-logout', { cancelable: true, detail: { entry, remote } });
+    if (window.dispatchEvent(ev)) location.reload();
+  }
+
+  // 同入口的其他分頁登出了 → 這個分頁也登出
+  window.addEventListener('storage', e => {
+    if (e.key !== 'clc_logout' || !e.newValue) return;
+    let m; try { m = JSON.parse(e.newValue); } catch (_) { return; }
+    if (!m || m.entry !== entry) return;
+    clearTab();
+    announce(true);
+  });
+
+  window.CLCVault = { entry, pageSite, within, logoutEntry, has: k => get(ss, k) !== null };
+})();
