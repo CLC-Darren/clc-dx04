@@ -63,6 +63,8 @@
   function inTrack() {
     try { const f = window.frameElement; return !!(f && f.closest && f.closest('#clcTrack')); } catch (_) { return false; }
   }
+  // 軌道裡：待辦項目原本只允許上下（pan-y），左右滑會被擋住、帶不動軌道；加上左右
+  if (inTrack()) { const st = document.createElement('style'); st.textContent = '.todo-row{touch-action:pan-x pan-y!important}'; (document.head || document.documentElement).appendChild(st); }
   const entry = readEntry();
   if (window.top === window) {
     try { sessionStorage.setItem('clc_entry_site', entry.key); } catch (_) {}
