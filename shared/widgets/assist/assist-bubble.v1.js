@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '16';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '17';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -300,7 +300,7 @@
       close(); hideCtx();
       var r = main.getBoundingClientRect(), left = r.left + r.width / 2 < innerWidth / 2;
       ctx = document.createElement('button'); ctx.type = 'button'; ctx.className = 'cab-ctx'; ctx.setAttribute('role', 'menuitem');
-      ctx.innerHTML = I.reset + '<span>' + (isDefault() ? '已在預設位置' : '回到預設位置') + '</span><small style="opacity:.55;font-size:11px">PINKY-L b' + BUILD + '</small>';   // 版本號：確認這台裝置有沒有載到新版
+      ctx.innerHTML = I.reset + '<span>' + (isDefault() ? '已在預設位置' : '回到預設位置') + '</span>';
       ctx.disabled = isDefault();
       ctx.addEventListener('click', function () { hideCtx(); pos = { edge: DEF_EDGE, y: null }; save(); place(); render(); main.focus(); });
       document.body.appendChild(ctx);
