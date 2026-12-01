@@ -70,12 +70,15 @@
   const doneWait = null;
   function startWait() {}
 
-  // 畫面穩定＝頁面載完、沒有登入鎖、畫面上的圖片和影片（含 YouTube 等內嵌）都載好、頁面自己的經文等待已結束、0.6 秒內沒有新增或改變內容。頁面可在 <html> 設 data-clc-wait 表示還在等（例如 YA 背景影片開始播放前）。最多等 10 秒。
+  // 畫面穩定＝頁面載完、沒有登入鎖、畫面上的圖片和影片（含 YouTube 等內嵌）都載好、頁面自己的經文等待已結束、0.6 秒內沒有新增或改變內容。頁面可在 <html> 設 data-clc-wait 表示還在等；背景影片（data-clc-wait="video"、#homeAppearanceBackground 裡的）不等。最多等 6 秒。
   const start = Date.now();
   let last = start, mo = null;
   const framesLoaded = new WeakSet();
   document.addEventListener('load', e => { if (e.target && e.target.tagName === 'IFRAME') framesLoaded.add(e.target); }, true);
+  // 背景影片（首頁外觀）不等：進站先能點 App，影片之後自己淡入（2026-12-01 Henry）
+  const bg = el => !!(el.closest && el.closest('#homeAppearanceBackground'));
   const onScreen = el => {
+    if (bg(el)) return false;
     const r = el.getBoundingClientRect();
     return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
   };
@@ -102,12 +105,12 @@
     const now = Date.now();
     // 登入確定是「沒登入」（DX 鎖著、已不在確認中）：馬上收掉，讓歡迎／登入畫面出來
     if (d.classList.contains('dx-locked') && !d.classList.contains('dx-auth-pending') && document.readyState !== 'loading') return finish();
-    const ok = document.readyState === 'complete' && !d.classList.contains('dx-locked') && now - last >= 800 && !d.dataset.clcWait && pageWaitDone() && imgsDone() && videosDone() && framesDone();
-    if (ok || now - start > 10000) finish(); else setTimeout(tick, 100);
+    const ok = document.readyState !== 'loading' && !d.classList.contains('dx-locked') && now - last >= 500 && (!d.dataset.clcWait || d.dataset.clcWait === 'video') && pageWaitDone() && imgsDone() && videosDone() && framesDone();
+    if (ok || now - start > 6000) finish(); else setTimeout(tick, 100);
   }
   function begin() {
     // class、圖片、隱藏狀態改變也算還在變（不然頁面還在套樣式時就判斷好了，會看到半套樣式的畫面）；自己的蓋板不算
-    mo = new MutationObserver(list => { if (list.some(m => !(m.target.closest && m.target.closest('#clc-site-enter')))) last = Date.now(); });
+    mo = new MutationObserver(list => { if (list.some(m => !(m.target.closest && (m.target.closest('#clc-site-enter') || bg(m.target))) && m.attributeName !== 'data-clc-wait')) last = Date.now(); });
     mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'src', 'hidden'] });
     last = Date.now();
     startWait();

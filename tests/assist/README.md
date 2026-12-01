@@ -41,3 +41,4 @@ node tests/assist/site-card.test.mjs        # 網站預設站卡上傳只收 Sup
 - 換站蓋板在時頁面自己的經文等待不跳出來；一般開頁的經文等待照舊。框裡換網址一律 location.replace／reload，不改 iframe.src。
 
 測不到、要在手機實機看的：音樂和 Brain Dump 面板的位置與動畫、登入後的 🎵🎙 權限、骨架畫面。新功能加進來時，順手在 regression.js 加一項。
+- 進站不等背景影片（2026-12-01 Henry）：站卡只等頁面內容、圖片、App 清單；`#homeAppearanceBackground` 裡的影片和 `data-clc-wait="video"` 不等，影片之後自己出來。最多蓋 6 秒。
