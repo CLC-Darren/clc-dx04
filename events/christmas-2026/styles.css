@@ -77,7 +77,7 @@
 .central-assets-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .central-asset-card{min-width:0;border:1px solid #e7e9df;border-radius:11px;overflow:hidden;background:#fcfcf9}
 .central-asset-preview{position:relative;aspect-ratio:4/3;display:grid;place-items:center;background:#f1f3ec;color:#8a9688;overflow:hidden}
-.central-asset-preview img{width:100%;height:100%;object-fit:contain;display:block;background:#f1f3ec}
+.central-asset-preview img{width:100%;height:100%;object-fit:cover;display:block;background:#f1f3ec}
 .central-asset-preview span{font-size:14px;color:#686d63}
 .central-asset-caption{padding:10px 12px 5px;display:flex;flex-direction:column;gap:1px}
 .central-asset-caption b{font-size:14px;color:#243e30}
@@ -102,7 +102,7 @@
 .central-asset-preview:not(:disabled):hover{transform:translateY(-2px);border-color:#bb994f}
 .central-asset-preview.has-multiple{margin:7px 11px 8px 1px;box-shadow:4px 4px 0 #e8d9b9,8px 8px 0 #d8c496}
 .central-asset-preview.has-multiple:after{content:"";position:absolute;inset:0;border-radius:9px;border:1px solid #d5ad68;pointer-events:none}
-.central-asset-preview img{border-radius:9px;max-width:100%;width:100%;height:100%;object-fit:contain;background:#eef2ec}
+.central-asset-preview img{border-radius:9px;max-width:100%;width:100%;height:100%;object-fit:cover;background:#eef2ec}
 .central-asset-preview img[hidden],.central-asset-preview span[hidden]{display:none!important}
 .central-preview-empty{position:absolute;inset:0;display:grid;place-items:center;padding:15px;font-size:14px}
 .central-photo-counter{position:absolute;right:8px;top:8px;border-radius:999px;padding:5px 9px;background:#203d32ee;color:white;font-size:14px;font-weight:750;box-shadow:0 2px 10px #1b2b2944}
