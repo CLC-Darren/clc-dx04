@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '15';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '16';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -40,8 +40,8 @@
     '.cab-main[hidden]{display:none}.cab-main>*{display:block;pointer-events:none;flex:none;opacity:var(--cab-head-opacity,1);transform:var(--cab-peek,none);transition:opacity .2s,transform .3s cubic-bezier(.22,1,.36,1)}.cab-main>svg{width:22px;height:22px}' +
     // 角色置中於貼邊按鈕，再往外推；右側鏡射左側的姿勢。
     '.cab-main.cab-l,.cab-main.cab-r{width:26px;--cab-bg:transparent;--cab-blur:none;--cab-shadow:none;--cab-head-opacity:.72}' +
-    '.cab-main.cab-l{border-radius:0 ' + H / 2 + 'px ' + H / 2 + 'px 0;--cab-peek:translateX(-23px) rotate(12deg)}' +
-    '.cab-main.cab-r{border-radius:' + H / 2 + 'px 0 0 ' + H / 2 + 'px;--cab-peek:translateX(23px) rotate(-12deg);--cab-facing:-1}' +
+    '.cab-main.cab-l{border-radius:0 ' + H / 2 + 'px ' + H / 2 + 'px 0;--cab-peek:translateX(-13px) rotate(12deg)}' +
+    '.cab-main.cab-r{border-radius:' + H / 2 + 'px 0 0 ' + H / 2 + 'px;--cab-peek:translateX(13px) rotate(-12deg);--cab-facing:-1}' +
     '.cab-main::before{content:"";position:absolute;top:-6px;bottom:-6px;left:-18px;right:-18px}' +
     '.cab-main.cab-press,.cab-main.cab-open{' + CAB_REVEAL + '}' +
     '.cab-main:focus-visible{' + CAB_REVEAL + 'outline:2px solid #fff;box-shadow:0 0 0 4px #ff3b84}' +
