@@ -677,11 +677,14 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === 'GET' || request.method === 'HEAD') {
-      if (url.pathname === '/xmas-photo') {
+      if (url.pathname === '/site') {
+        return Response.redirect(new URL('/events/christmas-2026/', url), 302);
+      }
+      if (url.pathname === '/deco-photo' || url.pathname === '/xmas-photo') {
         return Response.redirect(new URL('/events/christmas-2026/#decor-upload', url), 302);
       }
-      if (url.pathname === '/xmas-count') {
-        return Response.redirect(new URL('/events/christmas-2026/#openCountFromHero', url), 302);
+      if (url.pathname === '/count' || url.pathname === '/xmas-count') {
+        return Response.redirect(new URL('/events/christmas-2026/?guide=count', url), 302);
       }
     }
 

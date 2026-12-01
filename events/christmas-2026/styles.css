@@ -346,16 +346,33 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 #openCountFromHero .count-link-arrow {
   display: none;
   position: absolute;
-  top: -0.9em;
-  left: -0.38em;
+  top: -55px;
+  left: -34px;
   z-index: 1;
+  width: 92px;
+  height: 46px;
   margin: 0;
-  color: #fff3bb;
-  font-size: 58px;
-  line-height: 1;
-  text-shadow: 0 2px 5px #14291c;
+  transform: rotate(38deg);
+  transform-origin: right center;
+  filter: drop-shadow(0 2px 3px #14291c);
   pointer-events: none;
 }
-#openCountFromHero:target .count-link-arrow,
-#openCountFromHero:has(.count-link-arrow:target) .count-link-arrow { display: block; }
-html:has(#openCountFromHero:target, .count-link-arrow:target) { scroll-behavior: auto; }
+.count-link-arrow::before {
+  content: "";
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #ffdc81;
+  clip-path: polygon(0 30%, 62% 30%, 62% 0, 100% 50%, 62% 100%, 62% 70%, 0 70%);
+}
+#openCountFromHero[data-count-guide] .count-link-arrow {
+  display: block;
+  animation: count-guide-pulse 1.15s ease-in-out infinite alternate;
+}
+@keyframes count-guide-pulse {
+  from { opacity: .45; transform: translate(-9px, -7px) rotate(38deg) scale(.9); }
+  to { opacity: 1; transform: rotate(38deg) scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #openCountFromHero[data-count-guide] .count-link-arrow { animation: none; }
+}
