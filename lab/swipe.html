@@ -41,7 +41,16 @@
       return !d.getElementById('clc-site-enter') && !d.getElementById('clc-sso-busy') && !d.documentElement.classList.contains('clc-site-entering') && !(vw && vw.pending && vw.pending() > 0);
     } catch (_) { return false; }
   }
-  setInterval(function () { slots.forEach(function (s) { if (!s.classList.contains('ready') && ready(s.querySelector('iframe'))) s.classList.add('ready'); }); }, 250);
+  // 好了（或等超過 8 秒）：淡入真頁面，再把站卡和經文拿掉（頁面底色透明時才不會一直看到經文在轉）
+  var t0 = Date.now();
+  setInterval(function () { slots.forEach(function (s) {
+    if (s.classList.contains('ready')) return;
+    var f = s.querySelector('iframe');
+    if (ready(f) || (f.__loadAt && Date.now() - t0 > 8000)) {
+      s.classList.add('ready');
+      setTimeout(function () { var c = s.firstElementChild; if (c && c !== f) c.remove(); }, 300);
+    }
+  }); }, 250);
   // 排列：上一站、這一站、下一站（用 CSS order 排，不移動 iframe，不會重新載入）
   function layout() {
     slots.forEach(function (s, i) {
