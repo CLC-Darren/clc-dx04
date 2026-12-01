@@ -91,7 +91,7 @@ function injectSso(res, key, card) {
 }
 
 // 從 LinFamily 點進來時顯示淡淡的圓形 🏠 回首頁鈕（DX04 本身與各分站的 HTML 都插入）。
-const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=30" defer></script>';
+const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=34" defer></script>';
 function injectLfBack(res) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
@@ -675,6 +675,18 @@ async function handleSiteCard(request, env) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      if (url.pathname === '/site') {
+        return Response.redirect(new URL('/events/christmas-2026/', url), 302);
+      }
+      if (url.pathname === '/deco-photo' || url.pathname === '/xmas-photo') {
+        return Response.redirect(new URL('/events/christmas-2026/#decor-upload', url), 302);
+      }
+      if (url.pathname === '/count' || url.pathname === '/xmas-count') {
+        return Response.redirect(new URL('/events/christmas-2026/?guide=count', url), 302);
+      }
+    }
 
     if (url.pathname === '/api/site-info') return handleSiteInfo(request, ctx);
     if (url.pathname === '/api/site-card') return handleSiteCard(request, env);

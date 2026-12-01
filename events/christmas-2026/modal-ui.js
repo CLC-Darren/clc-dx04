@@ -18,7 +18,22 @@
     });
   };
   setup('mealDialog','mealDialogClose',['openMealFromHero','openMealFromShowcase','openMealFromWorkstreams']);
-  setup('countDialog','countDialogClose',['openCountFromHero','openCountFromSection']);
+  setup('countDialog','countDialogClose',['openCountFromHero']);
+  const countButton=byId('openCountFromHero');
+  const entry=new URL(location.href);
+  const legacyCountLink=['#openCountFromHero','#openCountFromSection'].includes(entry.hash);
+  if(countButton&&(entry.searchParams.get('guide')==='count'||legacyCountLink)){
+    if(legacyCountLink){
+      entry.hash='';
+      entry.searchParams.set('guide','count');
+      history.replaceState(history.state,'',entry);
+      window.scrollTo({top:0,behavior:'instant'});
+    }
+    countButton.setAttribute('data-count-guide','');
+    countButton.addEventListener('click',()=>{
+      countButton.removeAttribute('data-count-guide');
+    },{once:true});
+  }
   let toastTimeout;
   window.addEventListener('clc:meal-saved',e=>{
     const el=byId('toast');

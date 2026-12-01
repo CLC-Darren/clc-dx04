@@ -1,6 +1,6 @@
 /*!
  * CLC 共用：PINKY-L（小助理鈕，浮動快捷選單）v1 — clc-dx04/shared/widgets/assist/assist-bubble.v1.js
- * 貓耳 EVE 頭像，貼在左右邊緣「探頭」：電腦只露半顆頭（一耳一眼），滑鼠移過去整顆滑出；手機多露一點好按。
+ * 貓耳 EVE 頭像，貼在左右邊緣「探頭」：兩側收合時鏡射探頭，滑鼠移過去整顆滑出；手機有加大的可點範圍。
  * 點一下，子按鈕沿著頭像外側排成弧形冒出來，旁邊有文字；拖曳、吸邊照 iPhone AssistiveTouch。點外面、按 Esc 收起（點的東西照常有作用）。
  * 臉是插畫 pinky-l.webp（同資料夾），眼睛、耳朵、頭的動作用 SVG 疊上去；表情庫見下面 FACES（ab.faces() 列出全部）。
  * 表情：打開選單／滑鼠移過去＝開心；音樂播放中＝點頭；Brain Dump 錄音＝專心聆聽、上傳＝處理任務中、存好＝完成任務、失敗＝難過；
@@ -22,35 +22,36 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null;
+  var inst = null, BUILD = '17';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
   var FONT = 'font:500 14px/1.2 "CLC Arial",Arial,"Microsoft JhengHei","PingFang TC",sans-serif;';
-  var CSS = '.cab-main{position:fixed;z-index:2147483000;width:' + W + 'px;height:' + H + 'px;border-radius:' + H / 2 + 'px;border:0;margin:0;padding:0;display:grid;place-items:center;' +
-    'background:rgba(118,118,122,.72);color:#fff;opacity:.9;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);' +
+  var CAB_REVEAL = 'width:' + W + 'px;--cab-head-opacity:1;--cab-peek:none;--cab-bg:rgba(102,102,108,.86);' +
+    '--cab-blur:blur(10px);--cab-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);';
+  var CSS = '.cab-main{position:fixed;z-index:2147483000;width:' + W + 'px;height:' + H + 'px;border-radius:' + H / 2 + 'px;border:0;margin:0;padding:0;display:flex;align-items:center;justify-content:center;' +
+    'appearance:none;-webkit-appearance:none;background:transparent;color:#fff;' +
     'cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overflow:visible;font:inherit;' +
-    'transition:opacity .2s,width .3s cubic-bezier(.22,1,.36,1),border-radius .2s ease,left .25s ease,top .25s ease,transform .15s,box-shadow .15s,background .2s}' +
-    '.cab-main[hidden]{display:none}.cab-main>*{display:block;pointer-events:none;flex:none;transition:transform .3s cubic-bezier(.22,1,.36,1)}.cab-main>svg{width:22px;height:22px}' +
-    // 探頭：電腦只露 26px（半顆頭：一耳一眼），頭的中心壓在螢幕邊緣外一點
-    '.cab-main.cab-l{width:26px;border-radius:0 ' + H / 2 + 'px ' + H / 2 + 'px 0}.cab-main.cab-r{width:26px;border-radius:' + H / 2 + 'px 0 0 ' + H / 2 + 'px}' +
-    // 探頭時沒有底下的灰色標籤，頭往畫面裡歪約 12°，像從邊邊偷看；點開／hover 才出現標籤，像飄在上面
-    '.cab-main.cab-l,.cab-main.cab-r{opacity:.72;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}' +
-    '.cab-main.cab-l>*{transform:translateX(-20px) rotate(12deg)}.cab-main.cab-r>*{transform:translateX(20px) rotate(-12deg)}' +
-    // 手機和電腦露一樣多；可點範圍往外加大到約 44×60（Apple 建議至少 44pt）
+    'transition:width .3s cubic-bezier(.22,1,.36,1),border-radius .2s ease,left .25s ease,top .25s ease,transform .15s;' +
+    '--cab-bg:rgba(118,118,122,.72);--cab-blur:blur(10px);--cab-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24)}' +
+    // 底座獨立繪製毛玻璃，透明度只套在探頭的角色圖層。
+    '.cab-main::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;z-index:-1;pointer-events:none;border-radius:inherit;' +
+    'background:var(--cab-color,var(--cab-bg));box-shadow:var(--cab-shadow);-webkit-backdrop-filter:var(--cab-blur);backdrop-filter:var(--cab-blur);transition:background .2s,box-shadow .15s}' +
+    '.cab-main[hidden]{display:none}.cab-main>*{display:block;pointer-events:none;flex:none;opacity:var(--cab-head-opacity,1);transform:var(--cab-peek,none);transition:opacity .2s,transform .3s cubic-bezier(.22,1,.36,1)}.cab-main>svg{width:22px;height:22px}' +
+    // 角色置中於貼邊按鈕，再往外推；右側鏡射左側的姿勢。
+    '.cab-main.cab-l,.cab-main.cab-r{width:26px;--cab-bg:transparent;--cab-blur:none;--cab-shadow:none;--cab-head-opacity:.72}' +
+    '.cab-main.cab-l{border-radius:0 ' + H / 2 + 'px ' + H / 2 + 'px 0;--cab-peek:translateX(-13px) rotate(12deg)}' +
+    '.cab-main.cab-r{border-radius:' + H / 2 + 'px 0 0 ' + H / 2 + 'px;--cab-peek:translateX(13px) rotate(-12deg);--cab-facing:-1}' +
     '.cab-main::before{content:"";position:absolute;top:-6px;bottom:-6px;left:-18px;right:-18px}' +
-    '.cab-main.cab-press,.cab-main.cab-open,.cab-main:focus-visible{opacity:1;outline:none;background:rgba(102,102,108,.86);' +
-    'box-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}' +
-    '.cab-main:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px #ff3b84}' +
-    '.cab-main.cab-l.cab-press,.cab-main.cab-r.cab-press,.cab-main.cab-l.cab-open,.cab-main.cab-r.cab-open,.cab-main.cab-l:focus-visible,.cab-main.cab-r:focus-visible{width:' + W + 'px}' +
-    '.cab-main.cab-press>*,.cab-main.cab-open>*,.cab-main:focus-visible>*{transform:none}' +
-    '@media (hover:hover){.cab-main:hover{opacity:1;background:rgba(102,102,108,.86);box-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}.cab-main.cab-l:hover,.cab-main.cab-r:hover{width:' + W + 'px}.cab-main:hover>*{transform:none}}' +
-    '.cab-main.cab-lift{transition:opacity .2s,transform .15s,box-shadow .15s;opacity:1;width:' + W + 'px;border-radius:' + H / 2 + 'px;transform:scale(1.1);box-shadow:0 6px 18px rgba(0,0,0,.3)}.cab-main.cab-lift>*{transform:none}' +
+    '.cab-main.cab-press,.cab-main.cab-open{' + CAB_REVEAL + '}' +
+    '.cab-main:focus-visible{' + CAB_REVEAL + 'outline:2px solid #fff;box-shadow:0 0 0 4px #ff3b84}' +
+    '@media (hover:hover){.cab-main:hover{' + CAB_REVEAL + '}}' +
+    '.cab-main.cab-lift{transition:transform .15s;--cab-peek:none;--cab-head-opacity:1;width:' + W + 'px;border-radius:' + H / 2 + 'px;transform:scale(1.1);--cab-shadow:0 6px 18px rgba(0,0,0,.3)}' +
     // 頭比標籤大一點、往上提，耳朵破格露出標籤上緣；整顆頭輕輕飄（同原型），打開／hover 時開心晃
-    '.cab-eve{width:54px;height:48px;margin-top:-9px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.22));animation:cabFloat 3.4s ease-in-out infinite}' +
-    '@keyframes cabFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-2px) rotate(1.2deg)}}' +
+    '.cab-eve{width:54px;height:48px;margin-top:-9px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.22));transform:scaleX(var(--cab-facing,1));animation:cabFloat 3.4s ease-in-out infinite}' +
+    '@keyframes cabFloat{0%,100%{transform:scaleX(var(--cab-facing,1)) translateY(0) rotate(0)}50%{transform:scaleX(var(--cab-facing,1)) translateY(-2px) rotate(1.2deg)}}' +
     '.cab-main.cab-open .cab-eve,.cab-main.cab-press .cab-eve{animation:cabBob .9s ease-in-out infinite}@media (hover:hover){.cab-main:hover .cab-eve{animation:cabBob .9s ease-in-out infinite}}' +
-    '@keyframes cabBob{0%,100%{transform:translateY(0) scale(1.03)}50%{transform:translateY(-2.5px) scale(1.05)}}' +
+    '@keyframes cabBob{0%,100%{transform:scaleX(var(--cab-facing,1)) translateY(0) scale(1.03)}50%{transform:scaleX(var(--cab-facing,1)) translateY(-2.5px) scale(1.05)}}' +
     '.cab-ghost{position:fixed;z-index:2147482999;width:' + W + 'px;height:' + H + 'px;box-sizing:border-box;border-radius:' + H / 2 + 'px;border:2px dashed rgba(120,120,120,.75);' +
     'background:rgba(255,255,255,.18);pointer-events:none;opacity:0;transition:opacity .15s,transform .15s,border-color .15s}' +
     '.cab-ghost.cab-show{opacity:1}.cab-ghost.cab-near{transform:scale(1.15);border-color:#ff3b84;background:rgba(255,59,132,.12)}' +
@@ -68,7 +69,7 @@
     '.cab-item:focus-visible .cab-dot{outline:2px solid #fff;outline-offset:2px;border-color:#ff8ab6}' +
     '@media (hover:hover){.cab-item:hover .cab-dot{background:rgba(65,65,72,.95);border-color:#ff8ab6;transform:scale(1.08)}.cab-item:hover .cab-lab{background:rgba(42,42,48,.96)}}' +
     '.cab-item:active .cab-dot{transform:scale(.94)}' +
-    '@media (prefers-reduced-motion:reduce){.cab-main,.cab-main>*,.cab-item{transition:none}.cab-eve{animation:none!important}}';
+    '@media (prefers-reduced-motion:reduce){.cab-main,.cab-main::after,.cab-main>*,.cab-item{transition:none}.cab-eve{animation:none!important}}';
 
   // ---------- PINKY-L 的臉：貓耳 EVE（插畫 pinky-l.webp＋SVG 眼睛／耳朵動畫） ----------
   var ART = (function () {
@@ -206,7 +207,7 @@
     var main = document.createElement('button');
     main.type = 'button'; main.className = 'cab-main'; main.hidden = true;
     main.setAttribute('aria-haspopup', 'menu'); main.setAttribute('aria-expanded', 'false');
-    if (o.color) main.style.background = o.color;
+    if (o.color) main.style.setProperty('--cab-color', o.color);
     document.body.appendChild(main);
     var eve = makeEve(), eveOn = false, oneIcon = null;
 
@@ -399,7 +400,7 @@
   }
 
   root.CLCAssist = {
-    version: 1,
+    version: 1, build: BUILD,
     get: function (o) {
       if (inst) return inst;
       if (!document.body) throw new Error('CLCAssist.get：要等 body 出現後再呼叫');
