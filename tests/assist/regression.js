@@ -124,6 +124,9 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await p.waitForTimeout(2000);
     const painted = await p.evaluate(() => new Promise(r => { const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=t'; s.onload = () => { CLCSiteSnap.save(2); const c = CLCSiteEnter.card(2); r({ jpeg: !!c && /^data:image\/jpeg/.test(c.img), size: c ? c.img.length : 0 }); }; document.head.appendChild(s); }));
     ok(tag, '站卡：離開首頁時畫出霧化圖、存起來', painted.jpeg && painted.size < 200000, JSON.stringify(painted));
+    await p.evaluate(() => { localStorage.removeItem('clc_card_ya'); });
+    await p.goto(H + '/ya/index.html', { waitUntil: 'commit' }); await p.waitForTimeout(200);
+    ok(tag, '站卡：第一次來（這台沒有站卡）用網站寫進 HTML 的預設站卡', await p.evaluate(() => { const c = document.getElementById('clc-site-enter'); return !!c && /gif/.test(c.style.backgroundImage) && c.style.backgroundColor === 'rgb(51, 68, 85)'; }));
     await p.evaluate(() => { localStorage.removeItem('clc_card_sr'); });
     await p.goto(H + '/sr/', { waitUntil: 'commit' }); await p.waitForTimeout(400);
     ok(tag, '站卡：沒有站卡的直接開首頁不蓋', await p.evaluate(() => !document.getElementById('clc-site-enter')));
@@ -174,6 +177,13 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     ok(tag, 'LF 框裡滑過去後返回：直接換回背後的上一站（不重新載入）', await p.evaluate(() => { const sh = document.getElementById('lfShell'), v = [...sh.querySelectorAll('iframe')].filter(f => getComputedStyle(f).visibility !== 'hidden'); return v.length === 1 && /\/sr\/$/.test(v[0].contentWindow.location.pathname) && !sh.classList.contains('lf-loading'); }));
     await p.goBack(); await p.waitForTimeout(600);
     ok(tag, 'LF 框裡預載：關框時背後的框一起清掉', await p.evaluate(() => document.getElementById('lfShell').hidden && document.querySelectorAll('#lfShell iframe').length === 1));
+
+    // L. 直接開 DX 首頁：請瀏覽器在背後預先轉譯左右兩站（Chrome Speculation Rules；測試環境開著 DevTools 不會真的轉譯，只檢查規則）
+    await p.goto(H + '/');
+    await p.evaluate(() => { window.isSuperuser = true; const s = document.createElement('script'); s.src = '/clc-sso.js?v=t'; s.dataset.clcSite = 'dx'; document.head.appendChild(s); });
+    await p.waitForTimeout(4500);
+    const rules = await p.evaluate(() => { const s = document.getElementById('clc-site-prerender'); try { return JSON.parse(s.textContent).prerender[0].urls.map(u => new URL(u).pathname).join(','); } catch (_) { return ''; } });
+    ok(tag, '直接開 DX 首頁：預先轉譯 YA、SR 首頁', rules === '/ya/,/sr/', rules);
 
     // J. 一般開頁（不是換站）的經文等待維持原樣（霧化、會出現）
     await p.goto(H + '/sr/w.html'); await p.waitForTimeout(300);

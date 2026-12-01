@@ -32,7 +32,7 @@ function rewriteLocation(location, upstreamUrl, prefix, ownOrigin) {
   return ownOrigin + prefix + target.pathname + target.search + target.hash;
 }
 
-async function proxy(request, site, url) {
+async function proxy(request, site, url, env) {
   const upstreamBase = SITES[site.key];
   const upstreamUrl = upstreamBase + site.rest + url.search;
 
@@ -64,7 +64,12 @@ async function proxy(request, site, url) {
   }
 
   const location = upstream.headers.get('location');
-  if (!location) return injectSso(upstream, site.key);
+  if (!location) {
+    // YA、SR 首頁：把網站預設站卡寫進 HTML，第一次來的人第一個畫面也有站卡（2026-12-01 Henry 定案）
+    const home = request.method === 'GET' && CARD_SITES.includes(site.key) && /^\/(index\.html)?$/.test(site.rest);
+    const form = /Mobi|Android|iPhone|iPad/i.test(request.headers.get('user-agent') || '') ? 'phone' : 'desktop';
+    return injectSso(upstream, site.key, home ? await getSiteCard(env, site.key, form) : null);
+  }
 
   const outHeaders = new Headers(upstream.headers);
   outHeaders.set('location', rewriteLocation(location, upstreamUrl, site.prefix, url.origin));
@@ -76,11 +81,12 @@ async function proxy(request, site, url) {
 }
 
 // 分站的 HTML 頁面自動插入 DX04 單一登入程式（/clc-sso.js），分站程式不用修改。
-function injectSso(res, key) {
+function injectSso(res, key, card) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
+  const pre = card ? '<script>window.CLC_DEFAULT_CARD=' + JSON.stringify({ site: key, img: card.img, bg: card.bg }).replace(/</g, '\\u003c') + '</script>' : '';
   return new HTMLRewriter().on('head', {
-    element(el) { el.append(`<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201h"></script><script src="/clc-sso.js?v=20261201-sw6" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+    element(el) { el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201i"></script><script src="/clc-sso.js?v=20261201-sw7" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 
@@ -613,11 +619,65 @@ async function handleDump(request, env, url) {
   return json({ ok: true, title: one(title || body).slice(0, 20), tag, full });
 }
 
+/* ---------- /api/site-card：網站預設站卡（2026-12-01 Henry 定案） ----------
+  YA、SR 首頁的霧化站卡由 Superuser 的裝置離開首頁時上傳（最多 6 小時一次），存 R2（DUMP_BUCKET 的 site-card/），
+  轉送首頁時寫進 HTML（injectSso），第一次來、這台裝置沒有站卡的人也有。圖已經霧化，看不出文字。
+  POST { idToken（Google 登入憑證）, site: ya|sr, form: phone|desktop, img: data:image/jpeg, bg }
+  只收 email 在 SITE_CARD_EMAILS（沒設就用 DUMP_EMAILS）裡的人。DX 不上傳（只有 Henry 用，首頁有個人資料）。 */
+const CARD_SITES = ['ya', 'sr'], CARD_FORMS = ['phone', 'desktop'];
+const cardMem = {};
+async function getSiteCard(env, site, form) {
+  if (!env.DUMP_BUCKET || !CARD_FORMS.includes(form)) return null;
+  const k = site + '/' + form, m = cardMem[k];
+  if (m && Date.now() - m.at < 300000) return m.v;
+  let v = null;
+  try { const o = await env.DUMP_BUCKET.get('site-card/' + k + '.json'); v = o ? await o.json() : null; } catch (_) {}
+  cardMem[k] = { v, at: Date.now() };
+  return v;
+}
+let googleKeys = null;
+async function googleVerify(idToken, allow) {
+  const [h, p, sig] = String(idToken || '').split('.');
+  if (!allow.length || !sig) return null;
+  const url64 = s => dumpB64.bytes(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+  let head, claims;
+  try { head = JSON.parse(new TextDecoder().decode(url64(h))); claims = JSON.parse(new TextDecoder().decode(url64(p))); } catch (_) { return null; }
+  const now = Date.now() / 1000;
+  if (head.alg !== 'RS256' || !/^(https:\/\/)?accounts\.google\.com$/.test(claims.iss || '') || !/\.apps\.googleusercontent\.com$/.test(claims.aud || '') || !(claims.exp > now)) return null;
+  if (!googleKeys || googleKeys.exp < Date.now()) {
+    const r = await fetch('https://www.googleapis.com/oauth2/v3/certs');
+    googleKeys = { keys: (await r.json()).keys || [], exp: Date.now() + 3600000 };
+  }
+  const jwk = googleKeys.keys.find(k => k.kid === head.kid);
+  if (!jwk) return null;
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+  if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, url64(sig), new TextEncoder().encode(h + '.' + p))) return null;
+  const email = String(claims.email || '').toLowerCase();
+  return claims.email_verified && allow.includes(email) ? email : null;
+}
+async function handleSiteCard(request, env) {
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+  if (request.method !== 'POST') return json({ ok: false }, 405);
+  if (request.headers.get('Origin') !== new URL(request.url).origin) return json({ ok: false }, 403);
+  if (!env.DUMP_BUCKET) return json({ ok: false, error: 'no-bucket' }, 500);
+  let b; try { b = await request.json(); } catch (_) { return json({ ok: false }, 400); }
+  if (!CARD_SITES.includes(b.site) || !CARD_FORMS.includes(b.form) || typeof b.img !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b.img) || b.img.length > 150000) return json({ ok: false }, 400);
+  const bg = /^(rgba?\([\d.,\s]+\)|#[0-9a-f]{3,8})$/i.test(b.bg || '') ? b.bg : '#0f1117';
+  const allow = String(env.SITE_CARD_EMAILS || env.DUMP_EMAILS || '').toLowerCase().split(/[\s,，;；]+/).filter(Boolean);
+  const who = await googleVerify(b.idToken, allow).catch(() => null);
+  if (!who) return json({ ok: false }, 403);
+  const v = { img: b.img, bg, at: Date.now() };
+  await env.DUMP_BUCKET.put('site-card/' + b.site + '/' + b.form + '.json', JSON.stringify(v), { httpMetadata: { contentType: 'application/json' } });
+  cardMem[b.site + '/' + b.form] = { v, at: Date.now() };
+  return json({ ok: true });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     if (url.pathname === '/api/site-info') return handleSiteInfo(request, ctx);
+    if (url.pathname === '/api/site-card') return handleSiteCard(request, env);
     if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
     if (url.pathname === '/api/yt-search') return handleYtSearch(request, env, ctx);
     if (url.pathname === '/api/dump' || url.pathname.startsWith('/api/dump/')) return handleDump(request, env, url);
@@ -628,7 +688,7 @@ export default {
       if (site.rest === '') {
         return Response.redirect(url.origin + site.prefix + '/' + url.search, 301);
       }
-      return proxy(request, site, url);
+      return proxy(request, site, url, env);
     }
 
     if (env.ASSETS && env.ASSETS.fetch) {

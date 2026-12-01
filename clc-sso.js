@@ -391,7 +391,7 @@
   function installSiteSwipe() {
     if (framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201c'; s.async = true; document.head.appendChild(s);
+      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201d'; s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     const dirtyForms = new Set();
@@ -431,7 +431,7 @@
     let verseIdx = -1;
     if (!window.clcVerseWait) import('/verse-wait.js?v=9').catch(() => {}); // 站卡上的經文（很小，先載）
     function saveSelf() {
-      if (!snap() || navigating || visual || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('clc-site-entering')) return;
+      if (document.prerendering || !snap() || navigating || visual || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('clc-site-entering')) return;
       snap().save(currentSite());
     }
     function setParts(t) { visual.parts.forEach(el => { el.style.transform = t; }); }
@@ -609,9 +609,26 @@
     // LF 外殼把這一頁換回前面（或藏到背後）時，清掉滑動狀態
     window.addEventListener('clc-shell-visibility', () => { navigating = false; gesture = null; restore(); setViewTransition(false); });
     // LF 框裡的首頁：載完、閒下來後請外殼在背後預載左右兩站（滑的時候拖真的頁面）
-    const preload = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(() => {
-      try { if (isHome() && inShell() && typeof parent.lfShellPreload === 'function') parent.lfShellPreload([1, 2].map(k => withEntry(routes[(currentSite() + k) % routes.length]))); } catch (_) {}
-    }), 1500);
+    // 只有能左右滑的人（isSuperuser，登入後才確定）才預載；每秒再看一次，最多 20 秒
+    let preTries = 0;
+    function preloadNow() {
+      if (!isHome()) return;
+      if (!window.isSuperuser) { if (++preTries <= 20) setTimeout(preloadNow, 1000); return; }
+      const urls = [1, 2].map(k => withEntry(routes[(currentSite() + k) % routes.length]));
+      try { if (inShell() && typeof parent.lfShellPreload === 'function') { parent.lfShellPreload(urls); return; } } catch (_) {}
+      // 直接開（不在框裡）的首頁：請瀏覽器在背後預先轉譯左右兩站（Chrome Speculation Rules），滑過去是瞬間的；
+      // 還沒轉譯好或瀏覽器不支援，就照常換頁＋站卡（2026-12-01 Henry 定案）
+      try {
+        if (window.top !== window || document.getElementById('clc-site-prerender')) return;
+        if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'))) return;
+        if (navigator.connection && navigator.connection.saveData) return;
+        const sr = document.createElement('script');
+        sr.type = 'speculationrules'; sr.id = 'clc-site-prerender';
+        sr.textContent = JSON.stringify({ prerender: [{ source: 'list', urls, eagerness: 'immediate' }] });
+        document.head.appendChild(sr);
+      } catch (_) {}
+    }
+    const preload = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(preloadNow), 1500);
     if (document.readyState === 'complete') preload(); else window.addEventListener('load', preload, { once:true });
     window.addEventListener('pagehide', saveSelf); // 離開首頁（開 App、換頁）時存下畫面
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSelf(); });

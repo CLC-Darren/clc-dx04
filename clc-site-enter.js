@@ -11,8 +11,12 @@
   function card(i) {
     try {
       const list = JSON.parse(localStorage.getItem(key(i)) || '[]');
-      return list.find(c => c && c.img && Math.abs(c.w - innerWidth) <= 2) || null;
-    } catch (_) { return null; }
+      const own = list.find(c => c && c.img && Math.abs(c.w - innerWidth) <= 2);
+      if (own) return own;
+    } catch (_) {}
+    // 這台裝置沒有：用網站寫進 HTML 的預設站卡（_worker.js，只有這一站自己的）
+    const d = window.CLC_DEFAULT_CARD;
+    return d && d.site === SITES[i] && d.img ? d : null;
   }
   function putCard(i, c) {
     try {

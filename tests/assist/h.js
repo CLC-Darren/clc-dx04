@@ -15,6 +15,7 @@ const FAKE = {
   '/sr/': `<!doctype html><html><head><meta name="viewport" content="width=device-width"><script src="/verse-wait.js?v=t"></script><script src="/clc-site-enter.js?v=t"></script></head><body style="margin:0;background:#112233"><h1 style="color:#fff">SR 首頁</h1><div style="margin:20px;height:80px;border-radius:16px;background:#2a3550">卡片 文字</div></body></html>`,
   '/ya/': `<!doctype html><html><head><meta name="viewport" content="width=device-width"><script src="/verse-wait.js?v=t"></script><script src="/clc-site-enter.js?v=t"></script></head><body style="margin:0;background:#223344"><h1>YA 首頁</h1></body></html>`,
   '/': `<!doctype html><html><head><meta name="viewport" content="width=device-width"><script src="/verse-wait.js?v=t"></script><script src="/clc-site-enter.js?v=t"></script></head><body style="margin:0;background:#0b0e14"><h1>DX 首頁</h1></body></html>`,
+  '/ya/index.html': `<!doctype html><html><head><meta name="viewport" content="width=device-width"><script>window.CLC_DEFAULT_CARD={site:'ya',img:'data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=',bg:'#334455'}</script><script src="/verse-wait.js?v=t"></script><script src="/clc-site-enter.js?v=t"></script></head><body style="margin:0"><h1>YA 首頁（預設站卡）</h1></body></html>`,
   '/sr/w.html': page('SR w', '<h1>SR w</h1><script src="/verse-wait.js?v=t"></script><script>var f=clcVerseWait({delay:0});setTimeout(f,1200)</script>'),
 };
 async function setup(ctx) {
