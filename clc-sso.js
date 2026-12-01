@@ -431,10 +431,24 @@
     let verseIdx = -1;
     if (!window.clcVerseWait) import('/verse-wait.js?v=9').catch(() => {}); // 站卡上的經文（很小，先載）
     function saveSelf() {
-      if (document.prerendering || !snap() || navigating || visual || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('clc-site-entering')) return;
+      if (document.prerendering || !snap() || navigating || visual || gesture || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('clc-site-entering')) return;
       snap().save(currentSite());
     }
     function setParts(t) { visual.parts.forEach(el => { el.style.transform = t; }); }
+    // 左右兩站的站卡先做好、圖先解碼（首頁閒下來時），滑動時只移動，不讀資料、不解碼（2026-12-01 Henry：滑動中不能卡）
+    const covers = {};
+    function prepCovers() {
+      if (!window.CLCSiteEnter || !isHome()) return;
+      if (verseIdx < 0 && window.clcVerseWait) verseIdx = Math.floor(Math.random() * (window.clcVerseWait.count || 1));
+      [1, 2].forEach(k => {
+        const next = (currentSite() + k) % routes.length;
+        if (covers[next]) return;
+        const el = window.CLCSiteEnter.cover(next, verseIdx);
+        covers[next] = el;
+        const m = /url\("([^"]+)"\)/.exec(el.style.backgroundImage || '');
+        if (m) { const im = new Image(); im.src = m[1]; if (im.decode) im.decode().catch(() => {}); el.__img = im; }
+      });
+    }
     function makeVisual(dx) {
       const next = (currentSite() + (dx < 0 ? 1 : 2)) % routes.length;
       if (visual && visual.next === next) return;
@@ -442,9 +456,10 @@
       if (visual) restore(true);
       const body = document.body;
       if (verseIdx < 0 && window.clcVerseWait) verseIdx = Math.floor(Math.random() * (window.clcVerseWait.count || 1));
-      const layer = window.CLCSiteEnter ? window.CLCSiteEnter.cover(next, verseIdx) : document.createElement('div');
+      const layer = covers[next] || (window.CLCSiteEnter ? window.CLCSiteEnter.cover(next, verseIdx) : document.createElement('div'));
+      covers[next] = layer;
       layer.id = 'clc-site-transition';
-      layer.style.position = 'fixed'; layer.style.inset = '0'; layer.style.zIndex = '0'; layer.style.pointerEvents = 'none'; layer.style.willChange = 'transform';
+      layer.style.position = 'fixed'; layer.style.inset = '0'; layer.style.zIndex = '0'; layer.style.pointerEvents = 'none'; layer.style.willChange = 'transform'; layer.style.transition = 'none';
       if (!window.CLCSiteEnter) layer.style.background = '#0f1117';
       visual = { layer, next, parts: [layer], css: prev ? prev.css : { transform:body.style.transform, transition:body.style.transition, position:body.style.position, zIndex:body.style.zIndex, willChange:body.style.willChange }, overflow: prev ? prev.overflow : document.documentElement.style.overflowX };
       document.documentElement.appendChild(layer);
@@ -519,8 +534,7 @@
       gesture = null;
       if (g.live) { // 真的頁面：LF 外殼換過去；這一站的站卡等動畫完再存
         try { parent.lfShellDrag(g.live, g.dx, 'commit'); } catch (_) {}
-        setTimeout(() => { if (snap()) snap().save(currentSite()); }, 400);
-        return;
+        return; // 不在這裡畫站卡：新站剛到，畫圖會卡（站卡在首頁閒下來時已經存好）
       }
       commit(g.dx);
     }, { passive:true });
@@ -531,10 +545,9 @@
     function commit(dx) { // dx < 0：往右邊的站（下一站）；dx > 0：往左邊的站（上一站）
       const live = urlFor(dx);
       if (liveReady(live)) { // 電腦版箭頭／鍵盤：背後載好了就直接滑過去
-        try { if (parent.lfShellDrag(live, dx < 0 ? -1 : 1, 'commit')) { setTimeout(() => { if (snap()) snap().save(currentSite()); }, 400); return; } } catch (_) {}
+        try { if (parent.lfShellDrag(live, dx < 0 ? -1 : 1, 'commit')) return; } catch (_) {}
       }
-      makeVisual(dx);
-      if (snap()) snap().save(currentSite()); // 這一站目前的站卡，下次滑回來用
+      makeVisual(dx); // 不在這裡畫站卡：畫圖很重，會讓滑動動畫卡住（站卡在首頁閒下來時已經存好）
       const shell = inShell();
       try { sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), verse: verseIdx, swap: shell })); } catch (_) {}
       navigating = true;
@@ -610,7 +623,7 @@
     window.addEventListener('clc-shell-visibility', () => { navigating = false; gesture = null; restore(); setViewTransition(false); });
     // LF 框裡的首頁：載完、閒下來後請外殼在背後預載左右兩站（滑的時候拖真的頁面）
     // 只有能左右滑的人（isSuperuser，登入後才確定）才預載；每秒再看一次，最多 20 秒
-    let preTries = 0, prerenderLater = false;
+    let preTries = 0;
     // 首頁讀完、穩定後先存一張站卡（不用等離開才存；LF 背後預載的框也會有），頁面還在讀資料就晚點再試
     let saveTries = 0;
     function settledSave() {
@@ -620,22 +633,12 @@
     }
     function preloadNow() {
       if (!isHome()) return;
-      if (!preTries) setTimeout(settledSave, 1500);
+      if (!preTries) { setTimeout(settledSave, 1500); setTimeout(prepCovers, 2000); }
       if (!window.isSuperuser) { if (++preTries <= 20) setTimeout(preloadNow, 1000); return; }
       const urls = [1, 2].map(k => withEntry(routes[(currentSite() + k) % routes.length]));
       try { if (inShell() && typeof parent.lfShellPreload === 'function') { parent.lfShellPreload(urls); return; } } catch (_) {}
-      // 直接開（不在框裡）的首頁：請瀏覽器在背後預先轉譯左右兩站（Chrome Speculation Rules），滑過去是瞬間的；
-      // 還沒轉譯好或瀏覽器不支援，就照常換頁＋站卡（2026-12-01 Henry 定案）
-      try {
-        if (window.top !== window || document.getElementById('clc-site-prerender')) return;
-        if (!prerenderLater) { prerenderLater = true; setTimeout(preloadNow, 4000); return; } // 再晚 4 秒：先讓這一頁自己忙完，背後轉譯才不會讓滑動卡
-        if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('speculationrules'))) return;
-        if (navigator.connection && navigator.connection.saveData) return;
-        const sr = document.createElement('script');
-        sr.type = 'speculationrules'; sr.id = 'clc-site-prerender';
-        sr.textContent = JSON.stringify({ prerender: [{ source: 'list', urls, eagerness: 'immediate' }] });
-        document.head.appendChild(sr);
-      } catch (_) {}
+      // 直接開（不在框裡）的首頁：不預先轉譯左右兩站（2026-12-01 Henry：背後轉譯和這一頁搶效能，滑動會卡）。
+      // 滑動用先做好的站卡，放手後才換頁。
     }
     const preload = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(preloadNow), 1500);
     if (document.readyState === 'complete') preload(); else window.addEventListener('load', preload, { once:true });
