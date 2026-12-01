@@ -57,7 +57,11 @@
   }
   // 被別的頁面嵌入？開在 LinFamily 外殼（#lfShell）框裡的不算，那就是使用者眼前的整頁
   function framed() {
-    try { if (window.top === window) return false; const f = window.frameElement; return !(f && f.parentElement && f.parentElement.id === 'lfShell'); } catch (_) { return true; }
+    try { if (window.top === window) return false; const f = window.frameElement; return !(f && f.parentElement && (f.parentElement.id === 'lfShell' || inTrack())); } catch (_) { return true; }
+  }
+  // 在換站軌道（clc-site-track.js，瀏覽器原生橫向捲動）裡：左右滑交給軌道，這一頁不裝自己的滑動
+  function inTrack() {
+    try { const f = window.frameElement; return !!(f && f.closest && f.closest('#clcTrack')); } catch (_) { return false; }
   }
   const entry = readEntry();
   if (window.top === window) {
@@ -389,7 +393,7 @@
     if (!st) { st = document.createElement('style'); st.id = 'clc-site-vt'; st.textContent = '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}'; document.head.appendChild(st); }
   }
   function installSiteSwipe() {
-    if (framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
+    if (framed() || inTrack() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
       const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201e'; s.async = true; document.head.appendChild(s);
     }

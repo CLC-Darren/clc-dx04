@@ -86,7 +86,7 @@ function injectSso(res, key, card) {
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
   const pre = card ? '<script>window.CLC_DEFAULT_CARD=' + JSON.stringify({ site: key, img: card.img, bg: card.bg }).replace(/</g, '\\u003c') + '</script>' : '';
   return new HTMLRewriter().on('head', {
-    element(el) { el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261201-sw10" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+    element(el) { el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261201-sw11" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 
