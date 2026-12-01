@@ -335,3 +335,15 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 #receptionChecklistStatus:empty{display:none}
 
 #mealNameField[hidden],#mealPriceFields[hidden],#mealReporterWrap[hidden]{display:none}
+
+#openCountFromSection:target {
+  scroll-margin-top: 24px;
+  animation: count-link-highlight 7s linear both;
+}
+@keyframes count-link-highlight {
+  0%, 85% { box-shadow: 0 0 0 3px #fff, 0 0 0 7px #a53843; }
+  100% { box-shadow: 0 0 0 3px #fff0, 0 0 0 7px #a5384300; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #openCountFromSection:target { animation-timing-function: steps(1, end); }
+}
