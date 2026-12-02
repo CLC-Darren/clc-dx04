@@ -518,12 +518,21 @@ document.addEventListener('DOMContentLoaded', renderHeaderComponent);
   function pageUrl() {
     const frame = document.getElementById('appFrame');
     if (frame && !frame.classList.contains('hidden') && (frame.dataset.src || frame.getAttribute('src'))) {
+      try { const share = frame.contentWindow.CLC_SHARE_URL; if (share) return share; } catch (_) {}
       try { const href = frame.contentWindow.location.href; if (href && href !== 'about:blank') return href; } catch (_) {}
       return new URL(frame.dataset.src || frame.getAttribute('src'), location.href).href;
     }
-    return location.href;
+    return window.CLC_SHARE_URL || location.href;
   }
   // 右鍵選單的網址使用各站自己的網域，並保留頁面路徑、查詢和錨點。
+  // LF owns the shared resolver; load separately from auth and retain direct-page fallback.
+  if (!window.CLCShareURL && !document.querySelector('script[data-clc-share-resolver]')) {
+    const script = document.createElement('script');
+    script.src = 'https://linfamily.pages.dev/shared/navigation/share-url.v1.js';
+    script.async = true;
+    script.dataset.clcShareResolver = '1';
+    document.head.appendChild(script);
+  }
   const ORIGINAL_HOSTS = {
     lf: 'https://linfamily.pages.dev',
     ya: 'https://clc-ya-portal.pages.dev',
@@ -531,7 +540,13 @@ document.addEventListener('DOMContentLoaded', renderHeaderComponent);
   };
   const DX_HOST = 'clc-dx04.pages.dev';
   function originalUrl(href) {
+    if (window.CLCShareURL) return window.CLCShareURL.resolve(href, location.href);
     const u = new URL(href, location.href);
+    // A wrapper without the resolver is not a valid share destination.
+    if ((u.origin === 'https://clc-dx04.pages.dev' || u.origin === ORIGINAL_HOSTS.lf) &&
+        ((/^\/(?:lf\/?)?(?:index(?:\.html)?)?$/.test(u.pathname) && u.searchParams.has('app')) ||
+         /^\/(?:lf\/)?open(?:\.html)?\/?$/.test(u.pathname) ||
+         (u.origin === 'https://clc-dx04.pages.dev' && /^\/sites(?:\/index(?:\.html)?)?\/?$/.test(u.pathname)))) return null;
     const site = u.hostname === DX_HOST && u.pathname.match(/^\/(lf|ya|sr)(\/.*)?$/i);
     if (site || u.hostname === DX_HOST || Object.values(ORIGINAL_HOSTS).includes(u.origin)) {
       // 分享的連結不帶 LF App 的返回狀態。
@@ -583,6 +598,7 @@ document.addEventListener('DOMContentLoaded', renderHeaderComponent);
     document.dispatchEvent(new CustomEvent('clc-menu-open', { detail: 'headerLink' }));
     closeMenu();
     const link = originalUrl(pageUrl());
+    if (!link) { toast('Link unavailable — try again'); return; }
     menu = document.createElement('div');
     menu.className = 'clc-hmenu'; menu.setAttribute('role', 'menu');
     menu.innerHTML = '<button type="button" role="menuitem" data-act="copy" class="clc-hmenu-copy"><span>Copy link</span><span class="clc-hmenu-url"></span></button><button type="button" role="menuitem" data-act="open">Open in new window</button>';
