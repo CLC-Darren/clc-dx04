@@ -130,3 +130,12 @@ flowchart TD
 ## 6. 修改邊界
 
 本次只建立文件，不改程式。先根據測試確認是路由／權限同步／兩者同時發生，再討論最小修正。不能為修滑動而放寬登入權限、把各 Sandbox 合併、讓 App 登出向上傳播、重寫原生 scroll-snap 或破壞既有 Loading、預載、音樂外殼。若舊文件或實作與本次確認規則有出入，先列出差異再由使用者確認修正方式。
+
+
+## 7. 2026-12-02｜重現結果與最小修正（實機驗收待回報）
+
+使用者按第 5 節測試：LF 一般帳號切回 Superuser 後，DX 有皇冠且可滑動（未使用診斷連結、未另登入 DX）。其後在同一 LF Sandbox 滑到 YA、SR，兩站都有皇冠；SR 登出後正常回到未登入 LF。LF 重新登入 Superuser、點原本 DX 圖示，DX **有皇冠但不能滑動**（未重新整理、未另登入）。此重現將優先修正範圍縮到滑動框架啟用；故障當下的 clc_track_ok 與 iframe URL 未直接讀取，不能宣稱已實機證明唯一根因。
+
+使用者同意後，LF commit [7103264](https://github.com/DX04L/LinFamily/commit/710326440b59ef646496069894112648f9e9ab31) 將 `js/lf-music.js` 的 `trackHref()` 改為以 LF 當下已確認的 `window.isSuperuser === true` 決定手機三站首頁是否進 /sites/，不再依賴全域歷史記號；`index.html` 同步更新 script 版本。DX 內層站台仍須獨立驗證 Superuser 才解鎖原生滑動。未修改 Vault、SSO、Firebase、Loading、原生滑動框架、音樂與 Home；也未修正診斷深連結可能繞過唯一登入入口的另案。
+
+修正後最優先實機驗收：更新到新部署版本，從 LF Superuser 進 DX → 滑到 SR 並登出 → 從 LF 重新登入 → 原本 DX 圖示 → 確認有皇冠且可以滑動，再確認 YA/SR 皇冠。另驗一般帳號、桌面及已在 /sites/ 的重整還原；早期載入尚未確認 LF 角色的普通首頁深連結不使用舊記號，必要時另查初始化時序。尚未完成實機驗收。
