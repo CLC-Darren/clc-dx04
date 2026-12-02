@@ -573,6 +573,23 @@
       if (window.__clcShellHidden) { setTimeout(settledSave, 3000); return; } // 換站軌道裡背後的站：等它換到前面才畫（不跟眼前那一頁搶）
       whenQuiet(saveSelf);
     }
+    let promoting = false;
+    async function promoteTrack() {
+      if (promoting) return;
+      promoting = true;
+      try {
+        // Header 先回報角色，Google 憑證／跨站登入可能稍後才同步完成；不在同步途中換頁。
+        if (syncing) await syncing;
+        await waitIdle();
+        if (!isHome() || !window.isSuperuser || (window.clcSiteRoleState && window.clcSiteRoleState !== 'superuser') ||
+            window.top !== window || !matchMedia('(pointer:coarse)').matches || !['dx','lf'].includes(entry.key)) return;
+        try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
+        const u = new URL('/sites/', location.href);
+        u.searchParams.set('site', ['dx', 'ya', 'sr'][currentSite()]);
+        if (entry.key === 'lf') u.searchParams.set('lfhome', entryURL.href);
+        location.replace(u.href);
+      } finally { promoting = false; }
+    }
     function preloadNow() {
       if (!isHome()) return;
       if (!preTries) setTimeout(settledSave, 1500);
@@ -581,17 +598,13 @@
       // 記一個記號，下次一開首頁（clc-track-go，頁面最前面）就直接進軌道，不用等登入確認完
       if (window.top !== window || !matchMedia('(pointer:coarse)').matches || !['dx', 'lf'].includes(entry.key)) return;
       if (window.clcSiteRoleState && window.clcSiteRoleState !== 'superuser') return;
-      try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
-      const u = new URL('/sites/', location.href);
-      u.searchParams.set('site', ['dx', 'ya', 'sr'][currentSite()]);
-      if (entry.key === 'lf') u.searchParams.set('lfhome', entryURL.href);
-      location.replace(u.href);
+      promoteTrack().catch(e => console.warn('[CLC] 軌道初始化失敗', e));
     }
     const preload = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(preloadNow), 1500);
     if (document.readyState === 'complete') preload(); else window.addEventListener('load', preload, { once:true });
     window.addEventListener('clc-admin-changed', () => {
       // 若驗證比初始輪詢晚完成，仍能進軌道，不必重開 PWA。
-      if (window.isSuperuser && window.clcSiteRoleState === 'superuser' && window.top === window && matchMedia('(pointer:coarse)').matches && ['dx','lf'].includes(entry.key) && isHome()) preloadNow();
+      if (window.isSuperuser && window.clcSiteRoleState === 'superuser' && window.top === window && matchMedia('(pointer:coarse)').matches && ['dx','lf'].includes(entry.key) && isHome()) preload();
     });
     window.addEventListener('pagehide', saveSelf); // 離開首頁（開 App、換頁）時存下畫面
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSelf(); });
