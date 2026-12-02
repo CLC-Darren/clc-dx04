@@ -1,0 +1,43 @@
+name: Share URL regression
+on:
+  push:
+    paths:
+      - 'header.js'
+      - 'shared/header/**'
+      - 'tests/navigation/**'
+      - 'sites/**'
+      - '_worker.js'
+      - 'open.html'
+      - 'clc-sso.js'
+      - 'lf-back.js'
+      - '.github/workflows/share_url_tests.yml'
+  pull_request:
+    paths:
+      - 'header.js'
+      - 'shared/header/**'
+      - 'tests/navigation/**'
+      - 'sites/**'
+      - '_worker.js'
+      - 'open.html'
+      - 'clc-sso.js'
+      - 'lf-back.js'
+      - '.github/workflows/share_url_tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: DX04L/LinFamily
+          path: _lf-share-tests
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/navigation/share-url.test.cjs
+        env:
+          CLC_SHARE_RESOLVER: ${{ github.workspace }}/_lf-share-tests/shared/navigation/share-url.v1.js
