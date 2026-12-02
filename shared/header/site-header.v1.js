@@ -663,9 +663,9 @@ async function triggerAdminLogin() {
       ]);
       const md = m && m.exists ? m.data() : null;
       if (md && md.role === 'member' && md.active !== false) { alert(`歡迎，${result.user.displayName || email}！`); return; }
-      await window.auth.signOut();
+      // 登入的是「人」，能做什麼看「權限」（2026-12-02 Henry）：不在名單也保持登入，只是照訪客權限；不再把人登出。
       applyAdminState(false, "");
-      alert(r && r.exists && r.data().status === 'pending' ? '審核中，請等候確認。' : `帳號【${email}】還沒有加入，請聯絡你的小組長，用小組的邀請連結加入。`);
+      alert(r && r.exists && r.data().status === 'pending' ? '已登入。會員申請審核中，通過後就能使用會員功能。' : `已登入。帳號【${email}】還不是本站會員，目前可以使用公開的功能；要使用會員功能，請聯絡你的小組長，用小組的邀請連結加入。`);
     }
   } catch (error) {
     console.error("登入錯誤:", error);
