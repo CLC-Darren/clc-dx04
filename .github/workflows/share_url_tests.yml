@@ -4,6 +4,8 @@ on:
     paths:
       - 'header.js'
       - 'shared/header/**'
+      - 'shared/desktop/app-entries.v1.js'
+      - 'index.html'
       - 'tests/navigation/**'
       - 'sites/**'
       - '_worker.js'
@@ -15,6 +17,8 @@ on:
     paths:
       - 'header.js'
       - 'shared/header/**'
+      - 'shared/desktop/app-entries.v1.js'
+      - 'index.html'
       - 'tests/navigation/**'
       - 'sites/**'
       - '_worker.js'
