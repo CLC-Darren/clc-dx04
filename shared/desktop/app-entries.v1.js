@@ -237,8 +237,8 @@
     frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-downloads');
     frame.setAttribute('allow','fullscreen');
     frame.style.cssText = 'display:block;flex:1;min-height:0;width:100%;border:0;background:white';
-    if (useHeaderMenu && !document.getElementById('appFrame')) {
-      // YA、SR 的既有 Header 選單從 appFrame 讀取站內開啟的網址。
+    if (!document.getElementById('appFrame')) {
+      // DX、YA、SR 的 Header 都從 appFrame 讀取站內開啟的網址；關閉 section 時一併移除。
       frame.id = 'appFrame';
       frame.dataset.src = destination.href;
     }
