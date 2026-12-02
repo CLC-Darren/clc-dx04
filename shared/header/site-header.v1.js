@@ -712,7 +712,11 @@ document.addEventListener('DOMContentLoaded', () => {
   if (typeof window.CLC_HEADER.afterRender === 'function') { try { window.CLC_HEADER.afterRender(); } catch (e) { console.error('Header afterRender', e); } }
   // 登入狀態若比 Header 渲染更早回來，渲染後重新套用一次（不再發出事件）。
   const last = window.__clcLastAdminState;
-  if (last && last.active) applyAdminState(true, last.email, false, last.viewer, last.lead);
+  if (last && last.active) {
+    const verifiedState = window.clcSiteRoleState;
+    applyAdminState(true, last.email, false, last.viewer, last.lead);
+    window.clcSiteRoleState = verifiedState; // 只重畫 Header，不改變已確認的授權狀態
+  }
 });
 
 // ---------- 長按 Header（電腦按右鍵）：複製網址、在新視窗開啟（DX04、YA、SR 三站相同） ----------
