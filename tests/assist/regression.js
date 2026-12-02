@@ -168,7 +168,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     const tr = await p.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), t = document.getElementById('clcTrack'), h0 = history.length;
       const r = { entry: sessionStorage.getItem('clc_entry_site'), lfHome: sessionStorage.getItem('lfHome'), frames0: t.querySelectorAll('iframe').length, on0: t.classList.contains('on') };
-      CLCTrack.frame('sr').contentWindow.isSuperuser = true; await wait(2800);
+      CLCTrack.frame('sr').contentWindow.isSuperuser = true; CLCTrack.frame('sr').contentWindow.clcSiteRoleState = 'superuser'; await wait(2800);
       r.frames = t.querySelectorAll('iframe').length; r.on = t.classList.contains('on'); r.native = getComputedStyle(t).scrollSnapType.includes('mandatory') && getComputedStyle(t).overflowX === 'auto';
       t.scrollLeft = t.clientWidth * 2; t.dispatchEvent(new Event('scroll')); t.dispatchEvent(new Event('scrollend')); await wait(600);
       r.site = CLCTrack.current(); r.url = location.search; r.hist = history.length === h0; r.centered = Math.abs(t.scrollLeft - t.clientWidth) < 2;
@@ -176,7 +176,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
       const src = await (await fetch('/shared/header/site-header.v1.js')).text();
       const iife = /window\.CLC_EMBEDDED = (\(function \(\) \{[\s\S]*?\}\)\(\));/.exec(src)[1];
       r.header = CLCTrack.frame('dx').contentWindow.eval(iife) === false;
-      CLCTrack.frame('dx').contentWindow.isSuperuser = true;
+      CLCTrack.frame('dx').contentWindow.isSuperuser = true; CLCTrack.frame('dx').contentWindow.clcSiteRoleState = 'superuser';
       CLCTrack.frame('dx').contentWindow.location.href = '/sr/a.html'; await wait(1200);
       r.locked = !t.classList.contains('on');
       return r;
@@ -204,7 +204,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     const go = await p.evaluate(() => ({ path: location.pathname, site: new URLSearchParams(location.search).get('site'), mark: localStorage.getItem('clc_track_ok') }));
     ok(tag, mobile ? '手機直接開 DX 首頁：換到換站軌道' : '電腦直接開 DX 首頁：不換到軌道', mobile ? go.path === '/sites/' && go.site === 'dx' && go.mark === '1' : go.path === '/', JSON.stringify(go));
     await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);
-    await p.evaluate(() => { localStorage.setItem('clc_track_ok', '1'); const a = document.createElement('a'); a.id = 'gh'; a.href = '/ya/'; a.textContent = 'ya'; document.body.prepend(a); });
+    await p.evaluate(() => { localStorage.removeItem('clc_track_ok'); window.isSuperuser = true; window.lfRoleState = 'superuser'; const a = document.createElement('a'); a.id = 'gh'; a.href = '/ya/'; a.textContent = 'ya'; document.body.prepend(a); });
     await tap('#gh'); await p.waitForTimeout(1200);
     const lfo = await p.evaluate(() => { const u = new URL(document.querySelector('#lfShell iframe').contentWindow.location.href); return { path: u.pathname, site: u.searchParams.get('site'), lf: u.searchParams.get('lfhome') }; });
     ok(tag, mobile ? 'LF 裡開 YA 首頁（手機）：開換站軌道、帶 LF 入口' : 'LF 裡開 YA 首頁（電腦）：照舊開 YA', mobile ? lfo.path === '/sites/' && lfo.site === 'ya' && /\/lf\/$/.test(lfo.lf || '') : lfo.path === '/ya/', JSON.stringify(lfo));

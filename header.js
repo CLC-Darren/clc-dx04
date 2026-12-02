@@ -79,6 +79,7 @@ window.isAdmin = false;
 window.currentAdminEmail = "";
 window.currentAdminRole = "";
 window.isSuperuser = false;
+window.clcSiteRoleState = 'pending';
 window.isViewer = false;
 window.canViewAdmin = false;
 
@@ -192,6 +193,7 @@ function applyAdminState(active, email, notify = true, viewer = false) {
   const superuser = window.isAdmin && window.ADMIN_WHITELIST.includes(String(email || '').toLowerCase());
   window.currentAdminRole = active ? (viewerOnly ? 'viewer' : (superuser ? 'superuser' : 'admin')) : '';
   window.isSuperuser = superuser;
+  window.clcSiteRoleState = notify ? (superuser ? 'superuser' : 'denied') : 'pending';
   // 已登入但不是 Superuser：不分享登入給 YA、SR（跨站登入只給 Superuser）
   if (active && !superuser && window.CLCSSO && window.CLCSSO.blockShare) window.CLCSSO.blockShare();
   if (!superuser) {

@@ -115,6 +115,7 @@ window.isAdmin = false;
 window.currentAdminEmail = "";
 window.currentAdminRole = "";
 window.isSuperuser = false;
+window.clcSiteRoleState = 'pending';
 window.isViewer = false;
 window.canViewAdmin = false;
 // 牧區／小組長範圍（檢視者也可能兼任）
@@ -358,6 +359,7 @@ function applyAdminState(active, email, notify = true, viewer = false, lead = nu
   const superuser = window.isAdmin && window.ADMIN_WHITELIST.includes(String(email || '').toLowerCase());
   window.currentAdminRole = active ? (leaderRole ? 'leader' : viewerOnly ? 'viewer' : (superuser ? 'superuser' : 'admin')) : '';
   window.isSuperuser = superuser;
+  window.clcSiteRoleState = notify ? (superuser ? 'superuser' : 'denied') : 'pending';
   if (!active) setPageMenuOpen(false);
   if (typeof window.CLC_HEADER.onAdminState === 'function') { try { window.CLC_HEADER.onAdminState(!!active); } catch (e) { console.warn(e); } }
   if (!superuser) {

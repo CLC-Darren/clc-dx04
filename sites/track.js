@@ -35,6 +35,36 @@
   }
   function win(i) { try { return frameOf(i).contentWindow; } catch (_) { return null; } }
   function path(i) { try { return win(i).location.pathname; } catch (_) { return ''; } }
+  // 權限確認中的快取畫面不是已授權。新版 Header 提供明確三態；舊版快取須有真正已驗證的 Firebase 使用者。
+  function roleOf(w) {
+    try {
+      if (!w || w.clcSiteRoleState === 'pending') return 'pending';
+      if (w.clcSiteRoleState === 'denied') return 'denied';
+      if (w.clcSiteRoleState === 'superuser') return w.isSuperuser === true ? 'superuser' : 'denied';
+      if (w.isSuperuser === true && w.auth?.currentUser?.emailVerified === true) return 'superuser';
+      return 'pending';
+    } catch (_) { return 'pending'; }
+  }
+  function entryAllowsTrack() {
+    try {
+      var entry = window.CLCVault?.entry || sessionStorage.getItem('clc_entry_site');
+      if (entry && entry !== 'dx' && entry !== 'lf') return false;
+      if (window.top !== window && window.top.lfRoleState !== undefined)
+        return window.top.lfRoleState === 'superuser' && window.top.isSuperuser === true;
+      return true;
+    } catch (_) { return false; }
+  }
+  function actualHome(i) { try { return homeIndex(win(i).location.href); } catch (_) { return -1; } }
+  // 明確錯站才修復；站內 App、一般子頁、暫時讀不到文件一律不重載。
+  function repair(i) {
+    var f = frameOf(i), actual = actualHome(i);
+    if (!f || actual < 0) return false;
+    if (actual === i) { f.__clcRepair = false; return false; }
+    if (f.__clcRepair) return true; // 防止服務端循環轉址；不無限重載
+    f.__clcRepair = true;
+    try { win(i).location.replace(urlFor(i)); } catch (_) {}
+    return true;
+  }
   // 頁面自己的等待（登入、讀 App 清單、進站畫面）都結束才算好
   function ready(i) {
     var f = frameOf(i); if (!f || !f.__loadAt || Date.now() - f.__loadAt < 300) return false;
@@ -54,17 +84,32 @@
       setTimeout(function () { var c = s.querySelector('.card'); if (c) c.remove(); }, 300);
     }
   }); }, 250);
-  // 能不能左右滑：這一站確定是能換站的人（isSuperuser），而且還在首頁（開了 App 就鎖住，返回首頁再打開）
-  var allowed = false;
-  function canSlide() { return allowed && isHome(path(cur)); }
+  // 只在入口允許、當前站已確認 Superuser、且實際是自己的首頁時打開滑動。
+  var allowed = false, preloading = false;
+  function canSlide() { return allowed && actualHome(cur) === cur; }
+  function scheduleNeighbors() {
+    if (!allowed || preloading) return;
+    var neighbors = [(cur + 1) % 3, (cur + 2) % 3].filter(function (i) { return !frameOf(i); });
+    if (!neighbors.length) return;
+    preloading = true;
+    function next() {
+      if (!allowed || !neighbors.length) { preloading = false; return; }
+      whenQuiet(function () {
+        if (!allowed) { preloading = false; return; }
+        load(neighbors.shift());
+        if (neighbors.length) setTimeout(next, 1500); else preloading = false;
+      });
+    }
+    next();
+  }
   function check() {
+    if (!frameOf(cur)) load(cur);
     var w = win(cur);
-    if (!allowed && w && w.isSuperuser) {
-      allowed = true;
+    var mismatch = repair(cur);
+    allowed = !mismatch && entryAllowsTrack() && roleOf(w) === 'superuser';
+    if (allowed) {
       try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
-      // 固定本輪預載目標；使用者滑動不能改變第二次預載的站。
-      var neighbors = [(cur + 1) % 3, (cur + 2) % 3];
-      whenQuiet(function () { if (allowed) load(neighbors[0]); setTimeout(function () { whenQuiet(function () { if (allowed) load(neighbors[1]); }); }, 1500); });
+      scheduleNeighbors();
     }
     var on = canSlide();
     if (track.classList.contains('on') !== on) { track.classList.toggle('on', on); track.scrollLeft = track.clientWidth; }
@@ -80,6 +125,7 @@
   function onLoad(i) {
     var f = frameOf(i), w = win(i), d; try { d = f.contentDocument; } catch (_) { return; }
     if (!d) return;
+    if (repair(i)) { if (i === cur) check(); return; }
     try { new w.MutationObserver(function () { f.__mutAt = Date.now(); }).observe(d.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); } catch (_) {}
     ['touchstart', 'touchmove', 'scroll'].forEach(function (t) { d.addEventListener(t, function () { lastTouch = Date.now(); }, { passive: true, capture: true }); });
     // Header 的跨站連結只要求管理器換站，不得把本容器導向別站。
@@ -89,11 +135,13 @@
       var target = homeIndex(a.href, w.location.href);
       if (target < 0) return;
       e.preventDefault();
-      if (i !== cur || !w.isSuperuser || !allowed) return;
+      if (i !== cur || roleOf(w) !== 'superuser' || !entryAllowsTrack()) return;
       var menu = d.getElementById('siteSwitcher');
       if (menu) menu.classList.add('hidden');
+      check();
       select(target, true);
     }, true);
+    w.addEventListener('clc-admin-changed', function () { if (i === cur) check(); });
     show(i, i === cur);
     pull(d, w, f);
     if (i === cur) check();
@@ -109,10 +157,10 @@
     try { if (window.parent !== window && parent.lfShellSyncUrl) parent.lfShellSyncUrl(); } catch (_) {}
   }
   function select(i, home) {
-    if (!allowed || i < 0 || i >= SITES.length) return false;
+    if (!allowed || !entryAllowsTrack() || i < 0 || i >= SITES.length) return false;
     load(i);
     // Header 明確選站代表前往目的站首頁；原生滑動則保留已載入的頁面。
-    if (home && path(i) && homeIndex(win(i).location.href) !== i) {
+    if (home && path(i) && actualHome(i) !== i) {
       try { win(i).location.replace(urlFor(i)); } catch (_) {}
     }
     cur = i;
@@ -120,14 +168,26 @@
     return true;
   }
   function settled() {
+    if (!canSlide() || !track.clientWidth) return;
     var idx = Math.round(track.scrollLeft / track.clientWidth);
-    if (!allowed || !track.clientWidth || idx === 1) return;
+    if (idx !== 0 && idx !== 2) return;
     select((cur + (idx === 2 ? 1 : 2)) % 3, false);
   }
   var tm = null;
   if ('onscrollend' in window) track.addEventListener('scrollend', settled);
   else track.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(settled, 150); }, { passive: true }); // Safari 沒有 scrollend
-  addEventListener('resize', function () { track.scrollLeft = track.clientWidth; });
+  // 手機網址列／鍵盤造成高度變動時，不把正在滑動的軌道拉回中央。
+  var lastWidth = track.clientWidth;
+  addEventListener('resize', function () {
+    var width = track.clientWidth;
+    if (width && width !== lastWidth) { lastWidth = width; track.scrollLeft = width; }
+  });
+  function recover() {
+    slots.forEach(function (_, i) { repair(i); });
+    check();
+  }
+  addEventListener('pageshow', recover);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) recover(); });
   // 框裡的下拉重新整理（瀏覽器內建的在 iframe 裡不會動）：頁面在頂端往下拉夠遠放開，只重新載入那一站
   function pull(doc, w, f) {
     if (!doc || doc.__clcPull) return; doc.__clcPull = 1;
@@ -150,5 +210,10 @@
     doc.addEventListener('touchcancel', reset);
   }
   load(cur); layout();
-  window.CLCTrack = { current: function () { return SITES[cur]; }, frame: function (k) { return frameOf(SITES.indexOf(k)); } };
+  window.CLCTrack = {
+    current: function () { return SITES[cur]; },
+    frame: function (k) { var i = SITES.indexOf(k); return i < 0 ? null : frameOf(i); },
+    // 診斷只讀狀態，沒有帳號、憑證或權限變更接口。
+    status: function () { return { current: SITES[cur], enabled: canSlide(), entryAllowed: entryAllowsTrack(), slots: SITES.map(function (k, i) { return { site: k, loaded: !!frameOf(i), path: path(i), role: roleOf(win(i)) }; }) }; }
+  };
 })();

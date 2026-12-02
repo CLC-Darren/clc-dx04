@@ -579,7 +579,8 @@
       if (!window.isSuperuser) { if (++preTries <= 20) setTimeout(preloadNow, 1000); return; }
       // 手機直接開的首頁、能換站的人：換到換站軌道（/sites/，瀏覽器原生左右滑，2026-12-01 Henry 定案）。
       // 記一個記號，下次一開首頁（clc-track-go，頁面最前面）就直接進軌道，不用等登入確認完
-      if (window.top !== window || !matchMedia('(pointer:coarse)').matches) return;
+      if (window.top !== window || !matchMedia('(pointer:coarse)').matches || !['dx', 'lf'].includes(entry.key)) return;
+      if (window.clcSiteRoleState && window.clcSiteRoleState !== 'superuser') return;
       try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
       const u = new URL('/sites/', location.href);
       u.searchParams.set('site', ['dx', 'ya', 'sr'][currentSite()]);
@@ -588,6 +589,10 @@
     }
     const preload = () => setTimeout(() => (window.requestIdleCallback || setTimeout)(preloadNow), 1500);
     if (document.readyState === 'complete') preload(); else window.addEventListener('load', preload, { once:true });
+    window.addEventListener('clc-admin-changed', () => {
+      // 若驗證比初始輪詢晚完成，仍能進軌道，不必重開 PWA。
+      if (window.isSuperuser && window.clcSiteRoleState === 'superuser' && window.top === window && matchMedia('(pointer:coarse)').matches && ['dx','lf'].includes(entry.key) && isHome()) preloadNow();
+    });
     window.addEventListener('pagehide', saveSelf); // 離開首頁（開 App、換頁）時存下畫面
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSelf(); });
 
