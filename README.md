@@ -44,6 +44,10 @@
 - 站台切換選單只有 Superuser 看得到；手機、電腦、安裝版 App 都在同一視窗切換，不開新分頁。
 - 三站使用同一份 `CLC_SITES` 清單（在各站 `header.js`），**新增站台時每一站都要加同一筆**，DX04 的 `_worker.js` 的 `SITES` 也要加。
 
+### 原生網址分享（2026-12-02）
+
+DX `header.js` 與 YA/SR 共用 `shared/header/site-header.v1.js` 已接 LF 正本 [share-url.v1.js 契約及驗收](https://github.com/DX04L/LinFamily/blob/main/shared/navigation/README.md)。保留 `CLC_SHARE_URL`、外站 iframe 登錄入口及原生網址；修改 Header、proxy 或外殼須通過 `tests/navigation/share-url.test.cjs` 及實機驗收，不改動登入及滑動核心。
+
 ### 共用登入與返回入口
 
 - DX 的 `clc-sso.js` 管理共用登入與登出。層級是 LF → DX → YA／SR。登入沿子樹往下同步，分站維持各自的 Firebase 權限。共用登出後，每個分頁回到自己的入口首頁。
