@@ -14,6 +14,13 @@
   } catch (_) {}
   var verse = window.clcVerseWait ? Math.floor(Math.random() * (window.clcVerseWait.count || 1)) : -1;
   var isHome = function (p) { return /^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(p); };
+  function homeIndex(href, base) {
+    try {
+      var u = new URL(href, base || location.href);
+      if (u.origin !== location.origin || !isHome(u.pathname)) return -1;
+      return /^\/ya\//.test(u.pathname) ? 1 : /^\/sr\//.test(u.pathname) ? 2 : 0;
+    } catch (_) { return -1; }
+  }
   function urlFor(i) { var u = new URL(HOMES[i], location.href); if (lfhome) u.searchParams.set('lfhome', lfhome); return u.href; }
   var slots = SITES.map(function (k, i) { var s = document.createElement('div'); s.className = 'slot'; s.dataset.site = k; track.appendChild(s); return s; });
   function frameOf(i) { return slots[i].querySelector('iframe'); }
@@ -75,6 +82,18 @@
     if (!d) return;
     try { new w.MutationObserver(function () { f.__mutAt = Date.now(); }).observe(d.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); } catch (_) {}
     ['touchstart', 'touchmove', 'scroll'].forEach(function (t) { d.addEventListener(t, function () { lastTouch = Date.now(); }, { passive: true, capture: true }); });
+    // Header 的跨站連結只要求管理器換站，不得把本容器導向別站。
+    d.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('#siteSwitcher a[href]');
+      if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self')) return;
+      var target = homeIndex(a.href, w.location.href);
+      if (target < 0) return;
+      e.preventDefault();
+      if (i !== cur || !w.isSuperuser || !allowed) return;
+      var menu = d.getElementById('siteSwitcher');
+      if (menu) menu.classList.add('hidden');
+      select(target, true);
+    }, true);
     show(i, i === cur);
     pull(d, w, f);
     if (i === cur) check();
@@ -89,12 +108,21 @@
     try { history.replaceState(history.state, '', u.pathname + u.search); } catch (_) {}
     try { if (window.parent !== window && parent.lfShellSyncUrl) parent.lfShellSyncUrl(); } catch (_) {}
   }
+  function select(i, home) {
+    if (!allowed || i < 0 || i >= SITES.length) return false;
+    load(i);
+    // Header 明確選站代表前往目的站首頁；原生滑動則保留已載入的頁面。
+    if (home && path(i) && homeIndex(win(i).location.href) !== i) {
+      try { win(i).location.replace(urlFor(i)); } catch (_) {}
+    }
+    cur = i;
+    layout(); check();
+    return true;
+  }
   function settled() {
     var idx = Math.round(track.scrollLeft / track.clientWidth);
     if (!allowed || !track.clientWidth || idx === 1) return;
-    cur = (cur + (idx === 2 ? 1 : 2)) % 3;
-    load(cur); // 目的站還未預載時，立刻補載，不讓空容器永久鎖住滑動。
-    layout(); check();
+    select((cur + (idx === 2 ? 1 : 2)) % 3, false);
   }
   var tm = null;
   if ('onscrollend' in window) track.addEventListener('scrollend', settled);
