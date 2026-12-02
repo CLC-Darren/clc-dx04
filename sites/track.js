@@ -6,7 +6,11 @@
   var lfhome = q.get('lfhome') || '';
   // 入口：直接開（最上層）＝DX，歡迎頁、休眠、登出都照 DX；從 LF 開的會帶 lfhome（照 LF）
   try {
-    if (window.top === window && !lfhome) { sessionStorage.removeItem('lfHome'); sessionStorage.setItem('clc_entry_site', 'dx'); }
+    if (window.top === window && !lfhome) {
+      sessionStorage.removeItem('lfHome');
+      // Vault 在 head 已決定本次入口；不可在軌道初始化時改寫成別的 Sandbox。
+      if (!window.CLCVault) sessionStorage.setItem('clc_entry_site', 'dx');
+    }
   } catch (_) {}
   var verse = window.clcVerseWait ? Math.floor(Math.random() * (window.clcVerseWait.count || 1)) : -1;
   var isHome = function (p) { return /^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(p); };

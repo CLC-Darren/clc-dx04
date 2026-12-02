@@ -43,3 +43,5 @@ node tests/assist/vault.test.js             # 登入保管箱：入口＝App 沙
 
 測不到、要在手機實機看的：音樂和 Brain Dump 面板的位置與動畫、登入後的 🎵🎙 權限、骨架畫面。新功能加進來時，順手在 regression.js 加一項。
 - 進站不等背景影片（2026-12-01 Henry）：站卡只等頁面內容、圖片、App 清單；`#homeAppearanceBackground` 裡的影片和 `data-clc-wait="video"` 不等，影片之後自己出來。最多蓋 6 秒。
+
+- 2026-12-02 Sandbox 安全管理：獨立 /sites/ 外層讀 DX 的休眠／登出設定；LF 外層讀 LF 設定；軌道內與 LF 內各主站不再各自開計時器。同網域 iframe 的使用者操作由外層統計。主站連動登出只導覽外層一次。回歸：閒置到休眠／登出、背景恢復、內層 YA/SR 操作重置計時、SR 手動登出，確認三站不會變成三個 DX。

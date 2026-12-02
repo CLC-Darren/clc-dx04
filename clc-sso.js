@@ -36,6 +36,7 @@
     sr: { label: 'SR', parent: 'dx', home: '/sr/' }
   };
   const me = siteKey || 'dx';
+  const trackPage = /^\/sites\/?$/.test(location.pathname);
   function readEntry() {
     if (me === 'lf') return { key: 'lf', home: SITES.lf.home };
     const url = new URL(location.href);
@@ -69,6 +70,17 @@
   const entry = readEntry();
   if (window.top === window) {
     try { sessionStorage.setItem('clc_entry_site', entry.key); } catch (_) {}
+  }
+  // 入口 Sandbox 的導覽只能由外層管理。只接受同網域、同入口的主站框，普通嵌入 App 不在此列。
+  function sandboxOwner() {
+    if (window.top === window || framed()) return null;
+    try {
+      const owner = window.top;
+      const p = owner.location.pathname;
+      if (!/^\/(?:sites\/?|lf(?:\/|$))/.test(p)) return null;
+      const ownerEntry = owner.CLCVault?.entry || owner.sessionStorage.getItem('clc_entry_site');
+      return ownerEntry === entry.key ? owner : null;
+    } catch (_) { return null; }
   }
   const entryURL = new URL(entry.home, location.href);
   const homeURL = entryURL.origin === location.origin ? entryURL.pathname : entryURL.href;
@@ -347,12 +359,14 @@
   async function returnToLogin(skipVault) {
     if (returningToLogin) return;
     returningToLogin = true;
+    const owner = sandboxOwner();
+    if (owner && owner.CLCSSO?.returnToLogin) return owner.CLCSSO.returnToLogin(skipVault === true);
     await logoutAll(skipVault === true);
     try { indexedDB.deleteDatabase('clc_site_snap'); } catch (_) {} // 換站用的畫面也一起清掉
     if (entry.key === 'lf') {
       try { sessionStorage.removeItem('linfamily_entered'); } catch (_) {}
     }
-    window.location.replace(homeURL);
+    (owner || window).location.replace(homeURL);
   }
 
   // Worker 插入的是 defer script，分站原本的 header.js 已完成載入。
@@ -367,7 +381,7 @@
   }
 
   async function runSite() {
-    if (framed()) return; // 被嵌入 iframe 時由外層頁面處理（LF 外殼的框除外，那是整頁）
+    if (trackPage || framed()) return; // 軌道只管理 Sandbox，不初始化另一份站台登入
     if (!siteKey && document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true })); // 等 header.js 設好 firebaseConfig
     let site;
     if (!siteKey) site = { name: 'DX04', firebase: window.firebaseConfig }; // DX04 本身也可以由 LinFamily 帶入登入
@@ -412,7 +426,7 @@
     if (!st) { st = document.createElement('style'); st.id = 'clc-site-vt'; st.textContent = '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}'; document.head.appendChild(st); }
   }
   function installSiteSwipe() {
-    if (framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
+    if (trackPage || framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
       const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201e'; s.async = true; document.head.appendChild(s);
     }
@@ -586,7 +600,7 @@
   //  YA、SR 用自己的連結直接開 → 不受管制。
   // 同入口的分頁共用活動時間，LF 和 DX 分別計時。
   function installSecurity() {
-    if (framed()) return;
+    if (window.top !== window) return; // 每個 Sandbox 只由最外層啟動計時器，內層不得自行休眠／登出
     const site = SITES[entry.key];
     if (!site.security) return;
     const securityURL = `https://firestore.googleapis.com/v1/projects/${site.project}/databases/(default)/documents/${site.security}?key=${site.apiKey}`;
@@ -603,6 +617,17 @@
       lastWrite = t; try { localStorage.setItem(ACT_KEY, String(t)); } catch (_) {}
     }
     async function anySignedIn() {
+      // 只看本入口 Vault 的主站登入，不能因另一個 Sandbox／獨立 App 有登入而誤觸發。
+      if (window.CLCVault) {
+        try {
+          const box = JSON.parse(localStorage.getItem('clc_vault_' + entry.key) || '{}') || {};
+          if (Object.keys(box).some(k => k.startsWith(AUTH_PREFIX) && k.endsWith(':[DEFAULT]') && box[k])) return true;
+        } catch (_) {}
+        if (entry.key !== 'lf') return false;
+        if (onLF() && window.auth?.currentUser) return true;
+        // LF 本身尚使用 IndexedDB，保留其原本的登入判斷。
+        return hasAuthUser(SITES.lf.apiKey);
+      }
       try { if (Object.keys(sessionStorage).some(k => k.indexOf(AUTH_PREFIX) === 0)) return true; } catch (_) {}
       try { if (Object.keys(localStorage).some(k => k.indexOf(AUTH_PREFIX) === 0)) return true; } catch (_) {}
       const r = await withStore('readonly', st => st.getAllKeys());
@@ -611,7 +636,10 @@
     const onLF = () => /^\/lf(\/|$)/.test(location.pathname);
     function goSleep() {
       if (entry.key === 'lf') {
-        if (onLF() && typeof window.lfSleep === 'function') return window.lfSleep();
+        if (onLF() && typeof window.lfSleep === 'function') {
+          window.dispatchEvent(new CustomEvent('clc-entry-sleep'));
+          return window.lfSleep();
+        }
         try { sessionStorage.removeItem('linfamily_entered'); } catch (_) {} // 回到 LF 時停在 Welcome
         return location.assign(homeURL);
       }
@@ -641,7 +669,20 @@
       try { localStorage.setItem(SEC_KEY, JSON.stringify(sec)); } catch (_) {}
     }).catch(() => {});
     check(true).then(() => { lastWrite = 0; touch(); }); // 打開也算一次操作
-    ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(ev => addEventListener(ev, touch, { passive: true, capture: true }));
+    // 事件不會自動跨 iframe 冒泡。由外層遞迴監聽同網域文件（含後來載入的主站／App）。
+    // 只計使用者操作，不將預載、背景頁的初始化當成活動。
+    const watched = new WeakSet();
+    function watchActivity(doc) {
+      if (!doc || watched.has(doc)) return;
+      watched.add(doc);
+      for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
+        doc.addEventListener(ev, e => { if (e.isTrusted) touch(); }, { passive: true, capture: true });
+      }
+      function watchFrame(frame) { try { watchActivity(frame.contentDocument); } catch (_) {} }
+      doc.addEventListener('load', e => { if (e.target?.tagName === 'IFRAME') watchFrame(e.target); }, true);
+      doc.querySelectorAll('iframe').forEach(watchFrame);
+    }
+    watchActivity(document);
     setInterval(() => { if (!document.hidden) check(false); }, 30000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); }); // 從背景回來：超過時間就休眠或登出
   }
