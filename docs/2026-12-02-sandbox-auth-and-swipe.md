@@ -1,0 +1,132 @@
+# 四站入口 Sandbox、主站與獨立 App｜架構確認與滑動異常紀錄
+
+> 新增：2026-12-02（台北時間）  
+> 性質：使用者確認的架構補充規格＋當日故障調查紀錄。僅新增文件，保留既有 [登入架構與權限流程](login-architecture.md) 與開發準則。此文件區分「應有規則」及「尚待驗證的現況」，不代表程式已修正。  
+> 適用：LF（LinFamily）、DX（DX04）、YA、SR；供後續工程師及 AI 接手。GitHub 可直接渲染下方 Mermaid 圖。
+
+## 1. 核心規則：主站與 App 是不同概念
+
+**四大主站是入口 Sandbox 內的平行成員，不是一般父子 App。** 入口決定 Session 的範圍及唯一主站登入來源。各站仍保有自己的 Firebase 專案及授權判斷。登入身份不等於授予權限。
+
+```mermaid
+flowchart TB
+  subgraph L["LF Sandbox（獨立 Session）"]
+    direction TB
+    LE["唯一登入入口：LF"]
+    LE --> L1["LF"]
+    LE --> L2["DX"]
+    LE --> L3["YA"]
+    LE --> L4["SR"]
+    L1 & L2 & L3 & L4 --> LO["任一主站登出 → 本 Sandbox 四站全部登出"]
+  end
+  subgraph D["DX Sandbox（獨立 Session）"]
+    direction TB
+    DE["唯一登入入口：DX"]
+    DE --> D1["DX"]
+    DE --> D2["YA"]
+    DE --> D3["SR"]
+    D1 & D2 & D3 --> DO["任一主站登出 → 本 Sandbox 三站全部登出"]
+  end
+  L -. "登入與登出互不影響" .- D
+  classDef entry fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
+  classDef out fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+  class LE,DE entry
+  class LO,DO out
+```
+
+| 使用者入口 | 唯一主站登入來源 | 主站連動範圍 |
+| --- | --- | --- |
+| LF | LF | LF、DX、YA、SR |
+| DX | DX | DX、YA、SR |
+| YA | YA | YA |
+| SR | SR | SR |
+
+- LF 的 Superuser 登入後，應同步建立該 LF Sandbox 中 DX、YA、SR 的登入；一般 Family Member 不具備其他主站權限，不應同步登入。
+- DX 入口的合資格 Superuser 登入後，同步 YA、SR，但不登入 LF。
+- 在同一 Sandbox 內，任一主站登出（包含真正的閒置／強制登出）時，該 Sandbox 內所有主站一起登出；不得清掉其他入口的主站登入。
+- 同一入口的 Session 可由既有 Vault 設計跨同入口視窗恢復；不同入口仍須隔離。直接開 DX 是 DX Sandbox，而從 LF 框內開 DX 是 LF Sandbox；不可只依當前 pathname 判斷。
+- 在 LF Sandbox 的 DX/YA/SR 不應提供繞過 LF 而建立主站登入的獨立途徑；同理 DX Sandbox 內 YA/SR 的主站登入應由 DX 發起。需要登入時導回入口，不能把 URL 或快取標記當作權限。
+- 各主站真正授權仍由其自身驗證，不得用網址、滑動快取、前端旗標代替 Firebase/後端安全規則。
+
+## 2. 獨立 App：主站以下的登入關係
+
+```mermaid
+flowchart TB
+  S["所在主站（LF / DX / YA / SR）"]
+  S -->|"已整合才可承接登入"| A["內部 App"]
+  S -->|"已整合才可承接登入"| B["跨主站重複登錄的 App"]
+  S -->|"依外部服務支援與授權"| C["外部 App"]
+  A --> O["App 自己管理登入 / 登出"]
+  B --> O
+  C --> O
+  O --> N["App 登出不得向上登出主站或其他主站"]
+  classDef good fill:#dcfce7,stroke:#16a34a,color:#14532d
+  classDef stop fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+  class S good
+  class N stop
+```
+
+App 可出現在多個主站，可有獨立帳號與登入生命週期。與主站有整合時，可承接主站身份；不整合時維持自己的登入。App 自己登出不得觸發主站連動登出。主站登出對已整合 App 的下行清理與外部 App 合作限制，參照既有文件第 4、7 節；不得以「同網域」一概推論所有獨立 App 都屬於同一主站 Sandbox。現有文件的同網域全域清除敘述與 App 自主管理、跨入口隔離可能有衝突，清除範圍與實作須另行確認，不能在本次調查擅自改寫或擴大。
+
+## 3. 2026-12-02 異常背景與重現紀錄
+
+前一日（12/01）採用 `/sites/` 原生 scroll-snap 三站框架，循環 DX → YA → SR；LF 外殼保留音樂、Home、Loading 等既有行為。12/02 引入入口 Vault/Sandbox（DX commit [56c72ef](https://github.com/CLC-Darren/clc-dx04/commit/56c72efbc96ce812eab14ac454d82aa3ca6cf5f3)，LF commit [1cb5caf](https://github.com/DX04L/LinFamily/commit/1cb5caf680e535e1548821e5da78ff7031c407c8)）。這是時間上的關聯，尚不能認定為回歸原因。
+
+使用者實測：
+1. 直接 DX 入口，三站滑動正常；從 LF 內原本的 DX 圖示開啟，有時不能滑。
+2. LF Superuser 登出 → 一般家庭/測試帳號登入 → 登出 → 切回 Superuser → 開 DX，重現無法滑動。
+3. 直接開啟指定 `/sites/` 的測試連結，可以進 DX 並恢復滑動。
+4. 重要補充：測試連結開啟時 LF 未登入；使用者在 DX 登入 Superuser 後可滑動，按貓咪 Home 回 LF 仍是未登入。這不證明 LF→DX 的同步成功；若實際入口為 LF，則與「僅入口可登入主站」規則不一致。
+5. 測試連結沒有登入憑證或權限資料，只指定框架與入口。不要將它當成正常登入入口或修正方案。
+
+[診斷連結（僅供受控測試）](https://clc-dx04.pages.dev/lf/?app=https%3A%2F%2Fclc-dx04.pages.dev%2Fsites%2F%3Fsite%3Ddx%26lfhome%3Dhttps%253A%252F%252Fclc-dx04.pages.dev%252Flf%252F)
+
+## 4. 兩道關卡與故障假說
+
+```mermaid
+flowchart TD
+  A["LF 已登入 Superuser，點原本 DX 圖示"] --> B{"LF trackHref：舊 clc_track_ok = 1？"}
+  B -- 否 --> C["普通 DX 首頁 iframe"]
+  C --> D["preloadNow 只允許 top-level 自動進軌道"]
+  D --> E["可能已有皇冠，仍不能左右滑"]
+  B -- 是 --> F["進入 /sites/"]
+  T["測試連結：直接指定 /sites/，不附任何憑證"] --> F
+  F --> G{"內層 DX 實際 isSuperuser？"}
+  G -- 否 --> H["滑動鎖住：查 SSO / Vault / 入口"]
+  G -- 是 --> I["滑動啟用，寫入 clc_track_ok"]
+  classDef bad fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+  classDef good fill:#dcfce7,stroke:#16a34a,color:#14532d
+  class E,H bad
+  class I good
+```
+
+已讀到的程式事實（2026-12-02）：
+- LF [index.html](https://github.com/DX04L/LinFamily/blob/main/index.html#L543-L630)：一般帳號 `blockShare()`；Superuser `shareLogin()`；角色顯示與下層非同步登入不是同一步。
+- LF [js/lf-music.js](https://github.com/DX04L/LinFamily/blob/main/js/lf-music.js#L257-L268)：手機 `trackHref()` 依賴全網域 `clc_track_ok`，未通過便直接開普通首頁。
+- DX [clc-sso.js](../clc-sso.js#L562-L574)：`preloadNow()` 確認 Superuser 後只允許頂層視窗自動進軌道，LF iframe 無法自行補進；`logoutAll()` 清掉全域滑動記號。
+- DX [sites/track.js](../sites/track.js#L46-L60)：檢查當前內層站的 `isSuperuser`，成功才啟用滑動、寫入記號、預載其他站。現有 `allowed` 是一次性解鎖旗標，後續角色變化也應納入回歸測試。
+- DX [shared/auth/vault.v1.js](../shared/auth/vault.v1.js)：依入口存取 Vault；[clc-sso.js](../clc-sso.js#L287-L330) 的同步、舊 IndexedDB/localStorage 查詢及入口隔離仍需檢查。
+- 現有 [Vault 測試](../tests/assist/vault.test.js) 偏重獨立分頁，尚未涵蓋 LF shell → sites → DX 雙層 iframe、跨帳號角色切換的完整登入滑動流程。
+
+尚未證實：故障當下 DX 是否有皇冠、內層是否為 /sites/、三站實際登入 email 是否一致、DX 單獨登入時辨識的真正入口、舊的禁止同步狀態是否殘留。因此不可直接認定單一根因。
+
+## 5. 下一步：最短手機驗證（先不改程式）
+
+使用同一手機、同一瀏覽器或 PWA 環境，全程不點診斷連結，不在 DX/YA/SR 另按登入：
+1. LF 登出，登入一般 Family Member，再登出。
+2. 從 LF 登入 Superuser；確認 LF 有皇冠。等現有登入等待畫面結束。
+3. 點 LF 原本的 DX App 圖示，記錄 **DX 是否有皇冠、是否能左右滑**。若有皇冠，可用既有站台選單檢查 YA/SR 的皇冠（不要登出或補登入）。
+4. 若無法滑，先記錄上述結果，再按診斷連結。記錄是否直接已有皇冠、是否要手動登入，以及滑動是否恢復。
+
+| 測試結果 | 優先調查方向 |
+| --- | --- |
+| DX 有皇冠但無法滑 | LF 入口路由、滑動記號、軌道啟用 |
+| DX 無皇冠 | LF→DX 的 SSO / Vault / 帳號切換 |
+| 診斷連結不用重新登入即可滑 | 入口路由或初始化時序 |
+| 診斷連結必須在 DX 登入才可滑 | SSO 未完整建立；另外查是否違反唯一入口登入規則 |
+
+後續整合驗收：LF 四站連動登出、DX 三站連動登出、不同 Sandbox 相互隔離、一般家庭帳號不獲得跨站權限、獨立 App 登出不影響主站、非入口主站不能自行登入繞過入口、切換帳號後不殘留舊身份或滑動權限；手機原生滑動、返回 Home、Loading、音樂與桌面行為保持正常。
+
+## 6. 修改邊界
+
+本次只建立文件，不改程式。先根據測試確認是路由／權限同步／兩者同時發生，再討論最小修正。不能為修滑動而放寬登入權限、把各 Sandbox 合併、讓 App 登出向上傳播、重寫原生 scroll-snap 或破壞既有 Loading、預載、音樂外殼。若舊文件或實作與本次確認規則有出入，先列出差異再由使用者確認修正方式。
