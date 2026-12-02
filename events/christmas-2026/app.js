@@ -441,6 +441,8 @@ voucherNoteForm.addEventListener('submit',async event=>{
 
 setupForm();renderLogin();
 if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);state.auth=getAuth(app);renderLogin();
+  // 所在站台（DX／LF 入口）有登入就自動取回登入，不用再按；站台登出時一起清掉（2026-12-02）
+  import('/shared/auth/app-auth.v1.js?v=1').then(m=>m.adoptSiteLogin(appSDK,authSDK,state.auth)).catch(()=>{});
   const authStatus=$('accountAuthStatus');
   $('authButton').addEventListener('click',async()=>{
     if(!state.authReady||state.authBusy)return;

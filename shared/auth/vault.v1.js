@@ -16,7 +16,8 @@
   const PARENT = { lf: '', dx: 'lf', ya: 'dx', sr: 'dx' };
   const ss = window.sessionStorage, ls = window.localStorage;
   const P = Storage.prototype, oGet = P.getItem, oSet = P.setItem, oRem = P.removeItem;
-  const isAuth = k => typeof k === 'string' && k.indexOf(PREFIX) === 0 && /:\[DEFAULT\]$/.test(k) && k !== LF_KEY;
+  const isAuth = k => typeof k === 'string' && k.indexOf(PREFIX) === 0 && /:\[DEFAULT\]$/.test(k) && k !== LF_KEY; // 站台的登入
+  const isAnyAuth = k => typeof k === 'string' && k.indexOf(PREFIX) === 0 && k !== LF_KEY; // 含 App 自己的登入（具名 Firebase app）
   const get = (st, k) => { try { return oGet.call(st, k); } catch (_) { return null; } };
   const set = (st, k, v) => { try { oSet.call(st, k, v); } catch (_) {} };
   const rem = (st, k) => { try { oRem.call(st, k); } catch (_) {} };
@@ -54,7 +55,8 @@
     if (had) logoutEntry(); // 只有真的登出（Firebase 移除登入）才會走到這裡
   };
 
-  // 刪除 IndexedDB 裡的登入：LF 入口登出時刪 LF；舊版留下的 DX／YA／SR 登入一律刪（不再放這裡）
+  // 刪除 IndexedDB 裡的登入：LF 入口登出時刪 LF；DX／YA／SR 的舊登入、App 自己的登入一律刪
+  // （站台登出＝全部清乾淨；App 下次打開時從所在站台自動取回登入，shared/auth/app-auth.v1.js，2026-12-02）
   function clearIdb(includeLF) {
     try {
       const req = indexedDB.open('firebaseLocalStorageDb');
@@ -66,7 +68,7 @@
         cur.onsuccess = () => {
           const c = cur.result; if (!c) return;
           const k = String(c.key);
-          if (isAuth(k) || (includeLF && k === LF_KEY)) c.delete();
+          if (isAnyAuth(k) || (includeLF && k === LF_KEY)) c.delete();
           c.continue();
         };
         tx.oncomplete = tx.onabort = () => db.close();
@@ -76,7 +78,7 @@
 
   function clearTab() {
     loggingOut = true;
-    try { Object.keys(ss).filter(isAuth).forEach(k => rem(ss, k)); } catch (_) {}
+    for (const st of [ss, ls]) { try { Object.keys(st).filter(isAnyAuth).forEach(k => rem(st, k)); } catch (_) {} }
     loggingOut = false;
   }
 
