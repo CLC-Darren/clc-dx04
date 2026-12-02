@@ -55,7 +55,9 @@
     if (!allowed && w && w.isSuperuser) {
       allowed = true;
       try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
-      whenQuiet(function () { load((cur + 1) % 3); setTimeout(function () { whenQuiet(function () { load((cur + 2) % 3); }); }, 1500); });
+      // 固定本輪預載目標；使用者滑動不能改變第二次預載的站。
+      var neighbors = [(cur + 1) % 3, (cur + 2) % 3];
+      whenQuiet(function () { if (allowed) load(neighbors[0]); setTimeout(function () { whenQuiet(function () { if (allowed) load(neighbors[1]); }); }, 1500); });
     }
     var on = canSlide();
     if (track.classList.contains('on') !== on) { track.classList.toggle('on', on); track.scrollLeft = track.clientWidth; }
@@ -89,8 +91,9 @@
   }
   function settled() {
     var idx = Math.round(track.scrollLeft / track.clientWidth);
-    if (idx === 1) return;
+    if (!allowed || !track.clientWidth || idx === 1) return;
     cur = (cur + (idx === 2 ? 1 : 2)) % 3;
+    load(cur); // 目的站還未預載時，立刻補載，不讓空容器永久鎖住滑動。
     layout(); check();
   }
   var tm = null;
