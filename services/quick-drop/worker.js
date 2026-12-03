@@ -4,35 +4,50 @@ const SUPER=new Set(['darren710404@gmail.com','darren.lin@twclc.org']);
 const origins=new Set(['https://linfamily.pages.dev','https://clc-dx04.pages.dev']);
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(message,status=400)=>json({error:message},status);
+// Adapted from the existing Brain Dump verifier; no runtime dependency on Brain Dump.
+const projects={lf:'linfamily-31cb6',dx:'clc-dx04'};
+let keyCache=null;
+const authError=code=>Object.assign(new Error(code),{qdAuth:code});
+const decode=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),v=>v.charCodeAt(0));
+async function signingKey(kid){
+ for(let attempt=0;attempt<2;attempt++){
+  if(!keyCache||keyCache.exp<=Date.now()||attempt){
+   const r=await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
+   if(!r.ok)throw Error('Signing keys unavailable');
+   const data=await r.json();
+   const age=Number(r.headers.get('Cache-Control')?.match(/max-age=(\d+)/)?.[1]||300);
+   keyCache={keys:data.keys||[],exp:Date.now()+Math.min(age,3600)*1000};
+  }
+  const k=keyCache.keys.find(k=>k.kid===kid&&k.kty==='RSA');
+  if(k)return crypto.subtle.importKey('jwk',k,{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);
+ }
+ throw authError('UNKNOWN_SIGNING_KEY');
+}
 async function identify(req,env){
  const token=req.headers.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
- if(!token)return null;
  const site=req.headers.get('X-Quick-Drop-Site');
- if(!['lf','dx'].includes(site))return null;
- const key=site==='dx'?env.DX_FIREBASE_API_KEY:env.FIREBASE_API_KEY;
- const a=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
- if(!a.ok){
-  const e=await a.json().catch(()=>({}));
-  const reason=e.error?.details?.find(d=>d.reason)?.reason || String(e.error?.message||'UNKNOWN').split(' : ')[0];
-  const code=String(reason).replace(/[^A-Z0-9_]/g,'').slice(0,80)||'UNKNOWN';
-  console.warn('Quick Drop identity lookup rejected',site,a.status,code);
-  const known=['API_KEY_HTTP_REFERRER_BLOCKED','API_KEY_SERVICE_BLOCKED','API_KEY_INVALID','API_KEY_IP_ADDRESS_BLOCKED','INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_DISABLED','USER_NOT_FOUND','PROJECT_NUMBER_MISMATCH','INVALID_API_KEY','QUOTA_EXCEEDED'];
-  throw Object.assign(new Error('Identity lookup rejected'),{qdAuth:known.includes(code)?code:'FIREBASE_LOOKUP_'+a.status});
- }
- const u=(await a.json()).users?.[0], email=u?.email?.toLowerCase();
- if(!email||!u.emailVerified||u.disabled){throw Object.assign(new Error('Identity rejected'),{qdAuth:u?.disabled?'USER_DISABLED':!email?'NO_EMAIL':'EMAIL_NOT_VERIFIED'});}
- if(SUPER.has(email))return {uid:site+':'+u.localId,write:true};
- if(site==='dx')throw Object.assign(new Error('Role denied'),{qdAuth:'DX_ROLE_DENIED'});
+ if(!token||!Object.hasOwn(projects,site))return null;
+ const project=projects[site], parts=token.split('.');
+ if(parts.length!==3||token.length>16000||parts.some(s=>!/^[A-Za-z0-9_-]+$/.test(s)))throw authError('BAD_TOKEN');
+ const [h,p,sig]=parts;
+ let head,claims;
+ try{head=JSON.parse(new TextDecoder().decode(decode(h)));claims=JSON.parse(new TextDecoder().decode(decode(p)));}catch(_){throw authError('BAD_TOKEN');}
+ const now=Date.now()/1000;
+ if(head.alg!=='RS256'||typeof head.kid!=='string'||claims.aud!==project||claims.iss!=='https://securetoken.google.com/'+project||typeof claims.sub!=='string'||!claims.sub||claims.sub.length>128||!Number.isFinite(claims.exp)||claims.exp<=now||!Number.isFinite(claims.iat)||claims.iat>now||!Number.isFinite(claims.auth_time)||claims.auth_time>now)throw authError('WRONG_TOKEN');
+ const key=await signingKey(head.kid);
+ if(!await crypto.subtle.verify('RSASSA-PKCS1-v1_5',key,decode(sig),new TextEncoder().encode(h+'.'+p)))throw authError('BAD_SIGNATURE');
+ const email=typeof claims.email==='string'?claims.email.toLowerCase():'';
+ if(!email||claims.email_verified!==true)throw authError('EMAIL_NOT_VERIFIED');
+ // Existing fixed superuser policy. Like Brain Dump, signed ID tokens expire naturally;
+ // this verifier does not query Firebase's immediate disabled/revoked-token status.
+ if(SUPER.has(email))return {uid:site+':'+claims.sub,write:true};
+ if(site==='dx')throw authError('DX_ROLE_DENIED');
  const r=await fetch('https://firestore.googleapis.com/v1/projects/linfamily-31cb6/databases/(default)/documents/admin_users/'+encodeURIComponent(email),{headers:{Authorization:'Bearer '+token}});
- if(!r.ok)throw Object.assign(new Error('Role lookup rejected'),{qdAuth:'LF_ROLE_LOOKUP_'+r.status});
+ if(!r.ok)throw authError('LF_ROLE_LOOKUP_'+r.status);
  const f=(await r.json()).fields||{}, role=f.role?.stringValue;
- if(f.active?.booleanValue===false||!['admin','user','viewer'].includes(role))throw Object.assign(new Error('Role denied'),{qdAuth:'LF_ROLE_DENIED'});
- // A forced logout invalidates sessions authenticated before the marker.
- if(f.forceLogoutAt?.timestampValue){
-  const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
-  if(!payload.auth_time||payload.auth_time*1000<Date.parse(f.forceLogoutAt.timestampValue))return null;
- }
- return {uid:site+':'+u.localId,write:role!=='viewer'};
+ if(f.active?.booleanValue===false||!['admin','user','viewer'].includes(role))throw authError('LF_ROLE_DENIED');
+ if(f.forceLogoutAt?.timestampValue&&claims.auth_time*1000<Date.parse(f.forceLogoutAt.timestampValue))throw authError('SESSION_REVOKED');
+ return {uid:site+':'+claims.sub,write:role!=='viewer'};
 }
 export default {async fetch(req,env){
  const origin=req.headers.get('Origin'), url=new URL(req.url);
