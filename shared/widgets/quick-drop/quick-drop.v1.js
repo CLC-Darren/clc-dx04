@@ -2,6 +2,7 @@
 (() => {
  const endpoint=()=>window.CLC_QUICK_DROP_ENDPOINT || '';
  let dialog, activeUser, busy=false, controller, adapter;
+ const tickets=new Map();
  const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
  function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;}
  async function api(path,method='GET',body){
@@ -21,7 +22,7 @@
   q('choose').onclick=()=>q('input').click();q('input').onchange=()=>{const files=[...q('input').files];q('input').value='';void upload(files);};
   const drop=dialog.querySelector('.qd-drop');drop.ondragover=e=>e.preventDefault();drop.ondrop=e=>{e.preventDefault();if(!q('choose').disabled)void upload([...e.dataTransfer.files]);};
   q('refresh').onclick=()=>void refresh();q('close').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{controller?.abort();q('list').replaceChildren();q('choose').disabled=true;});
+  dialog.addEventListener('close',()=>{controller?.abort();tickets.clear();q('list').replaceChildren();q('choose').disabled=true;});
  }
  const q=k=>dialog.querySelector('[data-q="'+k+'"]');
  const status=t=>q('status').textContent=t;
@@ -35,6 +36,11 @@
     const row=document.createElement('div');row.className='qd-row';
     const name=document.createElement('div');name.className='qd-name';name.textContent=f.name;
     const details=document.createElement('small');details.textContent=fmt(f.size)+' ・ '+Math.ceil((f.expires-Date.now())/86400000)+' 天後清除';name.append(document.createElement('br'),details);
+    row.draggable=true;
+    // Prefetch short-lived download ticket for Chromium DownloadURL drag; click remains universal.
+    const prepare=async()=>{try{const d=await api('/ticket/'+f.id,'POST');tickets.set(f.id,{ticket:d.ticket,at:Date.now()});}catch(_){}};
+    row.addEventListener('pointerenter',()=>{const t=tickets.get(f.id);if(!t||Date.now()-t.at>60000)void prepare();});
+    row.addEventListener('dragstart',e=>{const t=tickets.get(f.id);if(!t||Date.now()-t.at>90000){e.preventDefault();void prepare();status('正在準備拖曳下載，請再拖一次或點擊下載');return;}e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('DownloadURL','application/octet-stream:'+f.name.replace(/[:\r\n]/g,'_')+':'+endpoint().replace(/\/$/,'')+'/download/'+t.ticket);});
     const dl=button('下載',async()=>{try{const d=await api('/ticket/'+f.id,'POST');const a=document.createElement('a');a.href=endpoint().replace(/\/$/,'')+'/download/'+d.ticket;a.referrerPolicy='no-referrer';a.click();}catch(e){status(e.message);}});
     row.append(name,dl);
     if(d.write)row.append(button('刪除',async()=>{if(!confirm('確定刪除 '+f.name+'？'))return;try{await api('/delete/'+f.id,'DELETE');await refresh();}catch(e){status(e.message);}}));
@@ -61,5 +67,5 @@
    }
   }finally{busy=false;q('progress').hidden=true;if(dialog.open)await refresh();}
  }
- window.CLCQuickDrop={open(options){const user=options?.getUser?.();if(!user||!['lf','dx'].includes(options.site))return;adapter=options;if(!dialog)mount();if(dialog.open||busy)return;activeUser=user.uid;controller=new AbortController();status('');q('choose').disabled=true;dialog.showModal();void refresh();},close(){if(dialog?.open)dialog.close();}};
+ window.CLCQuickDrop={bindTile(tile,options){if(!tile||tile.dataset.qdBound)return;tile.dataset.qdBound='1';tile.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy';tile.style.outline='2px dashed #568e80';}});tile.addEventListener('dragleave',()=>{tile.style.outline='';});tile.addEventListener('drop',async e=>{e.preventDefault();tile.style.outline='';const files=[...e.dataTransfer.files];if(!files.length||busy)return;window.CLCQuickDrop.open(options);if(!dialog?.open)return;await refresh();if(!q('choose').disabled)await upload(files);});},open(options){const user=options?.getUser?.();if(!user||!['lf','dx'].includes(options.site))return;adapter=options;if(!dialog)mount();if(dialog.open||busy)return;activeUser=user.uid;controller=new AbortController();status('');q('choose').disabled=true;dialog.showModal();void refresh();},close(){if(dialog?.open)dialog.close();}};
 })();
