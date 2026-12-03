@@ -21,6 +21,28 @@
       return /^\/ya\//.test(u.pathname) ? 1 : /^\/sr\//.test(u.pathname) ? 2 : 0;
     } catch (_) { return -1; }
   }
+  // Refresh restores a same-station page only after the station and entry have independently confirmed access.
+  // The URL is navigation state, never an authorization credential or an external iframe URL.
+  function pageForSite(href, i) {
+    if (!href) return '';
+    try {
+      var u = new URL(href, location.href), p = u.pathname;
+      if (u.origin !== location.origin || u.username || u.password || homeIndex(u.href) >= 0) return '';
+      if (i === 0 ? /^\/(?:lf|ya|sr|sites|api|__)(?:\/|$)/i.test(p) : !p.startsWith(HOMES[i])) return '';
+      return p + u.search + u.hash;
+    } catch (_) { return ''; }
+  }
+  var pendingPage = pageForSite(q.get('page'), cur), restoringPage = '';
+  function syncRoute(force) {
+    var u = new URL(location.href), page = pendingPage || restoringPage;
+    if (!page) { try { page = pageForSite(win(cur).location.href, cur); } catch (_) {} }
+    u.searchParams.set('site', SITES[cur]);
+    if (page) u.searchParams.set('page', page); else u.searchParams.delete('page');
+    if (u.href !== location.href) {
+      try { history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (_) { return; }
+    } else if (!force) return;
+    try { if (window.parent !== window && parent.lfShellSyncUrl) parent.lfShellSyncUrl(); } catch (_) {}
+  }
   function urlFor(i) { var u = new URL(HOMES[i], location.href); if (lfhome) u.searchParams.set('lfhome', lfhome); return u.href; }
   var slots = SITES.map(function (k, i) { var s = document.createElement('div'); s.className = 'slot'; s.dataset.site = k; track.appendChild(s); return s; });
   function frameOf(i) { return slots[i].querySelector('iframe'); }
@@ -86,7 +108,7 @@
   }); }, 250);
   // 只在入口允許、當前站已確認 Superuser、且實際是自己的首頁時打開滑動。
   var allowed = false, preloading = false;
-  function canSlide() { return allowed && actualHome(cur) === cur; }
+  function canSlide() { return allowed && !pendingPage && !restoringPage && actualHome(cur) === cur; }
   function scheduleNeighbors() {
     if (!allowed || preloading) return;
     var neighbors = [(cur + 1) % 3, (cur + 2) % 3].filter(function (i) { return !frameOf(i); });
@@ -107,6 +129,10 @@
     var w = win(cur);
     var mismatch = repair(cur);
     allowed = !mismatch && entryAllowsTrack() && roleOf(w) === 'superuser';
+    if (allowed && pendingPage && actualHome(cur) === cur) {
+      restoringPage = pendingPage; pendingPage = '';
+      try { w.location.replace(restoringPage); } catch (_) { restoringPage = ''; }
+    }
     if (allowed) {
       try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
       scheduleNeighbors();
@@ -114,6 +140,7 @@
     var on = canSlide();
     if (track.classList.contains('on') !== on) { track.classList.toggle('on', on); track.scrollLeft = track.clientWidth; }
     try { var t = w && w.document.title; if (t && document.title !== t) document.title = t; } catch (_) {}
+    if (!mismatch && frameOf(cur)?.__loadAt) syncRoute(false);
   }
   setInterval(check, 400);
   // 重的事（載旁邊的站）等手指停下來、瀏覽器閒下來才做
@@ -125,6 +152,13 @@
   function onLoad(i) {
     var f = frameOf(i), w = win(i), d; try { d = f.contentDocument; } catch (_) { return; }
     if (!d) return;
+    if (i === cur) {
+      restoringPage = '';
+      // If the user navigated during authorization, do not override the new page.
+      if (pendingPage && actualHome(i) < 0) {
+        try { if (pageForSite(w.location.href, i)) pendingPage = ''; } catch (_) {}
+      }
+    }
     if (repair(i)) { if (i === cur) check(); return; }
     try { new w.MutationObserver(function () { f.__mutAt = Date.now(); }).observe(d.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] }); } catch (_) {}
     ['touchstart', 'touchmove', 'scroll'].forEach(function (t) { d.addEventListener(t, function () { lastTouch = Date.now(); }, { passive: true, capture: true }); });
@@ -152,12 +186,11 @@
   function layout() {
     slots.forEach(function (s, i) { var pos = (i - cur + 3) % 3; s.style.order = pos === 0 ? 1 : pos === 1 ? 2 : 0; show(i, i === cur); });
     track.scrollLeft = track.clientWidth;
-    var u = new URL(location.href); u.searchParams.set('site', SITES[cur]);
-    try { history.replaceState(history.state, '', u.pathname + u.search); } catch (_) {}
-    try { if (window.parent !== window && parent.lfShellSyncUrl) parent.lfShellSyncUrl(); } catch (_) {}
+    syncRoute(true);
   }
   function select(i, home) {
     if (!allowed || !entryAllowsTrack() || i < 0 || i >= SITES.length) return false;
+    if (i !== cur || home) { pendingPage = ''; restoringPage = ''; }
     load(i);
     // Header 明確選站代表前往目的站首頁；原生滑動則保留已載入的頁面。
     if (home && path(i) && actualHome(i) !== i) {
@@ -206,7 +239,16 @@
       ptr.style.transition = 'opacity .15s'; ptr.style.opacity = dy > 10 ? Math.min(1, dy / TRIGGER) : 0;
       ptr.style.transform = 'translateY(' + (dy - 40) + 'px) rotate(' + (dy * 4) + 'deg)';
     }, { passive: true });
-    doc.addEventListener('touchend', function () { if (y0 === null) return; if (dy < TRIGGER) return reset(); reset(); try { w.location.reload(); } catch (_) {} });
+    doc.addEventListener('touchend', function () {
+      if (y0 === null) return; if (dy < TRIGGER) return reset(); reset();
+      // A registered in-header App is the active page, not the station desktop.
+      var app = doc.getElementById('appFrame');
+      if (app && app.dataset.src && !app.classList.contains('hidden')) {
+        try { app.contentWindow.location.reload(); } catch (_) {
+          try { app.contentWindow.location.replace(app.dataset.src); } catch (_) {}
+        }
+      } else { try { w.location.reload(); } catch (_) {} }
+    });
     doc.addEventListener('touchcancel', reset);
   }
   load(cur); layout();
