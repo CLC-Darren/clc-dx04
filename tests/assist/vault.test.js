@@ -55,6 +55,16 @@ const ok = (c, m) => { if (!c) fail.push(m); };
   const lfNow = await st(lf1);
   ok(lfNow.dx === '{"email":"lf"}' && lfNow.sr === '{"email":"lf"}', 'DX 入口登出不應影響 LF 入口');
 
+  // DX logout generation: no background station may recreate the DX entry, even after a fresh login.
+  const oldDX = await open('/');
+  ok(await oldDX.evaluate(() => CLCVault.dxLocked() && !CLCVault.entrySession()), 'DX 登出後 Welcome 必須鎖住');
+  await oldDX.evaluate(([K, KS]) => { sessionStorage.setItem(K, '{"uid":"old"}'); sessionStorage.setItem(KS, '{"email":"stale"}'); }, [K, KS]);
+  ok(await oldDX.evaluate(() => !CLCVault.entrySession() && !localStorage.getItem('clc_vault_dx')), '未明確登入不能復活 DX Vault');
+  await oldDX.evaluate(() => CLCVault.beginEntryLogin());
+  await login(oldDX, K, '{"uid":"new","email":"new"}');
+  ok(await oldDX.evaluate(() => !CLCVault.finishEntryLogin('other') && CLCVault.finishEntryLogin('new') && CLCVault.entrySession()), '只有正確 UID 的入口登入可解除鎖');
+  await oldDX.close();
+
   // 5. LF 入口在 SR 頁登出 → LF 入口全部登出（DX、SR 都清）
   const lf2 = await open('/?lfhome=' + encodeURIComponent(O + '/lf/'));
   ok((await st(lf2)).sr === '{"email":"lf"}', 'LF 入口新分頁應帶入 SR 登入');

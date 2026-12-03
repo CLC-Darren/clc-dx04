@@ -55,10 +55,11 @@
     loginPermit = true;
     return true;
   }
-  function finishEntryLogin() {
+  function finishEntryLogin(expectedUid) {
     if (!rootDX || !loginPermit || stale()) return false;
     const value = get(ss, DX_KEY);
     if (!value) return false;
+    if (expectedUid) { try { if (JSON.parse(value).uid !== expectedUid) return false; } catch (_) { return false; } }
     const b = readVault(); b[DX_KEY] = value; set(ls, VAULT, JSON.stringify(b));
     rem(ls, LOCK); loginPermit = false;
     return true;
@@ -95,7 +96,7 @@
   P.removeItem = function (k) {
     const had = this === ss && isAuth(k) && !loggingOut && get(ss, k) !== null;
     oRem.call(this, k);
-    if (had && !stale() && !dxLocked()) logoutEntry(); // 舊世代／已登出的 Firebase 清理不得再次登出新 Session
+    if (had && !stale() && !dxLocked() && !loginPermit) logoutEntry(); // 舊世代／已登出的 Firebase 清理不得再次登出新 Session
   };
 
   // 刪除 IndexedDB 裡的登入：LF 入口登出時刪 LF；DX／YA／SR 的舊登入、App 自己的登入一律刪

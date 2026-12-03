@@ -241,14 +241,15 @@ window.clcGetAdminRole = async function(user) {
 };
 
 let clcAdminPermissionUnsubscribe = null;
-window.auth.onAuthStateChanged(user => {
+let clcDeferredEntryAuth = false;
+function handleDxAuthState(user) {
   if (clcAdminPermissionUnsubscribe) {
     clcAdminPermissionUnsubscribe();
     clcAdminPermissionUnsubscribe = null;
   }
-  // 登出鎖尚未解除時，Firebase 的舊使用者或 popup 中途狀態不代表已完成登入。
-  if (window.CLCVault?.entry === 'dx' && window.CLCVault.dxLocked?.()) {
-    if (window.CLCVault.loginInProgress?.()) return;
+  // 舊持久化資料或 popup 尚未驗權不能開放 DX；成功建立入口後補回原本的權限監聽。
+  if (window.CLCVault?.entry === 'dx' && window.CLCVault.entrySession?.() === false) {
+    if (window.CLCVault.loginInProgress?.()) { clcDeferredEntryAuth = true; return; }
     if (user) { window.auth.signOut().catch(() => {}); }
     applyAdminState(false, '');
     return;
@@ -301,7 +302,8 @@ window.auth.onAuthStateChanged(user => {
     console.warn('無法驗證管理員權限：', err);
     if (window.auth.currentUser?.uid === user.uid) applyAdminState(false, '');
   });
-}, err => {
+}
+window.auth.onAuthStateChanged(handleDxAuthState, err => {
   console.warn('無法讀取登入狀態：', err);
   applyAdminState(false, '');
 });
@@ -422,10 +424,11 @@ async function triggerAdminLogin(options = {}) {
     const email = result.user.email.toLowerCase();
     const loginRole = await window.clcGetAdminRole(result.user);
     if (loginRole) {
-      if (window.CLCVault?.entry === 'dx' && window.CLCVault.finishEntryLogin && !window.CLCVault.finishEntryLogin()) {
+      if (window.CLCVault?.entry === 'dx' && window.CLCVault.finishEntryLogin && !window.CLCVault.finishEntryLogin(result.user.uid)) {
         await window.auth.signOut(); reportError('登入狀態未能建立，請重新整理後再試。'); return;
       }
       window.dispatchEvent(new CustomEvent('clc-entry-login'));
+      if (clcDeferredEntryAuth) { clcDeferredEntryAuth = false; handleDxAuthState(result.user); }
       applyAdminState(true, email, true, loginRole === 'viewer');
       // 跨站登入只給 Superuser：保存 Google 憑證並同時把 YA、SR 登入成同一個帳號（clc-sso.js；同步完成前畫面暫停操作）。
       // Admin、Viewer 不帶到 YA、SR。
