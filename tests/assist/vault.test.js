@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const VAULT = fs.readFileSync(path.join(__dirname, '..', '..', 'shared', 'auth', 'vault.v1.js'), 'utf8');
 const O = 'https://clc-dx04.pages.dev';
-const K = 'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]', KS = 'firebase:authUser:SRKEY:[DEFAULT]';
+const K = 'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]', KS = 'firebase:authUser:AIzaSyDq4QVCPxV9RHC0ciWSJgrZ9QnOsKK4B9w:[DEFAULT]';
 const fail = [];
 const ok = (c, m) => { if (!c) fail.push(m); };
 

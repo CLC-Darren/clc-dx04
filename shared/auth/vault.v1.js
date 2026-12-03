@@ -16,7 +16,7 @@
   const PARENT = { lf: '', dx: 'lf', ya: 'dx', sr: 'dx' };
   const ss = window.sessionStorage, ls = window.localStorage;
   const P = Storage.prototype, oGet = P.getItem, oSet = P.setItem, oRem = P.removeItem;
-  const isAuth = k => typeof k === 'string' && k.indexOf(PREFIX) === 0 && /:\[DEFAULT\]$/.test(k) && k !== LF_KEY; // 站台的登入
+  const isAuth = k => typeof k === 'string' && k.indexOf(PREFIX) === 0 && /:\[DEFAULT\]$/.test(k) && k !== LF_KEY && (entry !== 'dx' || mainKeys.has(k)); // DX Vault 僅管理實際三主站，不攔截獨立 App 的 Firebase 登入
   const isAnyAuth = k => typeof k === 'string' && k.indexOf(PREFIX) === 0 && k !== LF_KEY; // 含 App 自己的登入（具名 Firebase app）
   const get = (st, k) => { try { return oGet.call(st, k); } catch (_) { return null; } };
   const set = (st, k, v) => { try { oSet.call(st, k, v); } catch (_) {} };
@@ -38,6 +38,7 @@
   if (window.top === window) set(ss, 'clc_entry_site', entry);
   const VAULT = 'clc_vault_' + entry;
   const DX_KEY = PREFIX + 'AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]';
+  const mainKeys = new Set([DX_KEY, PREFIX + 'AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA:[DEFAULT]', PREFIX + 'AIzaSyDq4QVCPxV9RHC0ciWSJgrZ9QnOsKK4B9w:[DEFAULT]']);
   // DX 入口登出的世代與鎖。舊 iframe 即使尚未收到 storage 事件，也不得復活已登出的 Vault。
   const EXIT = 'clc_vault_exit_dx', LOCK = 'clc_vault_locked_dx';
   const epoch = () => get(ls, EXIT) || '';
@@ -81,11 +82,9 @@
   P.setItem = function (k, v) {
     if (this === ss && isAuth(k) && entry === 'dx') {
       if (stale()) return;
-      if (dxLocked()) {
-        // 只有在真正的 DX Welcome 由人發起 Google popup，才暫存 DX 登入；成功驗權後才解除鎖。
-        if (rootDX && loginPermit && k === DX_KEY) oSet.call(this, k, v);
-        return;
-      }
+      // 不論之前是否有登出鎖，明確 popup 的 DX 資料先暫存，驗權成功後才提交 Vault。
+      if (rootDX && loginPermit && k === DX_KEY) { oSet.call(this, k, v); return; }
+      if (dxLocked()) return;
       // 未有 DX 主站登入，不接受 YA/SR 單獨寫入來建立 DX Sandbox。
       if (k !== DX_KEY && !entrySession()) return;
       if (k === DX_KEY && !entrySession() && !(rootDX && loginPermit)) return;
@@ -94,6 +93,7 @@
     if (this === ss && isAuth(k) && !loggingOut) { const b = readVault(); b[k] = String(v); set(ls, VAULT, JSON.stringify(b)); }
   };
   P.removeItem = function (k) {
+    if (this === ss && isAuth(k) && stale()) return; // 舊 iframe 的延遲 signOut 也不能刪除新世代登入
     const had = this === ss && isAuth(k) && !loggingOut && get(ss, k) !== null;
     oRem.call(this, k);
     if (had && !stale() && !dxLocked() && !loginPermit) logoutEntry(); // 舊世代／已登出的 Firebase 清理不得再次登出新 Session

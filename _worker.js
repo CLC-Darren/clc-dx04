@@ -92,7 +92,7 @@ function injectSso(res, key, card) {
 
 // 從 LinFamily 點進來時顯示淡淡的圓形 🏠 回首頁鈕（DX04 本身與各分站的 HTML 都插入）。
 const TRACK_GO = '<script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{if(top===self&&!new URLSearchParams(location.search).has(\'welcome\')&&!new URLSearchParams(location.search).has(\'sleep\')&&(!window.CLCVault||([\'dx\',\'lf\'].includes(window.CLCVault.entry)&&window.CLCVault.has(\'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]\')))&&/^\\/(?:(?:ya|sr)\\/)?(?:index\\.html)?$/.test(location.pathname)&&matchMedia(\'(pointer:coarse)\').matches&&localStorage.getItem(\'clc_track_ok\')===\'1\'){var p=location.pathname,h=new URLSearchParams(location.search).get(\'lfhome\');location.replace(\'/sites/?site=\'+(p.indexOf(\'/ya/\')===0?\'ya\':p.indexOf(\'/sr/\')===0?\'sr\':\'dx\')+(h?\'&lfhome=\'+encodeURIComponent(h):\'\'))}}catch(e){}})()</script>';
-const VAULT = '<script src="/shared/auth/vault.v1.js?v=20261203-entryexit2"></script>'; // 登入保管箱：要在所有程式之前（入口＝App 沙盒，2026-12-02）
+const VAULT = '<script src="/shared/auth/vault.v1.js?v=20261203-entryexit3"></script>'; // 登入保管箱：要在所有程式之前（入口＝App 沙盒，2026-12-02）
 const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=34" defer></script>';
 function injectVault(res) {
   const type = res.headers.get('content-type') || '';

@@ -59,7 +59,7 @@ DX `header.js` 與 YA/SR 共用 `shared/header/site-header.v1.js` 已接 LF 正�
 
 - 使用者回報：DX PWA 留在 YA 公開頁，YA 已登出；在 YA 重新登入也不能正常滑動。這不是 visitor 功能的錯誤，也不能靠子站登入帶動 DX。根因層級：軌道原本只檢查當前站的角色，沒有把 DX 入口登入失效當作退出整個 Sandbox 的條件；休眠／重新導覽還可能刷新閒置時間。故障當下未讀取實機事件，不能認定唯一觸發源。
 - **入口有效才可使用其 Sandbox。** DX 入口只由 DX Welcome 發起主站登入；YA/SR 在 DX Sandbox 不能補登入 DX，主站登入按鈕導回入口。獨立 YA/SR visitor 與會員功能照舊；不將普通嵌入 App 的登入視為主站登入。LF 入口規則不變。
-- DX 的自動／手動／連動登出：先設入口登出鎖與世代，封鎖舊 iframe 寫回登入，再清 Vault、通知同入口、由最外層 replace 到 `/?welcome=1`；快取快速轉址不得跳過 Welcome。舊頁即使暫停、錯過 storage 事件、重新整理或從背景恢復，只要 DX 入口失效，軌道必須退出，不能停留 YA/SR visitor。只有入口明確 Google popup 成功且驗權後才解除鎖。
+- DX 的自動／手動／連動登出：先設入口登出鎖與世代，封鎖舊 iframe 寫回登入，再清 Vault、通知同入口、由最外層 replace 到 `/?welcome=1`；快取快速轉址不得跳過 Welcome。舊頁即使暫停、錯過 storage 事件、重新整理或從背景恢復，只要 DX 入口失效，軌道必須退出，不能停留 YA/SR visitor。只有入口明確 Google popup 成功且驗權後才解除鎖。DX 世代防線限定三個主站的 Firebase 登入（舊 iframe 的寫入及移除都攔截）；新增主站時須同步更新 Vault 主站清單。
 - 原生滑動／子頁恢復必須同時確認 DX 入口與當前站；不能用 URL、皇冠快取、YA/SR 自行登入、clc_track_ok 取代 DX 登入。僅休眠保留登入，回 `/?sleep=1` 等使用者點擊；重新導覽、預載、頁面恢復不重置 idle；第一個操作先判斷是否已逾登出時間。安全設定讀取失敗保留最近有效設定。
 - 驗收：從獨立 DX 登入→滑到 YA/SR 公開首頁或子頁→超過設定的登出時間（含先休眠及背景恢復）→回 DX Welcome，點擊才開 Google popup→DX/YA/SR 同步後正常滑動。另驗 SR 手動登出、兩個 DX 視窗、舊 iframe 延遲寫入、返回鍵／重整、LF Sandbox 不受影響、獨立 YA/SR 訪客與會員仍可使用。完整實機／Firebase 驗收不得以模擬測試代替。
 
