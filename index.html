@@ -906,7 +906,9 @@
       if (!window.isSuperuser || !window.auth?.currentUser) { desk.drop('system-quick-drop'); window.CLCQuickDrop?.close(); return; }
       const tile = document.createElement('button'); tile.type='button'; tile.className='dk-handle'; tile.setAttribute('aria-label','Quick Drop'); tile.style.cssText='width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer';
       const img=document.createElement('img');img.src='/shared/widgets/quick-drop/icon.v1.svg';img.alt='Quick Drop';img.draggable=false;img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:16px';tile.append(img);
-      tile.onclick=()=>window.CLCQuickDrop?.open({site:'dx',getUser:()=>window.isSuperuser?window.auth?.currentUser:null});
+      const qdOptions={site:'dx',getUser:()=>window.isSuperuser?window.auth?.currentUser:null};
+      tile.onclick=()=>window.CLCQuickDrop?.open(qdOptions);
+      window.CLCQuickDrop?.bindTile(tile,qdOptions);
       desk.put('system-quick-drop',tile,{type:'card',w:2,h:1,minW:2,minH:1,searchText:()=> 'Quick Drop file transfer'});
     }
     window.addEventListener('clc-admin-changed',mountQuickDrop);
