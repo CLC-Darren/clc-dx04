@@ -903,25 +903,27 @@
     const desk = kit.desk;
     window.dxDesk = desk;
     function mountQuickDrop() {
-      if (!window.isSuperuser || !window.auth?.currentUser) { desk.drop('system-quick-drop'); window.CLCQuickDrop?.close(); return; }
-      const tile = document.createElement('button'); tile.type='button'; tile.className='dk-handle'; tile.setAttribute('aria-label','Quick Drop'); tile.style.cssText='width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer';
+      if (!window.isSuperuser || !window.auth?.currentUser) { $id('dxUtility').querySelector('#system-quick-drop')?.remove(); window.CLCQuickDrop?.close(); return; }
+      if ($id('system-quick-drop')) return;
+      const tile = document.createElement('button'); tile.id='system-quick-drop'; tile.type='button'; tile.className='dk-handle'; tile.setAttribute('aria-label','Quick Drop'); tile.style.cssText='width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer';
       const img=document.createElement('img');img.src='/shared/widgets/quick-drop/icon.v1.svg';img.alt='Quick Drop';img.draggable=false;img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:16px';tile.append(img);
       const qdOptions={site:'dx',getUser:()=>window.isSuperuser?window.auth?.currentUser:null};
       tile.onclick=()=>window.CLCQuickDrop?.open(qdOptions);
       window.CLCQuickDrop?.bindTile(tile,qdOptions);
-      desk.put('system-quick-drop',tile,{type:'card',w:2,h:1,minW:2,minH:1,searchText:()=> 'Quick Drop file transfer'});
+      tile.style.width='min(100%,219px)'; tile.style.aspectRatio='2.6 / 1'; tile.style.height='auto'; tile.style.display='block';
+      $id('dxUtility').append(tile);
     }
     window.addEventListener('clc-admin-changed',mountQuickDrop);
     // 排列存檔、本機快取、補傳、雲端同步都在共用 desk-cards（同 LF）。
 
-    // 工具列：Home / Utility（Utility 先空白）
+    // 工具列：Home / Utility（Utility 放固定工具）
     tb = window.clcToolbar($id('dxToolbar'), {
       tabs: [{ id: 'home', label: 'Home' }, { id: 'utility', label: 'Utility' }],
       active: 'home', placeholder: '搜尋 App 或卡片內容…', searchHost: $id('dxSearchHost'),
       onTab: t => {
         $id('dxHome').hidden = t !== 'home';
         $id('dxUtility').hidden = t !== 'utility';
-        if (t !== 'home') window.CLCQuickDrop?.close();
+        if (t !== 'utility') window.CLCQuickDrop?.close();
         if (t === 'home') requestAnimationFrame(() => desk.relayout());
       },
       addItems: t => t === 'home' ? kit.addItems(null) : [],
