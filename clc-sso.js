@@ -84,6 +84,13 @@
   }
   const entryURL = new URL(entry.home, location.href);
   const homeURL = entryURL.origin === location.origin ? entryURL.pathname : entryURL.href;
+  const loginURL = entry.key === 'dx' ? '/?welcome=1' : homeURL;
+  // 真正的主站登入由入口發起；獨立 YA/SR 與普通 iframe App 不受此限制。
+  function requireEntryLogin() {
+    if (entry.key === me || framed()) return false;
+    returnToLogin();
+    return true;
+  }
   function withEntry(href) {
     const url = new URL(href, location.href);
     if (entry.key === 'lf' && url.origin === location.origin && !/^\/lf(\/|$)/.test(url.pathname)) {
@@ -359,14 +366,18 @@
   async function returnToLogin(skipVault) {
     if (returningToLogin) return;
     returningToLogin = true;
+    try { document.documentElement.classList.add('clc-entry-ending'); } catch (_) {}
+    if (trackPage) { const t = document.getElementById('clcTrack'); if (t) t.style.visibility = 'hidden'; }
     const owner = sandboxOwner();
     if (owner && owner.CLCSSO?.returnToLogin) return owner.CLCSSO.returnToLogin(skipVault === true);
-    await logoutAll(skipVault === true);
+    // Vault 已被下一個世代取代時只退出舊頁，不可清掉新登入。
+    if (!(window.CLCVault?.stale?.() && !window.CLCVault?.dxLocked?.())) await logoutAll(skipVault === true);
     try { indexedDB.deleteDatabase('clc_site_snap'); } catch (_) {} // 換站用的畫面也一起清掉
     if (entry.key === 'lf') {
       try { sessionStorage.removeItem('linfamily_entered'); } catch (_) {}
     }
-    (owner || window).location.replace(homeURL);
+    // 先停止軌道與目前頁面的操作；返回的是入口而不是最後一個 visitor 頁面。
+    (owner || window).location.replace(loginURL);
   }
 
   // Worker 插入的是 defer script，分站原本的 header.js 已完成載入。
@@ -382,6 +393,9 @@
 
   async function runSite() {
     if (trackPage || framed()) return; // 軌道只管理 Sandbox，不初始化另一份站台登入
+    if (entry.key === 'dx' && window.CLCVault?.entrySession?.() === false && me !== 'dx') {
+      return returnToLogin(); // 即使 YA/SR 有 visitor 功能，也不能停在已登出的 DX Sandbox
+    }
     if (!siteKey && document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true })); // 等 header.js 設好 firebaseConfig
     let site;
     if (!siteKey) site = { name: 'DX04', firebase: window.firebaseConfig }; // DX04 本身也可以由 LinFamily 帶入登入
@@ -417,6 +431,13 @@
   }
   // 這個入口登出了（本分頁或同入口的其他分頁）→ 回入口首頁
   window.addEventListener('clc-entry-logout', e => { e.preventDefault(); returnToLogin(true); });
+  function enforceDXEntry() {
+    if (window.top !== window || entry.key !== 'dx' || !window.CLCVault?.entrySession) return;
+    if (!trackPage && me === 'dx' && /^\/(?:index\.html)?$/.test(location.pathname)) return;
+    if (!window.CLCVault.entrySession()) returnToLogin();
+  }
+  window.addEventListener('pageshow', enforceDXEntry);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) enforceDXEntry(); });
 
   // Same-origin DX04 / YA / SR cycling. No preloading or extra data listeners.
   // 換站時的淡入：只有左右滑換站這一次打開跨頁轉場，其他換頁不受影響（新頁那一半在 clc-site-enter.js）。
@@ -582,6 +603,8 @@
         if (syncing) await syncing;
         await waitIdle();
         if (!isHome() || !window.isSuperuser || (window.clcSiteRoleState && window.clcSiteRoleState !== 'superuser') ||
+            (entry.key === 'dx' && window.CLCVault?.entrySession?.() === false) ||
+            new URLSearchParams(location.search).has('sleep') ||
             window.top !== window || !matchMedia('(pointer:coarse)').matches || !['dx','lf'].includes(entry.key)) return;
         try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
         const u = new URL('/sites/', location.href);
@@ -625,18 +648,28 @@
     const isMobile = /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
     const SEC_KEY = 'clc_security_' + entry.key + (isMobile ? '_m' : '');
     const ACT_KEY = 'clc_last_active_' + entry.key;
-    let sec = { sleepMin: 0, logoutMin: 0 }, lastWrite = 0, slept = false;
+    let sec = { sleepMin: 0, logoutMin: 0 }, lastWrite = 0, slept = false, checking = null;
     try { Object.assign(sec, JSON.parse(localStorage.getItem(SEC_KEY) || '{}')); } catch (_) {}
     const lastActive = () => { try { return Number(localStorage.getItem(ACT_KEY) || 0); } catch (_) { return 0; } };
-    function touch() {
+    function writeActivity() {
+      if (returningToLogin) return;
       slept = false;
       const t = Date.now();
       if (t - lastWrite < 10000) return; // 最多 10 秒寫一次
       lastWrite = t; try { localStorage.setItem(ACT_KEY, String(t)); } catch (_) {}
     }
+    function touch() {
+      if (returningToLogin) return;
+      const la = lastActive();
+      // 喚醒後第一個觸碰不能先刷新過期時間，必須先完成登出判斷。
+      if (checking || (sec.logoutMin > 0 && la && Date.now() - la >= sec.logoutMin * 60000)) {
+        check(false, true).then(() => { if (!returningToLogin) writeActivity(); });
+      } else writeActivity();
+    }
     async function anySignedIn() {
       // 只看本入口 Vault 的主站登入，不能因另一個 Sandbox／獨立 App 有登入而誤觸發。
       if (window.CLCVault) {
+        if (entry.key === 'dx' && window.CLCVault.entrySession) return window.CLCVault.entrySession();
         try {
           const box = JSON.parse(localStorage.getItem('clc_vault_' + entry.key) || '{}') || {};
           if (Object.keys(box).some(k => k.startsWith(AUTH_PREFIX) && k.endsWith(':[DEFAULT]') && box[k])) return true;
@@ -662,22 +695,31 @@
         return location.assign(homeURL);
       }
       try { sessionStorage.removeItem('clc_dx04_welcome_seen_v1'); } catch (_) {}
-      location.assign(homeURL); // DX 的歡迎動畫
+      location.replace('/?sleep=1'); // 休眠保留登入，但必須跳過軌道快取、停在 Welcome
     }
-    async function check(onLoad) {
-      const la = lastActive(); if (!la) return;
-      const idle = Date.now() - la;
-      if (sec.logoutMin > 0 && idle >= sec.logoutMin * 60000 && await anySignedIn()) {
-        try { localStorage.removeItem(ACT_KEY); } catch (_) {}
-        return returnToLogin();
-      }
-      if (sec.sleepMin > 0 && idle >= sec.sleepMin * 60000) {
-        if (onLoad) { slept = true; return; } // 剛打開的頁面本來就在首頁，不用再跳
-        if (!slept && !document.hidden) { slept = true; goSleep(); }
-      }
+    function check(onLoad, interacting) {
+      if (checking) return checking;
+      checking = (async () => {
+        if (returningToLogin) return;
+        enforceDXEntry();
+        if (returningToLogin) return;
+        const la = lastActive(); if (!la) return;
+        const idle = Date.now() - la;
+        if (sec.logoutMin > 0 && idle >= sec.logoutMin * 60000 && await anySignedIn()) {
+          try { localStorage.removeItem(ACT_KEY); } catch (_) {}
+          return returnToLogin();
+        }
+        if (sec.sleepMin > 0 && idle >= sec.sleepMin * 60000 && !interacting) {
+          if (entry.key === 'dx' && new URLSearchParams(location.search).has('sleep')) { slept = true; return; }
+          if (onLoad && !trackPage && location.pathname === homeURL) { slept = true; return; }
+          if (!slept && !document.hidden) { slept = true; goSleep(); }
+        }
+      })().finally(() => { checking = null; });
+      return checking;
     }
     fetch(securityURL).then(r => r.ok ? r.json() : null).then(j => { // 公開讀取，不用登入
-      const f = (j && j.fields) || {};
+      if (!j || !j.fields) return; // 讀取失敗保留上次設定，不可誤將自動登出歸零
+      const f = j.fields;
       const n = k => Number((f[k] || {}).integerValue || (f[k] || {}).doubleValue || 0);
       const has = k => k in f;
       // 手機版有自己的設定（mSleepMin／mLogoutMin，0＝不休眠／不登出）；沒設過就沿用電腦版
@@ -685,8 +727,12 @@
         ? { sleepMin: has('mSleepMin') ? n('mSleepMin') : n('sleepMin'), logoutMin: has('mLogoutMin') ? n('mLogoutMin') : n('logoutMin') }
         : { sleepMin: n('sleepMin'), logoutMin: n('logoutMin') };
       try { localStorage.setItem(SEC_KEY, JSON.stringify(sec)); } catch (_) {}
+      return check(true); // 最新設定回來立即重查
     }).catch(() => {});
-    check(true).then(() => { lastWrite = 0; touch(); }); // 打開也算一次操作
+    check(true).then(() => { if (!lastActive() && !returningToLogin) writeActivity(); });
+    // 導覽、重新整理、iframe 預載、PWA 恢復都不是人為活動。
+    window.addEventListener('clc-entry-login', () => { lastWrite = 0; writeActivity(); });
+    window.addEventListener('pageshow', () => check(false));
     // 事件不會自動跨 iframe 冒泡。由外層遞迴監聽同網域文件（含後來載入的主站／App）。
     // 只計使用者操作，不將預載、背景頁的初始化當成活動。
     const watched = new WeakSet();
@@ -706,7 +752,8 @@
   }
   installSecurity();
 
-  window.CLCSSO = { saveGoogleIdToken, shareLogin, syncDown, blockShare, logoutAll, returnToLogin, readToken, signInSite,
+  window.CLCSSO = { saveGoogleIdToken, shareLogin, syncDown, blockShare, logoutAll, returnToLogin, readToken, signInSite, requireEntryLogin,
     entryHome: entry.key === 'lf' && me !== 'lf' ? homeURL : '' };
+  enforceDXEntry();
   runSite();
 })();

@@ -47,3 +47,5 @@ node tests/assist/vault.test.js             # 登入保管箱：入口＝App 沙
 - 2026-12-02 Sandbox 安全管理：獨立 /sites/ 外層讀 DX 的休眠／登出設定；LF 外層讀 LF 設定；軌道內與 LF 內各主站不再各自開計時器。同網域 iframe 的使用者操作由外層統計。主站連動登出只導覽外層一次。回歸：閒置到休眠／登出、背景恢復、內層 YA/SR 操作重置計時、SR 手動登出，確認三站不會變成三個 DX。
 
 - 2026-12-02 三站生命週期：固定預載目標，漏載時按需補載；Header 跨站連結交給 track 選站，不替換原 iframe；當前首頁以已確認 Superuser 三態解鎖，權限變化重新判斷；錯站首頁最多自修一次，普通子頁不強制重載；pageshow／回前景重檢。LF 啟動須等角色確認，不能用 clc_track_ok 作權限。另驗快速滑動、Header 選站、角色 pending→superuser→denied、背景返回、下拉重整、子頁返回首頁及 PWA 關閉重開。
+
+- 2026-12-03 DX 入口失效：以 DX Vault 入口身份為必要條件，不允許 YA/SR visitor 或子站登入維持已登出軌道；測試登出世代、舊 iframe 寫回、Welcome 快取轉址防線、休眠後自動登出、前景恢復及 LF/YA/SR 獨立入口。詳見根 README。

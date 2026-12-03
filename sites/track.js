@@ -12,6 +12,18 @@
       if (!window.CLCVault) sessionStorage.setItem('clc_entry_site', 'dx');
     }
   } catch (_) {}
+  // 入口失效是退出整個 Sandbox 的理由，不只是關閉左右滑動。
+  var exiting = false;
+  function dxEntryLost() {
+    return window.CLCVault?.entry === 'dx' && window.CLCVault.entrySession?.() === false;
+  }
+  function exitTrack() {
+    if (exiting) return;
+    exiting = true; track.style.visibility = 'hidden'; track.classList.remove('on');
+    if (window.CLCSSO) window.CLCSSO.returnToLogin();
+    else location.replace('/?welcome=1');
+  }
+  if (dxEntryLost()) { exitTrack(); return; }
   var verse = window.clcVerseWait ? Math.floor(Math.random() * (window.clcVerseWait.count || 1)) : -1;
   var isHome = function (p) { return /^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(p); };
   function homeIndex(href, base) {
@@ -71,6 +83,11 @@
     try {
       var entry = window.CLCVault?.entry || sessionStorage.getItem('clc_entry_site');
       if (entry && entry !== 'dx' && entry !== 'lf') return false;
+      if (entry === 'dx' && window.CLCVault?.entrySession) {
+        if (!window.CLCVault.entrySession()) return false;
+        // YA/SR 的皇冠永遠不能代替 DX 入口的實際授權。
+        if (roleOf(win(0)) !== 'superuser') return false;
+      }
       if (window.top !== window && window.top.lfRoleState !== undefined)
         return window.top.lfRoleState === 'superuser' && window.top.isSuperuser === true;
       return true;
@@ -125,6 +142,12 @@
     next();
   }
   function check() {
+    if (exiting) return;
+    if (dxEntryLost()) return exitTrack();
+    if (window.CLCVault?.entry === 'dx' && window.CLCVault.entrySession) {
+      const dx = win(0);
+      if (roleOf(dx) === 'denied' && dx.auth && !dx.auth.currentUser) return exitTrack();
+    }
     if (!frameOf(cur)) load(cur);
     var w = win(cur);
     var mismatch = repair(cur);
@@ -216,6 +239,7 @@
     if (width && width !== lastWidth) { lastWidth = width; track.scrollLeft = width; }
   });
   function recover() {
+    if (dxEntryLost()) return exitTrack();
     slots.forEach(function (_, i) { repair(i); });
     check();
   }
@@ -251,7 +275,9 @@
     });
     doc.addEventListener('touchcancel', reset);
   }
-  load(cur); layout();
+  load(cur);
+  if (window.CLCVault?.entry === 'dx' && window.CLCVault.entrySession && cur !== 0) load(0); // 從 YA/SR 恢復時先獨立驗證 DX
+  layout();
   window.CLCTrack = {
     current: function () { return SITES[cur]; },
     frame: function (k) { var i = SITES.indexOf(k); return i < 0 ? null : frameOf(i); },

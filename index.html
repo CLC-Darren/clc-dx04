@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="zh-TW" class="dark dx-locked">
 <head>
-  <script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{if(top===self&&(!window.CLCVault||(['dx','lf'].includes(window.CLCVault.entry)&&window.CLCVault.has('firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]')))&&/^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(location.pathname)&&matchMedia('(pointer:coarse)').matches&&localStorage.getItem('clc_track_ok')==='1'){var p=location.pathname,h=new URLSearchParams(location.search).get('lfhome');location.replace('/sites/?site='+(p.indexOf('/ya/')===0?'ya':p.indexOf('/sr/')===0?'sr':'dx')+(h?'&lfhome='+encodeURIComponent(h):''))}}catch(e){}})()</script>
+  <script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{if(top===self&&!new URLSearchParams(location.search).has('welcome')&&!new URLSearchParams(location.search).has('sleep')&&(!window.CLCVault||(['dx','lf'].includes(window.CLCVault.entry)&&window.CLCVault.has('firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]')))&&/^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(location.pathname)&&matchMedia('(pointer:coarse)').matches&&localStorage.getItem('clc_track_ok')==='1'){var p=location.pathname,h=new URLSearchParams(location.search).get('lfhome');location.replace('/sites/?site='+(p.indexOf('/ya/')===0?'ya':p.indexOf('/sr/')===0?'sr':'dx')+(h?'&lfhome='+encodeURIComponent(h):''))}}catch(e){}})()</script>
   <link rel="stylesheet" href="/login-gate.css?v=20261119-verse-wait">
   <link rel="stylesheet" href="/light-theme.css?v=4">
   <script src="/verse-wait.js?v=9"></script>
-  <script src="/login-gate.js?v=20261119-verse-wait"></script>
+  <script src="/login-gate.js?v=20261203-entryexit1"></script>
   <link rel="stylesheet" href="/shared/desktop/dashboard-widgets.v1.css?v=1">
   <link rel="stylesheet" href="/shared/desktop/desktop.v1.css?v=20">
   <link rel="stylesheet" href="/shared/desktop/desk-cards.v1.css?v=2">
@@ -858,8 +858,8 @@
     <p>© 2026 CLC. Powered by Cloudflare &amp; GitHub.</p>
   </footer>
 
-  <script src="clc-sso.js?v=20261202-track3b"></script>
-  <script src="header.js?v=20261202-track3"></script>
+  <script src="clc-sso.js?v=20261203-entryexit1"></script>
+  <script src="header.js?v=20261203-entryexit1"></script>
   <script type="text/plain" data-dx-private>
   (() => {
     // ---------- 共用桌面（shared/desktop）＋工具列（shared/toolbar） ----------

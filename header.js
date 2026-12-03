@@ -246,6 +246,13 @@ window.auth.onAuthStateChanged(user => {
     clcAdminPermissionUnsubscribe();
     clcAdminPermissionUnsubscribe = null;
   }
+  // 登出鎖尚未解除時，Firebase 的舊使用者或 popup 中途狀態不代表已完成登入。
+  if (window.CLCVault?.entry === 'dx' && window.CLCVault.dxLocked?.()) {
+    if (window.CLCVault.loginInProgress?.()) return;
+    if (user) { window.auth.signOut().catch(() => {}); }
+    applyAdminState(false, '');
+    return;
+  }
   // 驗證過程先關閉操作權限，但不要發出暫時「未授權」事件讓後台誤跳轉。
   applyAdminState(false, '', false);
   if (!user || !user.email || !user.emailVerified) {
@@ -399,6 +406,7 @@ function toggleAdminDropdown() {
 }
 
 async function triggerAdminLogin(options = {}) {
+  if (window.CLCSSO?.requireEntryLogin?.()) return;
   if (window.clcGuestView) { window.clcExitGuestView(); return; }
   const reportError = message => {
     if (options.onError) options.onError(message);
@@ -407,10 +415,17 @@ async function triggerAdminLogin(options = {}) {
   const provider = new firebase.auth.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' }); // 每次登入都跳出 Google 帳號選單（可選個人或工作帳號）
   try {
+    if (window.CLCVault?.entry === 'dx' && window.CLCVault.beginEntryLogin && !window.CLCVault.beginEntryLogin()) {
+      window.CLCSSO?.returnToLogin(); return;
+    }
     const result = await window.auth.signInWithPopup(provider);
     const email = result.user.email.toLowerCase();
     const loginRole = await window.clcGetAdminRole(result.user);
     if (loginRole) {
+      if (window.CLCVault?.entry === 'dx' && window.CLCVault.finishEntryLogin && !window.CLCVault.finishEntryLogin()) {
+        await window.auth.signOut(); reportError('登入狀態未能建立，請重新整理後再試。'); return;
+      }
+      window.dispatchEvent(new CustomEvent('clc-entry-login'));
       applyAdminState(true, email, true, loginRole === 'viewer');
       // 跨站登入只給 Superuser：保存 Google 憑證並同時把 YA、SR 登入成同一個帳號（clc-sso.js；同步完成前畫面暫停操作）。
       // Admin、Viewer 不帶到 YA、SR。
@@ -432,7 +447,7 @@ async function triggerAdminLogin(options = {}) {
     if (!['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(error?.code)) {
       reportError('管理員登入未完成，請確認網路連線與瀏覽器是否允許 Google 登入彈出視窗。');
     }
-  }
+  } finally { window.CLCVault?.cancelEntryLogin?.(); }
 }
 
 async function handleAdminLogout() {

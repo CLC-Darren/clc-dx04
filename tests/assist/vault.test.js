@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const VAULT = fs.readFileSync(path.join(__dirname, '..', '..', 'shared', 'auth', 'vault.v1.js'), 'utf8');
 const O = 'https://clc-dx04.pages.dev';
-const K = 'firebase:authUser:DXKEY:[DEFAULT]', KS = 'firebase:authUser:SRKEY:[DEFAULT]';
+const K = 'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]', KS = 'firebase:authUser:SRKEY:[DEFAULT]';
 const fail = [];
 const ok = (c, m) => { if (!c) fail.push(m); };
 
@@ -36,7 +36,9 @@ const ok = (c, m) => { if (!c) fail.push(m); };
   await sr1.goto(O + '/sites/?site=sr'); ok((await st(sr1)).entry === 'sr', '換站軌道沿用原入口');
 
   // 3. 登入存進自己入口的保管箱；新開同入口分頁自動帶入；別的入口沒有
+  await dx1.evaluate(() => CLCVault.beginEntryLogin());
   await login(dx1, K, '{"email":"a"}');
+  ok(await dx1.evaluate(() => CLCVault.finishEntryLogin()), 'DX 入口登入應建立 Vault');
   ok(await dx1.evaluate(() => !!JSON.parse(localStorage.getItem('clc_vault_dx'))['firebase:authUser:DXKEY:[DEFAULT]']), '登入沒寫進 DX 保管箱');
   const dx2 = await open('/');
   ok((await st(dx2)).dx === '{"email":"a"}', '同入口新分頁應帶入登入');

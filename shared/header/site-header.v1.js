@@ -599,6 +599,7 @@ function clcPopupSignIn() {
 }
 function clcGoogleSignIn() { return clcPopupSignIn(); }
 async function triggerAdminLogin() {
+  if (window.CLCSSO?.requireEntryLogin?.()) return;
   if (window.clcGuestView) { window.clcExitGuestView(); return; }
   if (!window.auth) {
     alert('Firebase 初始化失敗，請重新整理頁面或檢查 header.js 的 Firebase 設定。');

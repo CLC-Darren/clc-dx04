@@ -37,22 +37,65 @@
   const entry = findEntry();
   if (window.top === window) set(ss, 'clc_entry_site', entry);
   const VAULT = 'clc_vault_' + entry;
+  const DX_KEY = PREFIX + 'AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]';
+  // DX 入口登出的世代與鎖。舊 iframe 即使尚未收到 storage 事件，也不得復活已登出的 Vault。
+  const EXIT = 'clc_vault_exit_dx', LOCK = 'clc_vault_locked_dx';
+  const epoch = () => get(ls, EXIT) || '';
+  const born = epoch();
+  const dxLocked = () => entry === 'dx' && !!get(ls, LOCK);
+  const stale = () => entry === 'dx' && born !== epoch();
+  const rootDX = entry === 'dx' && window.top === window && /^\/(?:index\.html)?$/.test(path);
+  let loginPermit = false;
+  function entrySession() {
+    if (entry !== 'dx') return null;
+    return !dxLocked() && !stale() && !!readVault()[DX_KEY];
+  }
+  function beginEntryLogin() {
+    if (!rootDX || stale()) return false;
+    loginPermit = true;
+    return true;
+  }
+  function finishEntryLogin() {
+    if (!rootDX || !loginPermit || stale()) return false;
+    const value = get(ss, DX_KEY);
+    if (!value) return false;
+    const b = readVault(); b[DX_KEY] = value; set(ls, VAULT, JSON.stringify(b));
+    rem(ls, LOCK); loginPermit = false;
+    return true;
+  }
+  function cancelEntryLogin() { loginPermit = false; }
   const readVault = () => { try { return JSON.parse(get(ls, VAULT) || '{}') || {}; } catch (_) { return {}; } };
 
   // ---------- 開頁：保管箱 → sessionStorage（Firebase 初始化前） ----------
-  const box = readVault();
+  // DX 的 Vault 是入口的權威來源。登出後重建頁面不能從殘留的 sessionStorage 恢復。
+  if (entry === 'dx') {
+    const saved = readVault();
+    try { Object.keys(ss).filter(isAuth).forEach(k => { if (dxLocked() || !saved[k]) rem(ss, k); }); } catch (_) {}
+  }
+  const box = dxLocked() ? {} : readVault();
   Object.keys(box).forEach(k => { if (isAuth(k) && get(ss, k) === null) set(ss, k, box[k]); });
 
   // ---------- Firebase 寫入／移除登入 → 同步保管箱 ----------
   let loggingOut = false;
   P.setItem = function (k, v) {
+    if (this === ss && isAuth(k) && entry === 'dx') {
+      if (stale()) return;
+      if (dxLocked()) {
+        // 只有在真正的 DX Welcome 由人發起 Google popup，才暫存 DX 登入；成功驗權後才解除鎖。
+        if (rootDX && loginPermit && k === DX_KEY) oSet.call(this, k, v);
+        return;
+      }
+      // 未有 DX 主站登入，不接受 YA/SR 單獨寫入來建立 DX Sandbox。
+      if (k !== DX_KEY && !entrySession()) return;
+      if (k === DX_KEY && !entrySession() && !(rootDX && loginPermit)) return;
+    }
     oSet.call(this, k, v);
     if (this === ss && isAuth(k) && !loggingOut) { const b = readVault(); b[k] = String(v); set(ls, VAULT, JSON.stringify(b)); }
   };
   P.removeItem = function (k) {
     const had = this === ss && isAuth(k) && !loggingOut && get(ss, k) !== null;
     oRem.call(this, k);
-    if (had) logoutEntry(); // 只有真的登出（Firebase 移除登入）才會走到這裡
+    if (had && !stale() && !dxLocked()) logoutEntry(); // 舊世代／已登出的 Firebase 清理不得再次登出新 Session
   };
 
   // 刪除 IndexedDB 裡的登入：LF 入口登出時刪 LF；DX／YA／SR 的舊登入、App 自己的登入一律刪
@@ -84,6 +127,11 @@
 
   // 這個入口全部登出：清保管箱、清本分頁、通知同入口其他分頁。opts.stay：不要換頁（呼叫端自己處理畫面）
   function logoutEntry(opts) {
+    if (entry === 'dx') {
+      if (stale() || dxLocked()) { if (!(opts && opts.stay)) announce(false); return; }
+      const next = String(Date.now()) + ':' + Math.random().toString(36).slice(2);
+      set(ls, LOCK, next); set(ls, EXIT, next); // 必須先封鎖所有舊頁面寫入，再清登入
+    }
     rem(ls, VAULT);
     clearTab();
     clearIdb(entry === 'lf');
@@ -92,9 +140,19 @@
   }
   // 通知 clc-sso.js 回入口首頁；沒人接手（例如沒載 clc-sso 的頁面）就重新整理
   function announce(remote) {
-    if (window.top !== window) return; // 框裡的頁面交給最外層
+    if (window.top !== window) {
+      // 自己寫 localStorage 不會收到 storage 事件；同入口外層必須收到明確通知。
+      try {
+        const owner = window.top;
+        if (owner.CLCVault?.entry === entry) owner.dispatchEvent(new owner.CustomEvent('clc-entry-logout', { cancelable: true, detail: { entry, remote } }));
+      } catch (_) {}
+      return;
+    }
     const ev = new CustomEvent('clc-entry-logout', { cancelable: true, detail: { entry, remote } });
-    if (window.dispatchEvent(ev)) location.reload();
+    if (window.dispatchEvent(ev)) {
+      if (entry === 'dx' && !rootDX) location.replace('/?welcome=1');
+      else location.reload();
+    }
   }
 
   // 同入口的其他分頁登出了 → 這個分頁也登出
@@ -102,9 +160,13 @@
     if (e.key !== 'clc_logout' || !e.newValue) return;
     let m; try { m = JSON.parse(e.newValue); } catch (_) { return; }
     if (!m || m.entry !== entry) return;
+    // 延遲送達的舊登出事件不清掉新一輪登入。
+    if (entry === 'dx' && !dxLocked() && !stale()) return;
+    if (entry === 'dx' && !dxLocked() && stale()) { announce(true); return; }
     clearTab();
     announce(true);
   });
 
-  window.CLCVault = { entry, pageSite, within, logoutEntry, has: k => get(ss, k) !== null };
+  window.CLCVault = { entry, pageSite, within, logoutEntry, has: k => get(ss, k) !== null,
+    entrySession, dxLocked, stale, beginEntryLogin, finishEntryLogin, cancelEntryLogin, loginInProgress: () => loginPermit };
 })();
