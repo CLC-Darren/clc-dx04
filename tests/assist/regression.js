@@ -197,6 +197,31 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
       return { before, after: s.classList.contains('ready') };
     });
     ok(tag, '換站軌道：header 出來前不淡入、出來後才淡入', !hd.before && hd.after, JSON.stringify(hd));
+    // Refresh: save the active same-station route; wait for station authorization on reload.
+    await p.goto(H + '/sites/?site=sr'); await p.waitForTimeout(1000);
+    await p.evaluate(() => {
+      const w = CLCTrack.frame('sr').contentWindow;
+      w.location.href = '/sr/a.html?year=2026#part';
+    });
+    await p.waitForTimeout(1200);
+    const savedPage = await p.evaluate(() => new URLSearchParams(location.search).get('page'));
+    ok(tag, '換站軌道：保存當前子頁、查詢及錨點', savedPage === '/sr/a.html?year=2026#part', savedPage);
+    await p.reload(); await p.waitForTimeout(1200);
+    const beforeRole = await p.evaluate(() => CLCTrack.frame('sr').contentWindow.location.pathname);
+    await p.evaluate(() => {
+      const w = CLCTrack.frame('sr').contentWindow;
+      w.isSuperuser = true; w.clcSiteRoleState = 'superuser';
+    });
+    await p.waitForTimeout(1200);
+    const restoredPage = await p.evaluate(() => {
+      const u = CLCTrack.frame('sr').contentWindow.location;
+      return u.pathname + u.search + u.hash;
+    });
+    ok(tag, '換站軌道：重整先驗權限，再恢復同站子頁', beforeRole === '/sr/' && restoredPage === '/sr/a.html?year=2026#part', JSON.stringify({beforeRole,restoredPage}));
+    await p.goto(H + '/sites/?site=sr&page=' + encodeURIComponent('https://example.org/private'));
+    await p.waitForTimeout(800);
+    const rejected = await p.evaluate(() => !new URLSearchParams(location.search).has('page') && CLCTrack.frame('sr').contentWindow.location.pathname === '/sr/');
+    ok(tag, '換站軌道：拒絕外部頁面還原', rejected);
     // L. 直接開首頁（能換站的人）：手機換到軌道、記下記號；電腦不換（用邊緣箭頭）。LF 裡開這三站：手機開軌道（帶 LF 入口）
     await p.goto(H + '/');
     await p.evaluate(() => { localStorage.removeItem('clc_track_ok'); window.isSuperuser = true; const s = document.createElement('script'); s.src = '/clc-sso.js?v=t'; s.dataset.clcSite = 'dx'; document.head.appendChild(s); });
