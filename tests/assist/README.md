@@ -49,3 +49,5 @@ node tests/assist/vault.test.js             # 登入保管箱：入口＝App 沙
 - 2026-12-02 三站生命週期：固定預載目標，漏載時按需補載；Header 跨站連結交給 track 選站，不替換原 iframe；當前首頁以已確認 Superuser 三態解鎖，權限變化重新判斷；錯站首頁最多自修一次，普通子頁不強制重載；pageshow／回前景重檢。LF 啟動須等角色確認，不能用 clc_track_ok 作權限。另驗快速滑動、Header 選站、角色 pending→superuser→denied、背景返回、下拉重整、子頁返回首頁及 PWA 關閉重開。
 
 - 2026-12-03 DX 入口失效：以 DX Vault 入口身份為必要條件，不允許 YA/SR visitor 或子站登入維持已登出軌道；測試登出世代、舊 iframe 寫回、Welcome 快取轉址防線、休眠後自動登出、前景恢復及 LF/YA/SR 獨立入口。詳見根 README。
+
+- 2026-12-03 皇冠選單：`node tests/assist/header-menu-dismiss.test.cjs`，同頁及 iframe 外部點擊收合，不阻止底層操作，選單內點擊不收合、皇冠可切換、Escape 收合；不新增 overlay。

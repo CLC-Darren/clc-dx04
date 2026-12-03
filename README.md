@@ -63,6 +63,13 @@ DX `header.js` 與 YA/SR 共用 `shared/header/site-header.v1.js` 已接 LF 正�
 - 原生滑動／子頁恢復必須同時確認 DX 入口與當前站；不能用 URL、皇冠快取、YA/SR 自行登入、clc_track_ok 取代 DX 登入。僅休眠保留登入，回 `/?sleep=1` 等使用者點擊；重新導覽、預載、頁面恢復不重置 idle；第一個操作先判斷是否已逾登出時間。安全設定讀取失敗保留最近有效設定。
 - 驗收：從獨立 DX 登入→滑到 YA/SR 公開首頁或子頁→超過設定的登出時間（含先休眠及背景恢復）→回 DX Welcome，點擊才開 Google popup→DX/YA/SR 同步後正常滑動。另驗 SR 手動登出、兩個 DX 視窗、舊 iframe 延遲寫入、返回鍵／重整、LF Sandbox 不受影響、獨立 YA/SR 訪客與會員仍可使用。完整實機／Firebase 驗收不得以模擬測試代替。
 
+
+### 三站 Header 皇冠選單收合（2026-12-03）
+
+- DX、YA、SR 皇冠選單必須可點擊選單與皇冠以外的畫面收合（含 inline App／iframe），不得吞掉使用者原本的點擊；皇冠切換、選單內操作照舊。
+- 共用 `shared/header/menu-dismiss.v1.js`：同頁使用 capture 監聽，同網域 iframe 監聽各文件及後續 load，跨網域因瀏覽器安全限制只能以焦點進入 iframe 的 blur 訊號處理；開選單時使皇冠取得焦點。不新增透明遮罩、不改登入／滑動／權限。跨網域實際行為仍需目標瀏覽器驗收。
+- 回歸：`node tests/assist/header-menu-dismiss.test.cjs`（已安裝 Playwright/Chromium 時）；桌面與手機模擬、普通頁面、動態 iframe、不同 origin 的 sandbox iframe、停止冒泡及 Escape。實機測試需包含三站各自 inline App。
+
 ---
 
 ## 3. 部署方式

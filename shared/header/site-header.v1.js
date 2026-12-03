@@ -582,7 +582,7 @@ function toggleAdminDropdown() {
   if (window.clcGuestView) { if (confirm('結束檢視模式，回到原本的登入身分？')) window.clcExitGuestView(); return; }
   if (window.canViewAdmin) {
     const dropdown = document.getElementById('adminDropdown');
-    if (dropdown) dropdown.classList.toggle('hidden');
+    if (dropdown && !dropdown.classList.toggle('hidden')) document.getElementById('adminLoginBtn')?.focus({ preventScroll: true });
   } else {
     triggerAdminLogin();
   }
@@ -841,4 +841,13 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
   window.addEventListener('scroll', closeMenu, { passive: true });
   window.addEventListener('resize', closeMenu);
+})();
+
+// 三站皇冠選單共用外部點擊收合；舊的同頁 click 處理仍保留作為載入前的防線。
+(function () {
+  if (window.CLC_CROWN_DISMISS_INSTALLED || document.getElementById('clc-crown-dismiss-loader')) return;
+  const script = document.createElement('script');
+  script.id = 'clc-crown-dismiss-loader';
+  script.src = 'https://clc-dx04.pages.dev/shared/header/menu-dismiss.v1.js?v=1';
+  (document.head || document.documentElement).appendChild(script);
 })();
