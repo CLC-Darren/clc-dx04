@@ -1,0 +1,8 @@
+# Quick Drop — shared LF / DX system widget
+
+Canonical shared frontend and artwork: this directory, hosted by DX Pages under /shared/widgets/quick-drop/. LF must reference this version, not fork the implementation. DX Utility exposes it only to Superusers; LF Family keeps its existing authenticated-member entry, with Viewer read-only policy intended. YA/SR not enabled. Both sites are intended to share one private R2 Standard bucket quick-drop and one quota coordinator (personal Cloudflare account, suffix 8b45). 5 GB total across both sites, 2 GB per file, 7 days, remaining planned 5 GB of the account's 10 GB-month free storage for future features.
+
+## Status / deployment gate
+Frontend extraction and both integration adapters are on feature/quick-drop branches. The canonical shared backend is now services/quick-drop/worker.js in DX, with separate LF/DX Firebase lookup and DX superuser allowlist, CORS for the site header, and a single quota coordinator. Deployment configuration targets personal Cloudflare. Manual GitHub Actions workflow uses QUICK_DROP_CF_API_TOKEN. Worker deployment succeeded; frontend endpoint configured. Authenticated upload/download acceptance pending. Remove obsolete LF-only source after canonical backend and frontend are verified. Publish canonical DX assets before switching LF production, and validate preview asset URLs before merge.
+
+Regression: LF Notes/Photo and layout; DX desktop cards and layout; role changes/logout; cross-site upload/download; parallel quota enforcement; expiration and large-file transfers. Both sites use same files and same capacity, not separate 5 GB allocations.
