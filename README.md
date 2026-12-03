@@ -165,3 +165,7 @@ DX `header.js` 與 YA/SR 共用 `shared/header/site-header.v1.js` 已接 LF 正�
 ## 離線導覽
 
 四站共用固定版本的 Service Worker 導覽程式，依 LF → DX → SR → YA 逐站啟用。第一階段支援離線入口及 🏠 返回，後續再做子頁閱讀與離線同步。[開發原則與驗收方式](docs/clc-dev-guidelines.md)
+
+## Quick Drop 共用服務（LF + DX）
+
+已決定由 LF Family 與 DX Home 共用，不另建 Repo。前端正本為 DX `shared/widgets/quick-drop/`，兩站共用同一個私有 R2 Bucket 與 5 GB 總容量（非每站 5 GB），單檔 2 GB、保存 7 天；另預留 5 GB 給未來開發。DX 限 Superuser，LF 沿用原角色，Viewer 唯讀；YA/SR 不開放。開發分支已有前端串接，後端跨站驗證、部署與回歸測試尚未完成，不得視為已上線。[共用契約](https://github.com/CLC-Darren/clc-dx04/blob/feature/quick-drop/shared/widgets/quick-drop/README.md)。
