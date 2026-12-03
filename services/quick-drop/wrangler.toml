@@ -1,0 +1,21 @@
+name = "quick-drop"
+main = "worker.js"
+compatibility_date = "2026-12-03"
+
+account_id = "561c3a75219fa197d3ff694ec75f8b45"
+
+[vars]
+DX_FIREBASE_API_KEY = "AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8"
+FIREBASE_API_KEY = "AIzaSyBPcURIjgwtEVi_nTaZT569e_nwJb4IsUs"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "quick-drop"
+
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "QuickDropQuota"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuickDropQuota"]
