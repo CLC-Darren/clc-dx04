@@ -25,4 +25,14 @@ jobs:
         working-directory: services/quick-drop
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.QUICK_DROP_CF_API_TOKEN }}
-        run: npx --yes wrangler@4 deploy
+        run: |
+          set +x
+          CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | sed -e ':a' -e 'N' -e '$!ba' -e 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+          export CLOUDFLARE_API_TOKEN
+          if ! printf '%s' "$CLOUDFLARE_API_TOKEN" | grep -Eq '^[A-Za-z0-9_-]+
+ || [[ "$CLOUDFLARE_API_TOKEN" == *
+\n'* ]]; then
+            echo "::error::QUICK_DROP_CF_API_TOKEN must contain only the Cloudflare token, without commands or embedded newlines."
+            exit 1
+          fi
+          npx --yes wrangler@4 deploy
