@@ -143,7 +143,9 @@
 
 ## 8. 工作方式
 - 沒有特別指示時，用 **最省 AI token** 的方式修改：先搜尋、只讀需要的段落，不要整份檔案讀。會耗費大量 token 的步驟先告知 Darren，他可以改用上傳檔案或截圖。
-- 測試：簡單、省資源、可以避免重工的測試自己做；會耗費大量資源的測試交給 Darren 手動測，完成時列出「要測什麼」。
+- 測試與 Problem Solving（2026-12-03 使用者確認）：採 Tool-First Intelligence。先讀 [跨 AI 開發原則](https://github.com/DX04L/ideas-incubator/blob/main/DEV-PRINCIPLES.md) 與 [URGENT 開發環境準備](https://github.com/DX04L/ideas-incubator/blob/main/URGENT-tool-first-development-2026-12-03.md)；開工前主動提出尚未完成的準備及人／AI 分工，可由使用者延後，下一次相關開工重提，不擅自安裝或阻塞急修。
+- 確定性、重複性工作優先用原生 API、成熟外部工具、腳本、GitHub Actions 與 Playwright；AI 負責分析、設計、診斷、修正，先讀精簡失敗摘要；安全獨立任務可平行，驗證結果須對應 commit。依風險執行必要測試、累積回歸測試、保護既有功能；不使用正式資料、未經同意不改部署門檻。真正實機及互動 OAuth 等仍列人工驗收。雲端 Runner 優先，本機安裝非必要。
+- 本次 GitHub 備份更新；私人 clc-dev-guidelines、problem-solving、token-efficient-work、ideas-incubator-sync Skill 正本及使用者電腦備份須取得權限後另行同步，不視為已同步。
 - Firebase／Cloudflare 主控台由 Darren 自己設定，只要告訴他「去哪裡、填什麼」。
 - 回覆一律用 **繁體中文**。
 - 改名、搬檔前先搜尋所有引用，一起改；推上 `main` 前確認遠端有沒有別人的新改動，有的話先合併，不要蓋掉。
