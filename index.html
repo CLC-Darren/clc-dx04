@@ -860,6 +860,7 @@
 
   <script src="clc-sso.js?v=20261203-entryexit1"></script>
   <script src="header.js?v=20261203-crown1"></script>
+  <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=1"></script>
   <script type="text/plain" data-dx-private>
   (() => {
     // ---------- 共用桌面（shared/desktop）＋工具列（shared/toolbar） ----------
@@ -901,6 +902,14 @@
     });
     const desk = kit.desk;
     window.dxDesk = desk;
+    function mountQuickDrop() {
+      if (!window.isSuperuser || !window.auth?.currentUser) { desk.drop('system-quick-drop'); window.CLCQuickDrop?.close(); return; }
+      const tile = document.createElement('button'); tile.type='button'; tile.className='dk-handle'; tile.setAttribute('aria-label','Quick Drop'); tile.style.cssText='width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer';
+      const img=document.createElement('img');img.src='/shared/widgets/quick-drop/icon.v1.svg';img.alt='Quick Drop';img.draggable=false;img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:16px';tile.append(img);
+      tile.onclick=()=>window.CLCQuickDrop?.open({site:'dx',getUser:()=>window.isSuperuser?window.auth?.currentUser:null});
+      desk.put('system-quick-drop',tile,{type:'card',w:2,h:1,minW:2,minH:1,searchText:()=> 'Quick Drop file transfer'});
+    }
+    window.addEventListener('clc-admin-changed',mountQuickDrop);
     // 排列存檔、本機快取、補傳、雲端同步都在共用 desk-cards（同 LF）。
 
     // 工具列：Home / Utility（Utility 先空白）
@@ -910,6 +919,7 @@
       onTab: t => {
         $id('dxHome').hidden = t !== 'home';
         $id('dxUtility').hidden = t !== 'utility';
+        if (t !== 'home') window.CLCQuickDrop?.close();
         if (t === 'home') requestAnimationFrame(() => desk.relayout());
       },
       addItems: t => t === 'home' ? kit.addItems(null) : [],
@@ -1415,8 +1425,8 @@
       Object.assign(appApi, { openAdd, openEdit, openEntries, remove: removeApp, name: id => apps.find(a => a.id === id)?.name || '' });
     }
     // 登入狀態（header.js 的 Firebase auth）
-    start(window.auth?.currentUser);
-    window.auth?.onAuthStateChanged?.(start);
+    start(window.auth?.currentUser); mountQuickDrop();
+    window.auth?.onAuthStateChanged?.(u=>{start(u);mountQuickDrop();});
   })();
   </script>
   <script>
