@@ -1,0 +1,27 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const code=await readFile(new URL('./worker.js',import.meta.url),'utf8');
+const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+const jwk={...await crypto.subtle.exportKey('jwk',pair.publicKey),kid:'test-key'};
+const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+const now=Math.floor(Date.now()/1000);
+const base={aud:'linfamily-31cb6',iss:'https://securetoken.google.com/linfamily-31cb6',sub:'test-uid',iat:now-1,auth_time:now-10,exp:now+3600,email:'member@example.test',email_verified:true};
+async function token(overrides={},header={}){
+ const h=enc({alg:'RS256',kid:'test-key',...header}),p=enc({...base,...overrides});
+ const sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,new TextEncoder().encode(h+'.'+p));
+ return h+'.'+p+'.'+Buffer.from(sig).toString('base64url');
+}
+let role='viewer',active=true,forceLogoutAt,lookup=0,forward=0;
+globalThis.fetch=async url=>{
+ if(String(url).includes('/jwk/'))return Response.json({keys:[jwk]},{headers:{'Cache-Control':'public,max-age=300'}});
+ if(String(url).includes('/admin_users/')){lookup++;return Response.json({fields:{role:{stringValue:role},active:{booleanValue:active},...(forceLogoutAt?{forceLogoutAt:{timestampValue:forceLogoutAt}}:{})}});}
+ throw Error('Unexpected network call');
+};
+const env={QUOTA:{idFromName:()=>1,get:()=>({fetch:async req=>{forward++;return Response.json({uid:req.headers.get('X-QD-UID'),write:req.headers.get('X-QD-Write')});}})}};
+const call=(t,site='lf',origin='https://linfamily.pages.dev')=>worker.fetch(new Request('https://quick-drop.example/list',{headers:{Origin:origin,'X-Quick-Drop-Site':site,...(t?{Authorization:'Bearer '+t}:{}),'X-QD-UID':'spoof','X-QD-Write':'true'}}),env);
+test('LF viewer and writer, server overrides spoofed headers',async()=>{let r=await call(await token());assert.equal(r.status,200);assert.deepEqual(await r.json(),{uid:'lf:test-uid',write:'false'});role='user';r=await call(await token());assert.equal((await r.json()).write,'true');});
+test('reject unauthorized requests before reaching quota',async()=>{const n=forward;for(const t of [null,await token({exp:now-10}),await token({aud:'other'}),await token({email_verified:false}),await token({}, {alg:'none'}),await token({}, {kid:'missing'})])assert.equal((await call(t)).status,401);const t=await token();const [h,p,s]=t.split('.');assert.equal((await call(h+'.'+p+'.'+(s[0]==='A'?'B':'A')+s.slice(1))).status,401);assert.equal((await call(t,'dx')).status,401);assert.equal((await call(t,'lf','https://evil.example')).status,403);assert.equal(forward,n);});
+test('role disabled and forced logout rejected',async()=>{active=false;assert.equal((await call(await token())).status,401);active=true;forceLogoutAt=new Date((now+5)*1000).toISOString();assert.equal((await call(await token())).status,401);forceLogoutAt=null;});
+test('DX does not accept an ordinary user even with correct project',async()=>{const n=lookup;const r=await call(await token({aud:'clc-dx04',iss:'https://securetoken.google.com/clc-dx04'}),'dx','https://clc-dx04.pages.dev');assert.equal(r.status,401);assert.equal(lookup,n);});
