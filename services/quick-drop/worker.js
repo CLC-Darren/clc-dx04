@@ -11,15 +11,22 @@ async function identify(req,env){
  if(!['lf','dx'].includes(site))return null;
  const key=site==='dx'?env.DX_FIREBASE_API_KEY:env.FIREBASE_API_KEY;
  const a=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
- if(!a.ok){ const e=await a.json().catch(()=>({})); console.warn('Quick Drop identity lookup rejected',site,a.status,String(e.error?.message||'UNKNOWN').split(' : ')[0].replace(/[^A-Z0-9_]/g,'').slice(0,80)); return null; }
+ if(!a.ok){
+  const e=await a.json().catch(()=>({}));
+  const reason=e.error?.details?.find(d=>d.reason)?.reason || String(e.error?.message||'UNKNOWN').split(' : ')[0];
+  const code=String(reason).replace(/[^A-Z0-9_]/g,'').slice(0,80)||'UNKNOWN';
+  console.warn('Quick Drop identity lookup rejected',site,a.status,code);
+  const known=['API_KEY_HTTP_REFERRER_BLOCKED','API_KEY_SERVICE_BLOCKED','API_KEY_INVALID','API_KEY_IP_ADDRESS_BLOCKED','INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_DISABLED','USER_NOT_FOUND','PROJECT_NUMBER_MISMATCH','INVALID_API_KEY','QUOTA_EXCEEDED'];
+  throw Object.assign(new Error('Identity lookup rejected'),{qdAuth:known.includes(code)?code:'FIREBASE_LOOKUP_'+a.status});
+ }
  const u=(await a.json()).users?.[0], email=u?.email?.toLowerCase();
- if(!email||!u.emailVerified||u.disabled){console.warn('Quick Drop identity rejected',site,{hasEmail:!!email,verified:!!u?.emailVerified,disabled:!!u?.disabled});return null;}
+ if(!email||!u.emailVerified||u.disabled){throw Object.assign(new Error('Identity rejected'),{qdAuth:u?.disabled?'USER_DISABLED':!email?'NO_EMAIL':'EMAIL_NOT_VERIFIED'});}
  if(SUPER.has(email))return {uid:site+':'+u.localId,write:true};
- if(site==='dx')return null;
+ if(site==='dx')throw Object.assign(new Error('Role denied'),{qdAuth:'DX_ROLE_DENIED'});
  const r=await fetch('https://firestore.googleapis.com/v1/projects/linfamily-31cb6/databases/(default)/documents/admin_users/'+encodeURIComponent(email),{headers:{Authorization:'Bearer '+token}});
- if(!r.ok)return null;
+ if(!r.ok)throw Object.assign(new Error('Role lookup rejected'),{qdAuth:'LF_ROLE_LOOKUP_'+r.status});
  const f=(await r.json()).fields||{}, role=f.role?.stringValue;
- if(f.active?.booleanValue===false||!['admin','user','viewer'].includes(role))return null;
+ if(f.active?.booleanValue===false||!['admin','user','viewer'].includes(role))throw Object.assign(new Error('Role denied'),{qdAuth:'LF_ROLE_DENIED'});
  // A forced logout invalidates sessions authenticated before the marker.
  if(f.forceLogoutAt?.timestampValue){
   const payload=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));
@@ -40,7 +47,7 @@ export default {async fetch(req,env){
   if(user){headers.set('X-QD-UID',user.uid);headers.set('X-QD-Write',String(user.write));}
   const result=await env.QUOTA.get(env.QUOTA.idFromName('family')).fetch(new Request(req,{headers}));
   const out=new Response(result.body,result);Object.entries(cors).forEach(([k,v])=>out.headers.set(k,v));return out;
- }catch(e){return new Response(JSON.stringify({error:'服務暫時無法使用'}),{status:503,headers:{...cors,'Content-Type':'application/json'}});}
+ }catch(e){if(e.qdAuth)return new Response(JSON.stringify({error:'登入驗證未通過（'+e.qdAuth+'）',code:e.qdAuth}),{status:401,headers:{...cors,'Content-Type':'application/json'}});return new Response(JSON.stringify({error:'服務暫時無法使用'}),{status:503,headers:{...cors,'Content-Type':'application/json'}});}
 }};
 export class QuickDropQuota{
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.tail=Promise.resolve();}
