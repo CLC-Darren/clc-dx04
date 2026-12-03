@@ -107,8 +107,9 @@
 - Firestore 規則：本人只能建立自己的 `access_requests`（`status` 只能是 `pending`），不能改 `admin_users`。
 - 申請升級（例如會員→小組長）以後用同一套流程，先不做。
 
-### 5-5. 登入入口、未開放 App（2026-11-30 定）
-- **登入入口**（2026-12-01 改）：按鈕寫「動作」，不寫「登入」。App 頁右上角（Admin、Superuser 看到齒輪的位置）沒在編輯的人顯示「編輯 ✏️」（字在前、筆在後，不用鎖頭）。按下時，沒登入才跳登入（瀏覽器已經登入 Google 時跳 One Tap 小卡「以 ○○ 身分繼續」，沒有就跳一般 Google 登入）；已登入就直接進編輯。編輯中按鈕變「完成 ✓」，Admin 的「完成編輯」在齒輪選單。App 裡不放「登入」「登出」字樣，登出只在站台大選單。
+### 5-5. 登入入口、未開放 App（2026-11-30 定，2026-12-03 登入方式更新）
+- **2026-12-03 平台登入決策（Henry 確認）**：LF、DX、YA、SR 及後續自家站台的 Google 互動式登入，統一使用 Firebase Authentication SDK 的 Google provider 與 `signInWithPopup`，不使用 Google One Tap／GIS 小卡／FedCM prompt 作為登入入口。OAuth 2.0、OIDC、Firebase Token、既有 OAuth Client ID 與 Console 設定仍保留；跨站憑證交換、`signInWithCredential` 靜默登入、入口保管箱及角色權限不變。理由：內部 Web Application Platform 重視登入穩定、低維護成本與跨站相容性，不需要為減少一次點擊而增加登入分支。遇到 `origin_mismatch` 或 `auth/unauthorized-domain` 時，先核對實際 origin、Google Cloud Authorized JavaScript origins／redirect URIs、Firebase Authorized domains；不放寬權限或改動登入保存架構。新增登入功能沿用此原則；重新導入 One Tap 必須另經確認。
+- **登入入口**（2026-12-01 改）：按鈕寫「動作」，不寫「登入」。App 頁右上角（Admin、Superuser 看到齒輪的位置）沒在編輯的人顯示「編輯 ✏️」（字在前、筆在後，不用鎖頭）。按下時，沒登入才跳登入（統一使用 Firebase 原生 Google popup，不使用 One Tap 小卡）；已登入就直接進編輯。編輯中按鈕變「完成 ✓」，Admin 的「完成編輯」在齒輪選單。App 裡不放「登入」「登出」字樣，登出只在站台大選單。
 - **登入後**：手機版自動切到可以編輯的畫面（例如 Serve：卡片 → 表格）。
 - **未開放 App**：首頁 App 格子裡，訪客還不能用的 App（例如通訊錄、牧區小組）照樣顯示但變灰；點了不打開，跳網站風格的提示「尚未開放，登入會員後才能使用」。
 - **權限跟著入口走**：單獨給出去的 App 連結，照它自己的「誰看得到」（例如 Serve 可以給所有訪客看）；放在站台框架裡，就照框架的權限。
