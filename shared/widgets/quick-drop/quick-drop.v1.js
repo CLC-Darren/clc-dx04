@@ -1,6 +1,6 @@
 /* Shared Quick Drop — LF / DX adapters, existing Firebase session. */
 (() => {
- const endpoint=()=>window.CLC_QUICK_DROP_ENDPOINT || '';
+ const endpoint=()=>window.CLC_QUICK_DROP_ENDPOINT || 'https://quick-drop.darren710404.workers.dev';
  let dialog, activeUser, busy=false, controller, adapter;
  const tickets=new Map();
  const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
