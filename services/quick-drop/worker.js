@@ -11,9 +11,9 @@ async function identify(req,env){
  if(!['lf','dx'].includes(site))return null;
  const key=site==='dx'?env.DX_FIREBASE_API_KEY:env.FIREBASE_API_KEY;
  const a=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token})});
- if(!a.ok)return null;
+ if(!a.ok){ const e=await a.json().catch(()=>({})); console.warn('Quick Drop identity lookup rejected',site,a.status,String(e.error?.message||'UNKNOWN').split(' : ')[0].replace(/[^A-Z0-9_]/g,'').slice(0,80)); return null; }
  const u=(await a.json()).users?.[0], email=u?.email?.toLowerCase();
- if(!email||!u.emailVerified||u.disabled)return null;
+ if(!email||!u.emailVerified||u.disabled){console.warn('Quick Drop identity rejected',site,{hasEmail:!!email,verified:!!u?.emailVerified,disabled:!!u?.disabled});return null;}
  if(SUPER.has(email))return {uid:site+':'+u.localId,write:true};
  if(site==='dx')return null;
  const r=await fetch('https://firestore.googleapis.com/v1/projects/linfamily-31cb6/databases/(default)/documents/admin_users/'+encodeURIComponent(email),{headers:{Authorization:'Bearer '+token}});
