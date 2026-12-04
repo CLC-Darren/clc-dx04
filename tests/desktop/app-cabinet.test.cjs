@@ -1,0 +1,11 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const api=require('../../shared/desktop/app-cabinet.v1.js');
+const legacy=()=>[{id:'ya',name:'YA',site:'ya',pos:2},{id:'a',name:'Alpha',url:'https://example.org',icon:'x',menu:[{name:'A'}]},{id:'b',name:'Beta',homeVisible:true}];
+test('legacy entries stay on Home without migration',()=>assert.equal(api.home(legacy()).length,3));
+test('hide and restore app without changing IDs or metadata',()=>{const orig=legacy(), before=JSON.stringify(orig);const hidden=api.setHome(orig,'a',false);assert.deepEqual(api.home(hidden).map(x=>x.id),['ya','b']);assert.equal(api.contains(hidden,'a'),true);assert.deepEqual(hidden[1],{...orig[1],homeVisible:false});assert.equal(JSON.stringify(orig),before);assert.equal(hidden[0],orig[0]);assert.deepEqual(api.home(api.setHome(hidden,'a',true)).map(x=>x.id),['ya','a','b']);});
+test('cabinet-only additions and search',()=>{const a=legacy();assert.equal(api.home([...a,{id:'new',homeVisible:false}]).length,3);assert.ok(api.matches(a[1],' ALPHA '));assert.ok(api.matches(a[1],'EXAMPLE.org'));assert.ok(!api.matches(a[1],'beta'));});
+test('DX private desktop script compiles and retains storage paths',()=>{const html=fs.readFileSync(path.resolve(__dirname,'../../index.html'),'utf8');const scripts=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(x=>!/\bsrc\s*=/.test(x[1])&&(!/\btype\s*=/.test(x[1])||/data-dx-private/.test(x[1])));assert.ok(scripts.length>0);for(const x of scripts)new vm.Script(x[2]);assert.ok(html.includes("collection('dx04_settings').doc('apps')"));assert.ok(html.includes("collection('dx04_desktop').doc(name)"));assert.ok(html.includes("await persist(setHome(withPos(),id,false))"));});
