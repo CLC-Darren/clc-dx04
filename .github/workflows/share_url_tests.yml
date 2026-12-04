@@ -5,6 +5,8 @@ on:
       - 'header.js'
       - 'shared/header/**'
       - 'shared/desktop/app-entries.v1.js'
+      - 'shared/desktop/app-cabinet.v1.js'
+      - 'tests/desktop/**'
       - 'index.html'
       - 'tests/navigation/**'
       - 'sites/**'
@@ -18,6 +20,8 @@ on:
       - 'header.js'
       - 'shared/header/**'
       - 'shared/desktop/app-entries.v1.js'
+      - 'shared/desktop/app-cabinet.v1.js'
+      - 'tests/desktop/**'
       - 'index.html'
       - 'tests/navigation/**'
       - 'sites/**'
@@ -42,6 +46,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/navigation/share-url.test.cjs
+      - run: node --test tests/navigation/share-url.test.cjs tests/desktop/app-cabinet.test.cjs
         env:
           CLC_SHARE_RESOLVER: ${{ github.workspace }}/_lf-share-tests/shared/navigation/share-url.v1.js
