@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '18';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '19';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -268,9 +268,14 @@
         if (c.side === 'left') b.style.left = (x - B / 2) + 'px'; else b.style.right = (innerWidth - x - B / 2) + 'px';
         b.style.setProperty('--rot', (-dir * 55) + 'deg');   // 繞著頭像中心從上面沿弧線滑下來
         if (hoverMode) {
-          b.style.transform = 'translate(' + (c.x - x) + 'px,' + (c.y - y) + 'px) scale(.65)';
-          b.style.transition = 'transform .32s cubic-bezier(.22,1,.36,1),opacity .24s ease';
-          b.style.transitionDelay = '85ms';
+          // Begin above Pinky and sweep around its center as a single radial fan.
+          b.style.setProperty('--rot', (-dir * 85) + 'deg');
+          b.style.transform = 'rotate(var(--rot)) scale(.82)';
+          b.style.transition = 'transform .48s cubic-bezier(.25,.75,.25,1),opacity .32s ease';
+          b.style.transitionDelay = '120ms';
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            b.style.transition = 'none'; b.style.transitionDelay = '0ms';
+          }
           b.addEventListener('pointerenter', cancelHoverClose);
           b.addEventListener('pointerleave', scheduleHoverClose);
         } else b.style.transitionDelay = ((n - 1 - i) * 45) + 'ms';   // 由上往下依序
@@ -296,9 +301,9 @@
         var outgoing = nodes; nodes = [];
         outgoing.forEach(function (n) {
           n.style.pointerEvents = 'none'; n.tabIndex = -1; n.style.transitionDelay = '0ms';
-          n.style.transform = 'scale(.75)'; n.classList.remove('cab-in');
+          n.style.transform = 'rotate(var(--rot)) scale(.82)'; n.classList.remove('cab-in');
         });
-        setTimeout(function () { outgoing.forEach(function (n) { n.remove(); }); }, 260);
+        setTimeout(function () { outgoing.forEach(function (n) { n.remove(); }); }, 500);
       } else clear();
       render();
       if (had) main.focus();
