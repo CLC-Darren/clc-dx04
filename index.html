@@ -942,6 +942,7 @@
         $id('dxUtility').hidden = t !== 'utility';
         $id('dxCabinet').hidden = t !== 'all';
         if (t === 'all') { desk.closeMenu(); appApi.renderCabinet?.(); }
+        else window.clcAppCabinet?.closeMenu();
         if (t !== 'utility') window.CLCQuickDrop?.close();
         if (t === 'home') requestAnimationFrame(() => desk.relayout());
         if (t === 'utility') requestAnimationFrame(() => utilityDesk.relayout());
@@ -949,7 +950,7 @@
       addItems: t => t === 'home' ? kit.addItems(null) : t === 'all' && isAdmin() ? [{label:'新增 APP', run:()=>appApi.openCabinetAdd?.()}] : [],
       onSearch: () => runSearch(),
       onEnter: () => {
-        if (tb.tab() === 'all') { $id('dxCabinetList').querySelector('a[href]')?.click(); return; }
+        if (tb.tab() === 'all') { if(isAdmin())$id('dxCabinetList').querySelector('a[href]')?.click(); return; }
         const id = runSearch().find(x => !kit.isCard(x));
         const a = id && desk.element(id)?.querySelector('a[href]');
         if (a) a.click();
@@ -1145,7 +1146,7 @@
               iconCache[key] = { icon, checkedAt: Date.now(), nextCheckAt: Date.now() + (freshIcon ? ICON_DAY : ICON_RETRY) };
               rememberIcons();
               // 不重建整個網格，避免背景抓圖打斷正在進行的拖曳或編輯。
-              Array.from(grid.querySelectorAll('.app-tile')).filter(el => el.dataset.appId === app.id).forEach(el => el.replaceChildren(logo(current)));
+              [...grid.querySelectorAll('.app-tile'), ...find('dxCabinetList').querySelectorAll('.app-tile')].filter(el => el.dataset.appId === app.id).forEach(el => el.replaceChildren(logo(current)));
             } catch (err) { console.warn('圖示更新失敗', err); rememberIcons(); }
             finally { iconRequests.delete(key); }
           }
@@ -1219,23 +1220,28 @@
       }
       let addPos = null, shown = new Set(), cabinetOnly = false;
       const cabinet = window.clcAppCabinet;
+      // A cached client that cannot load the new helper still retains its existing Home.
+      const homeApps = items => cabinet?.home(items) ?? items.filter(a=>a.homeVisible!==false);
+      const setHome = (items,id,visible) => cabinet?.setHome(items,id,visible) ?? items.map(a=>a.id===id?{...a,homeVisible:visible}:a);
       function renderCabinet() {
         if (tb.tab() !== 'all') return;
         const box = find('dxCabinetList'); box.replaceChildren();
-        find('dxCabinetNote').textContent = isAdmin() ? 'App 櫃的全部 App。從 Home 移除後仍可加回；永久刪除請在此操作。' : '僅供管理員使用。';
-        if (!isAdmin()) return;
+        find('dxCabinetNote').textContent = !isAdmin() ? '僅供管理員使用。' : !cabinet ? 'App 櫃尚未載入，請重新整理。' : 'App 櫃的全部 App。從 Home 移除後仍可加回；長按（電腦右鍵）可編輯或永久刪除。';
+        if (!isAdmin() || !cabinet) return;
+        cabinet.closeMenu();
         for (const a of apps.filter(a=>cabinet.matches(a,tb.value()))) {
           const row=document.createElement('div'); row.className='dx-cab-row';
           row.append(renderTile(a));
-          const button=(label,run,disabled=false,danger=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;if(danger)b.dataset.danger='';b.onclick=async()=>{if(!isAdmin())return;b.disabled=true;try{await run();}catch(err){alert(errorText(err));}finally{if(b.isConnected)b.disabled=disabled;}};row.append(b);};
-          button(a.homeVisible===false?'＋ 加到主畫面':'已在主畫面',()=>persist(cabinet.setHome(apps,a.id,true)),a.homeVisible!==false);
-          button('編輯',()=>openEdit(a.id));
-          button('刪除',async()=>{if(confirm('確認從 App 櫃永久刪除「'+a.name+'」？'))await persist(apps.filter(x=>x.id!==a.id));},false,true);
+          row.append(cabinet.addButton(a.homeVisible!==false,async()=>{try{await persist(setHome(apps,a.id,true));}catch(err){alert(errorText(err));}}));
+          cabinet.bindRowMenu(row,()=>isAdmin()?[{label:'編輯 App',run:()=>openEdit(a.id)},{label:'新增選項',run:()=>openEntries(a.id)},{label:'刪除',danger:true,run:async()=>{
+            if(!await cabinet.confirmDelete('確認從 App 櫃永久刪除「'+a.name+'」？'))return;
+            try{await persist(apps.filter(x=>x.id!==a.id));}catch(err){alert(errorText(err));}
+          }}]:[]);
           box.append(row);
         }
       }
       function render() {
-        const visible = cabinet.home(apps);
+        const visible = homeApps(apps);
         const keep = new Set(visible.map(a => a.id));
         shown.forEach(id => { if (!keep.has(id)) desk.drop(id); });
         visible.forEach(app => desk.put(app.id, renderTile(app), { type: 'app', searchText: () => app.name + ' ' + (app.url || '') }));
@@ -1280,7 +1286,7 @@
       async function removeApp(id) {
         const app = apps.find(a => a.id === id);
         if (!app) return; // 已在刪除確認框確認過
-        try { await persist(cabinet.setHome(withPos(),id,false)); }
+        try { await persist(setHome(withPos(),id,false)); }
         catch (err) { console.warn('分站移除失敗', err); alert(errorText(err)); }
       }
       async function siteInfo(url, fresh = false) {
@@ -1332,7 +1338,7 @@
         if (cell) desk.placeNext(cell);
         openEdit(null);
       }
-      function openCabinetAdd() { if (!isAdmin() || dialog.open) return; cabinetOnly=true; openEdit(null); }
+      function openCabinetAdd() { if (!isAdmin() || dialog.open) return; if(!cabinet)return alert('App 櫃尚未載入，請重新整理。'); if(apps.length>=MAX_APPS)return alert('最多 '+MAX_APPS+' 個 App。'); cabinetOnly=true; openEdit(null); }
       dialog.addEventListener('close', () => {
         cabinetOnly=false;
         clearTimeout(fetchTimer);
