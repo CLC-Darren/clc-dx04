@@ -116,6 +116,7 @@ window.currentAdminEmail = "";
 window.currentAdminRole = "";
 window.isSuperuser = false;
 window.clcSiteRoleState = 'pending';
+window.clcAuthState = 'pending';
 window.isViewer = false;
 window.canViewAdmin = false;
 // 牧區／小組長範圍（檢視者也可能兼任）
@@ -459,6 +460,7 @@ function clcSetSiteUser(me) {
 }
 let clcAdminPermissionUnsubscribe = null;
 if (window.auth) window.auth.onAuthStateChanged(user => {
+  window.clcAuthState = user ? 'signed-in' : 'signed-out';
   if (clcAdminPermissionUnsubscribe) {
     clcAdminPermissionUnsubscribe();
     clcAdminPermissionUnsubscribe = null;
@@ -505,6 +507,7 @@ if (window.auth) window.auth.onAuthStateChanged(user => {
     if (window.auth.currentUser?.uid === user.uid) { clcSetSiteUser({ email }); applyAdminState(false, ''); }
   });
 }, err => {
+  window.clcAuthState = 'unknown';
   console.error(window.CLC_HEADER_SITE + ' Firebase 登入狀態錯誤:', err);
   applyAdminState(false, '');
 });

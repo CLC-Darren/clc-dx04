@@ -53,3 +53,5 @@ node tests/assist/vault.test.js             # 登入保管箱：入口＝App 沙
 - 2026-12-03 皇冠選單：`node tests/assist/header-menu-dismiss.test.cjs`，同頁及 iframe 外部點擊收合，不阻止底層操作，選單內點擊不收合、皇冠可切換、Escape 收合；不新增 overlay。
 
 - 2026-12-04：`node --test tests/assist/track-entry.test.cjs` 驗證軌道入口與部分站登入恢復政策；原本 vault.test.js 的 /sites/?site=sr 預期改為 DX，獨立 /sr/ 不變。實機驗收仍必須執行。
+
+- YA/SR 背景站已確認登出、角色等待/錯誤、同帳號驗證、回 Welcome 不自動重進軌道，使用同一政策；測試 `track-entry.test.cjs`。

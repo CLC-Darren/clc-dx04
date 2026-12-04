@@ -80,6 +80,7 @@ window.currentAdminEmail = "";
 window.currentAdminRole = "";
 window.isSuperuser = false;
 window.clcSiteRoleState = 'pending';
+window.clcAuthState = 'pending';
 window.isViewer = false;
 window.canViewAdmin = false;
 
@@ -243,6 +244,7 @@ window.clcGetAdminRole = async function(user) {
 let clcAdminPermissionUnsubscribe = null;
 let clcDeferredEntryAuth = false;
 function handleDxAuthState(user) {
+  window.clcAuthState = user ? 'signed-in' : 'signed-out';
   if (clcAdminPermissionUnsubscribe) {
     clcAdminPermissionUnsubscribe();
     clcAdminPermissionUnsubscribe = null;
@@ -304,6 +306,7 @@ function handleDxAuthState(user) {
   });
 }
 window.auth.onAuthStateChanged(handleDxAuthState, err => {
+  window.clcAuthState = 'unknown';
   console.warn('無法讀取登入狀態：', err);
   applyAdminState(false, '');
 });

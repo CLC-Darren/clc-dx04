@@ -78,6 +78,9 @@ DX `header.js` 與 YA/SR 共用 `shared/header/site-header.v1.js` 已接 LF 正�
 - 若 DX 入口確定失效，回 DX Welcome；主站首頁的子站在既有 SSO 完成後仍確定無登入，等待穩定 8 秒後整箱登出並回入口重登（不由子站向上補登入）。若僅角色未確認、非 Superuser 或超時，回 DX 首頁重新確認，不因暫時讀不到權限直接清 Vault。保留子頁／App 的正常導覽。
 - 回歸：無 session 的 /sites/?site=sr、錯誤殘留 sr/ya 入口、LF 外殼、DX 登出但 SR 皇冠存在、DX 有效而 SR 同步中／失敗、普通角色與 pending。執行 `node --test tests/assist/track-entry.test.cjs` 及瀏覽器／Firebase 實機驗收。
 
+
+- 補充（2026-12-04）：DX 軌道外層對 YA/SR 已載入的首頁使用相同背景登入檢查；Firebase auth callback 明確 signed-out 且 SSO 完成並持續 8 秒才退出，pending／unknown 不能當登出，其他角色或驗證超時回 `/?sleep=1&trackRecovery=1`，須點 Welcome 才重試，防止自動進軌道循環。三站身份確認須同帳號。`CLCTrack.status()` 提供無憑證、無帳號的入口、登入、SSO 狀態。獨立 YA/SR 及 LF 的入口與公開功能不改。
+
 ---
 
 ## 3. 部署方式

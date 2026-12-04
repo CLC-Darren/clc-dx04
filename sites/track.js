@@ -17,34 +17,71 @@
   function dxEntryLost() {
     return window.CLCVault?.entry === 'dx' && window.CLCVault.entrySession?.() === false;
   }
-  // 只判斷入口／主站首頁的授權；普通 App、子頁仍遵守原本導覽規則。
+  // 入口失效與暫時驗權失敗分開。全部主站都用相同政策，不以眼前站的皇冠判斷。
   function authRecovery(rootRole, rootHasUser, childRole, childHasUser, childSSO, age) {
-    if (rootRole === 'denied') return rootHasUser === false ? 'logout' : 'home';
+    if (rootRole === 'denied' && rootHasUser === false) return age >= 8000 ? 'logout' : '';
+    if (rootRole === 'denied' && rootHasUser === true) return 'home';
     if (rootRole !== 'superuser') return age >= 25000 ? 'home' : '';
     if (childRole === 'denied' && childSSO === 'settled' && age >= 8000)
       return childHasUser === false ? 'logout' : 'home';
     if (childRole !== 'superuser' && age >= 25000) return 'home';
     return '';
   }
-  var recoveryKey = '', recoveryAt = 0;
+  // 背景站只因已確認無登入而退出整箱；pending、權限變化、載入失敗不能冒充登出。
+  function backgroundRecovery(role, hasUser, sso, age) {
+    return role === 'denied' && hasUser === false && sso === 'settled' && age >= 8000;
+  }
+  var observations = {};
+  function stableAge(id, values) {
+    var key = values.join('|'), now = Date.now(), old = observations[id];
+    if (!old || old.key !== key) observations[id] = { key: key, at: now };
+    return now - observations[id].at;
+  }
+  function observe(i) {
+    var w = win(i), role = roleOf(w), hasUser = null, sso = '', email = '';
+    try {
+      sso = w?.clcSiteSSOState || '';
+      if (w?.auth) {
+        var u = w.auth.currentUser;
+        // Firebase callback 的錯誤／尚未回覆不是 signed-out；舊版則沿用 settled role 作相容判斷。
+        var state = w.clcAuthState;
+        if (state === 'pending' || state === 'unknown') role = 'pending';
+        else if (u) { hasUser = true; email = String(u.email || '').toLowerCase(); }
+        else if (state === 'signed-out' || (!state && role === 'denied')) hasUser = false;
+        if (state === 'signed-out' && !u) role = 'denied';
+      }
+    } catch (_) { role = 'pending'; hasUser = null; }
+    return { role: role, hasUser: hasUser, sso: sso, email: email };
+  }
+  function backToDX() {
+    exiting = true; track.style.visibility = 'hidden'; track.classList.remove('on');
+    // sleep 禁止快取及自動 promote；有效登入保留，必須由人點 Welcome 才再嘗試。
+    try { sessionStorage.removeItem('clc_dx04_welcome_seen_v1'); } catch (_) {}
+    location.replace('/?sleep=1&trackRecovery=1'); return true;
+  }
   function recoverAuth() {
     if (exiting || window.CLCVault?.entry !== 'dx' || !window.CLCVault.entrySession) return false;
     if (dxEntryLost()) { exitTrack(); return true; }
-    // 檢查的是 DX 自己的 Firebase，不以 YA/SR 皇冠代替。只有首頁／待恢復的頁面使用此防線。
-    if (actualHome(cur) !== cur && !pendingPage) return false;
-    var root = win(0), child = win(cur), rootRole = roleOf(root), childRole = roleOf(child);
-    var hasUser = w => { try { return w?.auth ? !!w.auth.currentUser : null; } catch (_) { return null; } };
-    var rootUser = hasUser(root), childUser = hasUser(child);
-    var childSSO = ''; try { childSSO = child?.clcSiteSSOState || ''; } catch (_) {}
-    var key = [cur, rootRole, rootUser, childRole, childUser, childSSO].join('|');
-    if (key !== recoveryKey) { recoveryKey = key; recoveryAt = Date.now(); }
-    var action = authRecovery(rootRole, rootUser, childRole, childUser, childSSO, Date.now() - recoveryAt);
-    if (action === 'logout') { exitTrack(); return true; }
-    if (action === 'home') {
-      // 未確認／非 Superuser 不算登出，保留入口 Session，回 DX 自己的首頁重新確認，不留在無法滑動的子站。
-      exiting = true; track.style.visibility = 'hidden'; track.classList.remove('on');
-      location.replace('/?welcome=1'); return true;
+    var root = observe(0), child = observe(cur);
+    var rootAge = stableAge('root', [root.role, root.hasUser, root.sso]);
+    if (root.role === 'denied' && root.hasUser === false && root.sso === 'settled' && rootAge >= 8000) { exitTrack(); return true; }
+    // 不等切到 YA 或 SR 才檢查；只檢查已存在且是自己的首頁的背景主站。
+    for (var i = 1; i < SITES.length; i++) {
+      if (!frameOf(i) || actualHome(i) !== i) { delete observations['station'+i]; continue; }
+      var c = observe(i), age = stableAge('station'+i, [c.role,c.hasUser,c.sso,c.email]);
+      if (backgroundRecovery(c.role,c.hasUser,c.sso,age)) { exitTrack(); return true; }
+      if (root.role === 'superuser' && c.role === 'superuser' && root.email && c.email && root.email !== c.email) {
+        exitTrack(); return true; // 不同帳號不能維持同一 Sandbox
+      }
     }
+    // 未確認／角色不符不是登出，不破壞正常 App 頁面；首頁失敗才回 DX。
+    if (actualHome(cur) !== cur && !pendingPage) return false;
+    var age = stableAge('active', [cur,root.role,root.hasUser,root.sso,child.role,child.hasUser,child.sso]);
+    // root 尚在確認或 SSO 尚未結束，保留等待而不因瞬時 signed-out 登出。
+    var rootRole = root.role === 'denied' && root.hasUser === false && root.sso !== 'settled' ? 'pending' : root.role;
+    var action = authRecovery(rootRole,root.hasUser,child.role,child.hasUser,child.sso,age);
+    if (action === 'logout') { exitTrack(); return true; }
+    if (action === 'home') return backToDX();
     return false;
   }
   function exitTrack() {
@@ -104,6 +141,7 @@
     try {
       if (!w || w.clcSiteRoleState === 'pending') return 'pending';
       if (w.clcSiteRoleState === 'denied') return 'denied';
+      if (w.clcAuthState === 'pending' || w.clcAuthState === 'unknown') return 'pending';
       if (w.clcSiteRoleState === 'superuser') return w.isSuperuser === true && (!w.auth || w.auth.currentUser?.emailVerified === true) ? 'superuser' : 'denied';
       if (w.isSuperuser === true && w.auth?.currentUser?.emailVerified === true) return 'superuser';
       return 'pending';
@@ -225,7 +263,7 @@
       check();
       select(target, true);
     }, true);
-    w.addEventListener('clc-admin-changed', function () { if (i === cur || i === 0) check(); });
+    w.addEventListener('clc-admin-changed', check);
     show(i, i === cur);
     pull(d, w, f);
     if (i === cur) check();
@@ -309,6 +347,6 @@
     current: function () { return SITES[cur]; },
     frame: function (k) { var i = SITES.indexOf(k); return i < 0 ? null : frameOf(i); },
     // 診斷只讀狀態，沒有帳號、憑證或權限變更接口。
-    status: function () { return { current: SITES[cur], enabled: canSlide(), entryAllowed: entryAllowsTrack(), slots: SITES.map(function (k, i) { return { site: k, loaded: !!frameOf(i), path: path(i), role: roleOf(win(i)) }; }) }; }
+    status: function () { return { entry: window.CLCVault?.entry || '', entrySession: window.CLCVault?.entrySession?.() ?? null, current: SITES[cur], enabled: canSlide(), entryAllowed: entryAllowsTrack(), slots: SITES.map(function (k, i) { var o = observe(i); return { site: k, loaded: !!frameOf(i), path: path(i), role: o.role, signedIn: o.hasUser, sso: o.sso }; }) }; }
   };
 })();

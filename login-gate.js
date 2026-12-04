@@ -36,7 +36,7 @@
     if (allowed) {
       const u = new URL(location.href);
       if (u.searchParams.has('sleep')) {
-        u.searchParams.delete('sleep');
+        u.searchParams.delete('sleep'); u.searchParams.delete('trackRecovery');
         history.replaceState(history.state, '', u.href);
         window.dispatchEvent(new CustomEvent('clc-entry-login'));
         window.dispatchEvent(new CustomEvent('clc-admin-changed'));
@@ -56,7 +56,7 @@
     try {
       await window.triggerAdminLogin({ quiet:true, onError:message => { status.textContent = message; } });
       if (allowed) {
-        const u = new URL(location.href); u.searchParams.delete('welcome'); u.searchParams.delete('sleep');
+        const u = new URL(location.href); u.searchParams.delete('welcome'); u.searchParams.delete('sleep'); u.searchParams.delete('trackRecovery');
         history.replaceState(history.state, '', u.href);
       }
       return allowed;
