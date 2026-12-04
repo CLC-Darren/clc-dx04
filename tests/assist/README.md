@@ -51,3 +51,5 @@ node tests/assist/vault.test.js             # 登入保管箱：入口＝App 沙
 - 2026-12-03 DX 入口失效：以 DX Vault 入口身份為必要條件，不允許 YA/SR visitor 或子站登入維持已登出軌道；測試登出世代、舊 iframe 寫回、Welcome 快取轉址防線、休眠後自動登出、前景恢復及 LF/YA/SR 獨立入口。詳見根 README。
 
 - 2026-12-03 皇冠選單：`node tests/assist/header-menu-dismiss.test.cjs`，同頁及 iframe 外部點擊收合，不阻止底層操作，選單內點擊不收合、皇冠可切換、Escape 收合；不新增 overlay。
+
+- 2026-12-04：`node --test tests/assist/track-entry.test.cjs` 驗證軌道入口與部分站登入恢復政策；原本 vault.test.js 的 /sites/?site=sr 預期改為 DX，獨立 /sr/ 不變。實機驗收仍必須執行。

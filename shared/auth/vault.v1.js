@@ -30,10 +30,15 @@
     const q = new URLSearchParams(location.search);
     if (q.get('lfhome')) return 'lf';
     const stored = get(ss, 'clc_entry_site');
-    if (/^\/sites\/?/.test(path)) return PARENT.hasOwnProperty(stored) ? stored : (q.get('site') || 'dx'); // 換站軌道：沿用原入口
+    // /sites/ 是 DX 的入口軌道，不是 query.site 所指的子站。LF 必須有明確入口或真實 LF 外殼。
+    if (/^\/sites(?:\/(?:index\.html)?)?$/.test(path)) {
+      try { if (window.top !== window && window.top.CLCVault?.entry === 'lf' && /^\/lf(?:\/|$)/.test(window.top.location.pathname)) return 'lf'; } catch (_) {}
+      return 'dx';
+    }
     if (PARENT.hasOwnProperty(stored) && within(pageSite, stored)) return stored;
     return pageSite; // 不在原入口底下（或新分頁）＝另一個 App
   }
+  const previousEntry = get(ss, 'clc_entry_site');
   const entry = findEntry();
   if (window.top === window) set(ss, 'clc_entry_site', entry);
   const VAULT = 'clc_vault_' + entry;
@@ -75,7 +80,9 @@
     try { Object.keys(ss).filter(isAuth).forEach(k => { if (dxLocked() || !saved[k]) rem(ss, k); }); } catch (_) {}
   }
   const box = dxLocked() ? {} : readVault();
-  Object.keys(box).forEach(k => { if (isAuth(k) && get(ss, k) === null) set(ss, k, box[k]); });
+  Object.keys(box).forEach(k => {
+    if (isAuth(k) && (get(ss, k) === null || (entry === 'dx' && previousEntry !== 'dx'))) set(ss, k, box[k]);
+  });
 
   // ---------- Firebase 寫入／移除登入 → 同步保管箱 ----------
   let loggingOut = false;

@@ -36,7 +36,7 @@
     sr: { label: 'SR', parent: 'dx', home: '/sr/' }
   };
   const me = siteKey || 'dx';
-  const trackPage = /^\/sites\/?$/.test(location.pathname);
+  const trackPage = /^\/sites(?:\/(?:index\.html)?)?$/.test(location.pathname);
   function readEntry() {
     if (me === 'lf') return { key: 'lf', home: SITES.lf.home };
     const url = new URL(location.href);
@@ -153,7 +153,12 @@
   function readToken() {
     try {
       const o = JSON.parse(localStorage.getItem(TOKEN_KEY) || 'null');
-      return o && o.t && o.exp > Date.now() + 60000 ? o : null; // 剩不到 1 分鐘視為過期
+      if (!(o && o.t && o.exp > Date.now() + 60000)) return null;
+      if (entry.key === 'dx' && window.CLCVault?.entrySession) {
+        const user = JSON.parse(sessionStorage.getItem(AUTH_PREFIX + DX04_API_KEY + ':[DEFAULT]') || 'null');
+        if (!window.CLCVault.entrySession() || o.src !== 'dx' || !user?.email || String(user.email).toLowerCase() !== String(o.email || '').toLowerCase()) return null;
+      }
+      return o; // 剩不到 1 分鐘視為過期；DX 不使用其他入口／帳號的憑證
     } catch (_) { return null; }
   }
 
@@ -180,6 +185,7 @@
   async function hasAuthUser(apiKey) {
     const key = AUTH_PREFIX + apiKey + ':[DEFAULT]';
     try { if (sessionStorage.getItem(key)) return true; } catch (_) {} // 保管箱模式：這個分頁的登入
+    if (entry.key === 'dx' && window.CLCVault?.entrySession && apiKey !== SITES.lf.apiKey) return false;
     const r = await withStore('readonly', s => s.getKey(key));
     if (r && r.result !== undefined) return true;
     try { return !!localStorage.getItem(key); } catch (_) { return false; }
@@ -270,6 +276,7 @@
     const key = AUTH_PREFIX + apiKey + ':[DEFAULT]';
     let v = null;
     try { v = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
+    if (entry.key === 'dx' && window.CLCVault?.entrySession && apiKey !== SITES.lf.apiKey) return v ? String(v.email || '').toLowerCase() : '';
     const r = v ? null : await withStore('readonly', s => s.get(key));
     if (!v) v = r && r.result ? r.result.value : null;
     if (!v) { try { v = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {} }
@@ -755,5 +762,6 @@
   window.CLCSSO = { saveGoogleIdToken, shareLogin, syncDown, blockShare, logoutAll, returnToLogin, readToken, signInSite, requireEntryLogin,
     entryHome: entry.key === 'lf' && me !== 'lf' ? homeURL : '' };
   enforceDXEntry();
-  runSite();
+  window.clcSiteSSOState = 'pending';
+  runSite().catch(e => console.warn('[CLC SSO] 初始化失敗', e)).finally(() => { window.clcSiteSSOState = 'settled'; });
 })();

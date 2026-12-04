@@ -70,6 +70,14 @@ DX `header.js` 與 YA/SR 共用 `shared/header/site-header.v1.js` 已接 LF 正�
 - 共用 `shared/header/menu-dismiss.v1.js`：同頁使用 capture 監聽，同網域 iframe 監聽各文件及後續 load，跨網域因瀏覽器安全限制只能以焦點進入 iframe 的 blur 訊號處理；開選單時使皇冠取得焦點。不新增透明遮罩、不改登入／滑動／權限。跨網域實際行為仍需目標瀏覽器驗收。
 - 回歸：`node tests/assist/header-menu-dismiss.test.cjs`（已安裝 Playwright/Chromium 時）；桌面與手機模擬、普通頁面、動態 iframe、不同 origin 的 sandbox iframe、停止冒泡及 Escape。實機測試需包含三站各自 inline App。
 
+
+### DX 軌道冷啟動與部分站台登入失效（2026-12-04）
+
+- 使用者回報：DX 入口停在已登入的 SR，左右不能滑；懷疑 DX／YA 已登出。已確認舊 `findEntry()` 在 sessionStorage 缺失時把 `/sites/?site=sr` 的顯示站台誤當 Sandbox 入口，導致 DX 登出防線不執行且滑動永遠鎖住；實際手機當次狀態未取得。
+- `/sites/`（含 index.html）未帶 LF 入口時一律屬 DX；真正 LF 外殼及明確 lfhome 保留 LF；獨立 /ya/、/sr/ 不變。顯示站台、登入身份、入口三者不能混用。DX 入口恢復以自己的 Vault 為準，SSO 不借用其他入口的 IndexedDB／localStorage 舊登入或其他帳號的憑證。
+- 若 DX 入口確定失效，回 DX Welcome；主站首頁的子站在既有 SSO 完成後仍確定無登入，等待穩定 8 秒後整箱登出並回入口重登（不由子站向上補登入）。若僅角色未確認、非 Superuser 或超時，回 DX 首頁重新確認，不因暫時讀不到權限直接清 Vault。保留子頁／App 的正常導覽。
+- 回歸：無 session 的 /sites/?site=sr、錯誤殘留 sr/ya 入口、LF 外殼、DX 登出但 SR 皇冠存在、DX 有效而 SR 同步中／失敗、普通角色與 pending。執行 `node --test tests/assist/track-entry.test.cjs` 及瀏覽器／Firebase 實機驗收。
+
 ---
 
 ## 3. 部署方式

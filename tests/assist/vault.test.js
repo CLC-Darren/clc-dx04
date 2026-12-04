@@ -33,13 +33,15 @@ const ok = (c, m) => { if (!c) fail.push(m); };
   await lf1.goto(O + '/ya/'); ok((await st(lf1)).entry === 'lf', 'LF 入口的分頁進 YA 應仍是 lf');
   await sr1.goto(O + '/ya/'); ok((await st(sr1)).entry === 'ya', 'SR 入口的分頁進 YA 應變成 ya（不同 App）');
   await sr1.goto(O + '/sr/'); ok((await st(sr1)).entry === 'sr', '回 SR 應是 sr');
-  await sr1.goto(O + '/sites/?site=sr'); ok((await st(sr1)).entry === 'sr', '換站軌道沿用原入口');
+  await sr1.goto(O + '/sites/?site=sr'); ok((await st(sr1)).entry === 'dx', '/sites/ 是 DX 軌道，不能把顯示站台當入口');
+  const coldTrack = await open('/sites/?site=sr'); ok((await st(coldTrack)).entry === 'dx', '無 session 的 SR 恢復網址仍是 DX 入口');
+  await coldTrack.close();
 
   // 3. 登入存進自己入口的保管箱；新開同入口分頁自動帶入；別的入口沒有
   await dx1.evaluate(() => CLCVault.beginEntryLogin());
   await login(dx1, K, '{"email":"a"}');
   ok(await dx1.evaluate(() => CLCVault.finishEntryLogin()), 'DX 入口登入應建立 Vault');
-  ok(await dx1.evaluate(() => !!JSON.parse(localStorage.getItem('clc_vault_dx'))['firebase:authUser:DXKEY:[DEFAULT]']), '登入沒寫進 DX 保管箱');
+  ok(await dx1.evaluate(k => !!JSON.parse(localStorage.getItem('clc_vault_dx'))[k], K), '登入沒寫進 DX 保管箱');
   const dx2 = await open('/');
   ok((await st(dx2)).dx === '{"email":"a"}', '同入口新分頁應帶入登入');
   const sr2 = await open('/sr/');

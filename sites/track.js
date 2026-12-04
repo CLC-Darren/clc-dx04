@@ -17,6 +17,36 @@
   function dxEntryLost() {
     return window.CLCVault?.entry === 'dx' && window.CLCVault.entrySession?.() === false;
   }
+  // 只判斷入口／主站首頁的授權；普通 App、子頁仍遵守原本導覽規則。
+  function authRecovery(rootRole, rootHasUser, childRole, childHasUser, childSSO, age) {
+    if (rootRole === 'denied') return rootHasUser === false ? 'logout' : 'home';
+    if (rootRole !== 'superuser') return age >= 25000 ? 'home' : '';
+    if (childRole === 'denied' && childSSO === 'settled' && age >= 8000)
+      return childHasUser === false ? 'logout' : 'home';
+    if (childRole !== 'superuser' && age >= 25000) return 'home';
+    return '';
+  }
+  var recoveryKey = '', recoveryAt = 0;
+  function recoverAuth() {
+    if (exiting || window.CLCVault?.entry !== 'dx' || !window.CLCVault.entrySession) return false;
+    if (dxEntryLost()) { exitTrack(); return true; }
+    // 檢查的是 DX 自己的 Firebase，不以 YA/SR 皇冠代替。只有首頁／待恢復的頁面使用此防線。
+    if (actualHome(cur) !== cur && !pendingPage) return false;
+    var root = win(0), child = win(cur), rootRole = roleOf(root), childRole = roleOf(child);
+    var hasUser = w => { try { return w?.auth ? !!w.auth.currentUser : null; } catch (_) { return null; } };
+    var rootUser = hasUser(root), childUser = hasUser(child);
+    var childSSO = ''; try { childSSO = child?.clcSiteSSOState || ''; } catch (_) {}
+    var key = [cur, rootRole, rootUser, childRole, childUser, childSSO].join('|');
+    if (key !== recoveryKey) { recoveryKey = key; recoveryAt = Date.now(); }
+    var action = authRecovery(rootRole, rootUser, childRole, childUser, childSSO, Date.now() - recoveryAt);
+    if (action === 'logout') { exitTrack(); return true; }
+    if (action === 'home') {
+      // 未確認／非 Superuser 不算登出，保留入口 Session，回 DX 自己的首頁重新確認，不留在無法滑動的子站。
+      exiting = true; track.style.visibility = 'hidden'; track.classList.remove('on');
+      location.replace('/?welcome=1'); return true;
+    }
+    return false;
+  }
   function exitTrack() {
     if (exiting) return;
     exiting = true; track.style.visibility = 'hidden'; track.classList.remove('on');
@@ -74,7 +104,7 @@
     try {
       if (!w || w.clcSiteRoleState === 'pending') return 'pending';
       if (w.clcSiteRoleState === 'denied') return 'denied';
-      if (w.clcSiteRoleState === 'superuser') return w.isSuperuser === true ? 'superuser' : 'denied';
+      if (w.clcSiteRoleState === 'superuser') return w.isSuperuser === true && (!w.auth || w.auth.currentUser?.emailVerified === true) ? 'superuser' : 'denied';
       if (w.isSuperuser === true && w.auth?.currentUser?.emailVerified === true) return 'superuser';
       return 'pending';
     } catch (_) { return 'pending'; }
@@ -144,10 +174,7 @@
   function check() {
     if (exiting) return;
     if (dxEntryLost()) return exitTrack();
-    if (window.CLCVault?.entry === 'dx' && window.CLCVault.entrySession) {
-      const dx = win(0);
-      if (roleOf(dx) === 'denied' && dx.auth && !dx.auth.currentUser) return exitTrack();
-    }
+    if (recoverAuth()) return;
     if (!frameOf(cur)) load(cur);
     var w = win(cur);
     var mismatch = repair(cur);
@@ -198,7 +225,7 @@
       check();
       select(target, true);
     }, true);
-    w.addEventListener('clc-admin-changed', function () { if (i === cur) check(); });
+    w.addEventListener('clc-admin-changed', function () { if (i === cur || i === 0) check(); });
     show(i, i === cur);
     pull(d, w, f);
     if (i === cur) check();
