@@ -8,6 +8,7 @@
   <script src="/login-gate.js?v=20261204-entryfix2"></script>
   <link rel="stylesheet" href="/shared/desktop/dashboard-widgets.v1.css?v=1">
   <link rel="stylesheet" href="/shared/desktop/desktop.v1.css?v=20">
+  <link rel="stylesheet" href="/shared/desktop/desktop-tokens.v1.css?v=1">
   <link rel="stylesheet" href="/shared/desktop/desk-cards.v1.css?v=2">
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=1">
   <script src="/shared/desktop/desktop.v1.js?v=37"></script>
@@ -149,11 +150,11 @@
     #dx-main .todo-empty { font-size:14px; }
     .dx-top { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px; }
     .dx-top > #dx-swipe-zone { flex:1; min-width:0; }
-    #dx-date { margin:0; display:flex; align-items:baseline; gap:10px; font-size:13px; font-weight:700; color:var(--muted); letter-spacing:.02em; line-height:normal; white-space:nowrap; overflow:hidden; }
+    #dx-date { margin:0; display:flex; align-items:baseline; gap:var(--clc-desk-heading-gap,10px); font-size:var(--clc-desk-heading-size,13px); font-weight:700; color:var(--muted); letter-spacing:.02em; line-height:normal; white-space:nowrap; overflow:hidden; }
     #dx-date .desk-brand { color:#007E8A; font-weight:800; flex:none; }
     .dark #dx-date .desk-brand { color:#00A3B4; }
     #dx-date time { min-width:0; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
-    #dx-greeting { margin:2px 0 0; font-size:var(--dx-greeting-size, clamp(24px, 6.6vw, 42px)); font-weight:800; letter-spacing:-.02em; line-height:1.15; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #dx-greeting { margin:2px 0 0; font-size:var(--dx-greeting-size, var(--clc-desk-greeting-default, clamp(24px, 6.6vw, 42px))); font-weight:800; letter-spacing:-.02em; line-height:1.15; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     #dxToolbar { margin:0; justify-content:flex-end; flex:none; line-height:normal; max-width:100%; }
     #dxToolbar .clc-tb-tabs > button { line-height:normal; }
     #dxToolbar .clc-tb-add { order:-1; }
@@ -175,13 +176,13 @@
     .dx-app { display:flex; flex-direction:column; align-items:center; gap:7px; width:100%; text-decoration:none; color:var(--text); -webkit-tap-highlight-color:transparent; }
     .dx-app .app-tile { width:100%; }
     .dx-app:hover .app-tile { transform:scale(1.05); }
-    .dx-name { font-size:12.5px; font-weight:700; line-height:1.25; text-align:center; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } /* 名稱一行，太長顯示「…」（同 iPhone、Android） */
-    @media (min-width:640px) { .dx-name { font-size:13.5px; } }
+    .dx-name { font-size:var(--clc-desk-app-label-size,12.5px); font-weight:700; line-height:1.25; text-align:center; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } /* 名稱一行，太長顯示「…」（同 iPhone、Android） */
+    @media (min-width:640px) { .dx-name { font-size:var(--clc-desk-app-label-size,13.5px); } }
     /* Cabinet uses LF-sized list icons, not the Home tile's width:100%. Keep scoped after Home rules. */
     #dxCabinetNote { font-size:13px; line-height:1.5; color:var(--muted); }
-    #dxCabinetList .dx-cab-row { display:flex; flex-wrap:nowrap; align-items:center; gap:12px; padding:8px 12px; border-radius:14px; background:var(--btn); min-width:0; }
+    #dxCabinetList .dx-cab-row { display:flex; flex-wrap:nowrap; align-items:center; gap:var(--clc-desk-cabinet-gap,12px); padding:var(--clc-desk-cabinet-padding,8px 12px); border-radius:var(--clc-desk-cabinet-radius,14px); background:var(--btn); min-width:0; }
     #dxCabinetList .dx-cab-row > .dx-app { flex:1 1 0; width:auto; min-width:0; flex-direction:row; align-items:center; gap:12px; overflow:hidden; text-align:left; }
-    #dxCabinetList .dx-cab-row .app-tile { display:block; flex:0 0 40px; width:40px; height:40px; min-width:40px; max-width:40px; aspect-ratio:1; overflow:hidden; }
+    #dxCabinetList .dx-cab-row .app-tile { display:block; flex:0 0 var(--clc-desk-cabinet-icon-size,40px); width:var(--clc-desk-cabinet-icon-size,40px); height:var(--clc-desk-cabinet-icon-size,40px); min-width:var(--clc-desk-cabinet-icon-size,40px); max-width:var(--clc-desk-cabinet-icon-size,40px); aspect-ratio:1; overflow:hidden; }
     #dxCabinetList .dx-cab-row .dx-name { flex:1 1 auto; min-width:0; font-size:16px; font-weight:700; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     #dxCabinetList .dx-cab-row > button { flex:none; border:0; border-radius:9999px; padding:6px 14px; font-size:13px; font-weight:700; line-height:1.5; white-space:nowrap; background:var(--pine); color:#fff; }
     #dxCabinetList .dx-cab-row > button:disabled { background:var(--btn); color:var(--muted); opacity:.7; cursor:default; }

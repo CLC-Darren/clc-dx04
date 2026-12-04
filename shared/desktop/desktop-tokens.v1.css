@@ -1,0 +1,17 @@
+/* Desktop presentation tokens — LF is the visual reference.
+ * Scoped to the DX and LF desktop surfaces. Site-specific colors, layout,
+ * card shells, grid dimensions and permissions remain owned by each site.
+ */
+:root {
+  --clc-desk-heading-size: 13px;
+  --clc-desk-heading-gap: 10px;
+  --clc-desk-greeting-default: clamp(24px, 6.6vw, 42px);
+  --clc-desk-app-label-size: 12.5px;
+  --clc-desk-cabinet-icon-size: 40px;
+  --clc-desk-cabinet-gap: 12px;
+  --clc-desk-cabinet-padding: 8px 12px;
+  --clc-desk-cabinet-radius: 14px;
+}
+@media (min-width:640px) {
+  :root { --clc-desk-app-label-size: 13.5px; }
+}
