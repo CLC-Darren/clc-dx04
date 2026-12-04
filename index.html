@@ -138,17 +138,23 @@
     /* ---------- 共用桌面（LF/DX 統一）---------- */
     :root { --pine:#007E8A; --text:#0f172a; --muted:#64748b; --bg:#fff; --btn:rgba(15,23,42,.05); --border:rgba(15,23,42,.12); }
     .dark { --text:#f1f5f9; --muted:#8A92A6; --bg:#161924; --btn:rgba(255,255,255,.06); --border:rgba(255,255,255,.12); }
-    .dx-top { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:14px 20px; }
+    /* LF desktop heading geometry; DX keeps its own header and theme. */
+    #dx-main { padding-top:30px; gap:18px; }
+    .dx-top { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px; }
     .dx-top > #dx-swipe-zone { flex:1; min-width:0; }
-    @media (max-width:639px) { #dx-greeting { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:var(--dx-greeting-size, 1.875rem); } } /* 手機：問候語超過一行就縮小字（同 LF） */
-    @media (min-width:640px) { .dx-top { flex-wrap:nowrap; align-items:flex-end; } } /* 電腦：工具列底部和問候語底部切齊 */
-    @media (max-width:639px) { #dxToolbar { width:100%; } }
-    #dxToolbar .clc-tb-add { order:-1; } /* ＋ 在分頁列左邊（同 LF） */
-    @media (max-width:639px) { #dxToolbar { justify-content:flex-start; } #dxToolbar .clc-tb-add { order:0; } } /* 手機：分頁列靠左、＋ 緊接在放大鏡旁邊（同 LF） */
-    @media (min-width:1024px) { #dx-main { padding-top:28px; } } /* 電腦：問候語那一排往上一點（原本 48px） */
+    #dx-date { margin:0; font-size:13px; font-weight:700; color:var(--muted); letter-spacing:.02em; line-height:normal; }
+    #dx-greeting { margin:2px 0 0; font-size:var(--dx-greeting-size, clamp(24px, 6.6vw, 42px)); font-weight:800; letter-spacing:-.02em; line-height:1.15; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #dxToolbar { margin:0; justify-content:flex-end; flex:none; line-height:normal; }
+    #dxToolbar .clc-tb-add { order:-1; }
+    @media (max-width:639px) {
+      #dx-main { padding-top:16px; gap:10px; }
+      .dx-top { align-items:flex-start; }
+      #dxToolbar { order:3; flex-basis:100%; justify-content:flex-start; margin-top:14px; }
+      #dxToolbar .clc-tb-add { order:0; }
+    }
     #dxSearchHost:empty, #dxSearchHost > [hidden] { display:none; }
-    #dxSearchHost:has(> [hidden]:only-child) { display:none; } /* 搜尋收起時不佔一格間距 */
-    @media (min-width:1024px) { #dxHome { margin-top:-8px; } } /* 工具列到 App 跟 LF 一樣 24px */
+    #dxSearchHost:has(> [hidden]:only-child) { display:none; }
+    #dxNotice[hidden] { display:none; }
     #dxSearchHost .clc-tb-search { margin:0; }
     #dxHome[hidden], #dxUtility[hidden], #dxCabinet[hidden] { display:none; }
     #dxCabinetList { display:grid; gap:8px; margin-top:12px; }
@@ -718,9 +724,9 @@
   <main id="dx-main" class="w-full py-8 lg:py-12 flex-1 flex flex-col gap-6 lg:gap-8">
 
     <div class="dx-top">
-    <div id="dx-swipe-zone" class="space-y-1.5">
-      <p class="text-xs lg:text-sm font-bold tracking-[0.3em] text-[#007E8A] dark:text-[#00A3B4] uppercase">CLC Control Panel</p>
-      <h1 id="dx-greeting" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white">Hello, DX04</h1>
+    <div id="dx-swipe-zone">
+      <p id="dx-date">&nbsp;</p>
+      <h1 id="dx-greeting">Hello, DX04</h1>
       <script>
         // 依時段隨機挑一句問候語；{n} 換成登入者名字（未登入或「以未登入身份檢視」時顯示 DX04）。
         // 想換句子直接改下面清單即可，每段放幾句都行。
@@ -788,6 +794,12 @@
             return n || 'DX04';
           }
           const el = document.getElementById('dx-greeting');
+          const dateEl = document.getElementById('dx-date');
+          function clock() {
+            const now = new Date();
+            dateEl.textContent = now.toLocaleDateString('zh-TW', { month:'long', day:'numeric', weekday:'long' }) + ' ' + [now.getHours(), now.getMinutes(), now.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+          }
+          clock(); setInterval(clock,1000);
           let curKey = '', curLine = '';
           function render(force) {
             const p = poolFor(new Date());
@@ -803,7 +815,6 @@
           function fitGreeting() {
             if (!el) return;
             el.style.removeProperty('--dx-greeting-size');
-            if (!greetMq.matches) return;
             const available = el.clientWidth, required = el.scrollWidth;
             if (available > 0 && required > available) el.style.setProperty('--dx-greeting-size', Math.max(14, parseFloat(getComputedStyle(el).fontSize) * (available - 1) / required) + 'px');
           }
