@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/shared/desktop/dashboard-todos.v1.css?v=1">
   <script src="/shared/desktop/dashboard-todos.v1.js?v=1"></script>
   <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
-  <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=2"></script>
+  <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=3"></script>
   <script src="/shared/upload/clc-icon-upload.v1.js?v=1"></script>
   <script src="/shared/dialog/dialog-keyboard.v1.js?v=2"></script><!-- 對話框避開鍵盤（平板） -->
   <meta charset="UTF-8">
@@ -931,6 +931,7 @@
       onTab: t => {
         $id('dxHome').hidden = t !== 'home';
         $id('dxUtility').hidden = t !== 'utility';
+        try { const u = new URL(location.href); u.hash = t === 'utility' ? 'utility' : ''; history.replaceState(history.state, '', u); } catch (_) {}
         if (t !== 'utility') window.CLCQuickDrop?.close();
         if (t === 'home') requestAnimationFrame(() => desk.relayout());
         if (t === 'utility') requestAnimationFrame(() => utilityDesk.relayout());
@@ -943,9 +944,10 @@
         if (a) a.click();
       }
     });
+    if (location.hash === '#utility') tb.setTab('utility', true);
     function runSearch() {
       const q = tb.value();
-      if (q && tb.tab() !== 'home') tb.setTab('home');
+      if (q && tb.tab() !== 'home') tb.setTab('home', true);
       const hits = desk.search(q);
       $id('dxNoResult').hidden = !q || hits.length > 0;
       return hits;
