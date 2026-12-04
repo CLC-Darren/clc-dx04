@@ -142,9 +142,13 @@
     #dx-main { padding-top:30px; gap:18px; }
     .dx-top { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px; }
     .dx-top > #dx-swipe-zone { flex:1; min-width:0; }
-    #dx-date { margin:0; font-size:13px; font-weight:700; color:var(--muted); letter-spacing:.02em; line-height:normal; }
+    #dx-date { margin:0; display:flex; align-items:baseline; gap:10px; font-size:13px; font-weight:700; color:var(--muted); letter-spacing:.02em; line-height:normal; white-space:nowrap; overflow:hidden; }
+    #dx-date .desk-brand { color:#007E8A; font-weight:800; flex:none; }
+    .dark #dx-date .desk-brand { color:#00A3B4; }
+    #dx-date time { min-width:0; overflow:hidden; text-overflow:ellipsis; font-variant-numeric:tabular-nums; }
     #dx-greeting { margin:2px 0 0; font-size:var(--dx-greeting-size, clamp(24px, 6.6vw, 42px)); font-weight:800; letter-spacing:-.02em; line-height:1.15; color:var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-    #dxToolbar { margin:0; justify-content:flex-end; flex:none; line-height:normal; }
+    #dxToolbar { margin:0; justify-content:flex-end; flex:none; line-height:normal; max-width:100%; }
+    #dxToolbar .clc-tb-tabs > button { line-height:normal; }
     #dxToolbar .clc-tb-add { order:-1; }
     @media (max-width:639px) {
       #dx-main { padding-top:16px; gap:10px; }
@@ -725,7 +729,7 @@
 
     <div class="dx-top">
     <div id="dx-swipe-zone">
-      <p id="dx-date">&nbsp;</p>
+      <p id="dx-date"><span class="desk-brand">CLC Control Panel</span><time id="dxDateTime"></time></p>
       <h1 id="dx-greeting">Hello, DX04</h1>
       <script>
         // 依時段隨機挑一句問候語；{n} 換成登入者名字（未登入或「以未登入身份檢視」時顯示 DX04）。
@@ -794,10 +798,10 @@
             return n || 'DX04';
           }
           const el = document.getElementById('dx-greeting');
-          const dateEl = document.getElementById('dx-date');
+          const dateEl = document.getElementById('dxDateTime');
           function clock() {
             const now = new Date();
-            dateEl.textContent = now.toLocaleDateString('zh-TW', { month:'long', day:'numeric', weekday:'long' }) + ' ' + [now.getHours(), now.getMinutes(), now.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
+            dateEl.textContent = (now.getMonth()+1)+'/'+now.getDate()+'('+ '日一二三四五六'[now.getDay()]+')  '+[now.getHours(),now.getMinutes(),now.getSeconds()].map(n=>String(n).padStart(2,'0')).join(':');
           }
           clock(); setInterval(clock,1000);
           let curKey = '', curLine = '';
@@ -816,7 +820,7 @@
             if (!el) return;
             el.style.removeProperty('--dx-greeting-size');
             const available = el.clientWidth, required = el.scrollWidth;
-            if (available > 0 && required > available) el.style.setProperty('--dx-greeting-size', Math.max(14, parseFloat(getComputedStyle(el).fontSize) * (available - 1) / required) + 'px');
+            if (available > 0 && required > available) el.style.setProperty('--dx-greeting-size', Math.max(24, parseFloat(getComputedStyle(el).fontSize) * (available - 1) / required) + 'px');
           }
           if (el) new ResizeObserver(fitGreeting).observe(el.parentElement);
           greetMq.addEventListener('change', fitGreeting);
