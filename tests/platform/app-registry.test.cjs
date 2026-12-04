@@ -1,0 +1,7 @@
+const test=require('node:test'), assert=require('node:assert/strict');
+const p=require('../../shared/platform/app-registry.v1.js');
+test('same local ID in different sites or owner scopes remains distinct',()=>{assert.notEqual(p.appKey('dx','global','a'),p.appKey('lf','global','a'));assert.notEqual(p.appKey('lf','u1','a'),p.appKey('lf','u2','a'));});
+test('relative URLs resolve against owner, not recipient',()=>assert.equal(p.describe('lf','global',{id:'a',name:'Math',url:'learn-hannah/math/'}).url,'https://linfamily.pages.dev/learn-hannah/math/'));
+test('legacy objects are not mutated',()=>{const a=Object.freeze({id:'a',name:'App',url:'/app/',homeVisible:false,pos:7});p.describe('dx','global',a);assert.equal(a.homeVisible,false);assert.equal(a.pos,7);});
+test('reject unsafe links and invalid site',()=>{for(const url of ['javascript:alert(1)','data:text/html,x','//evil.example','https://user:pass@evil.example','https://example.com\\x'])assert.throws(()=>p.describe('dx','global',{id:'a',name:'App',url}));assert.throws(()=>p.appKey('other','global','a'));});
+test('pending publication is never visible; active publication is destination-specific',()=>{const a=p.describe('ya','global',{id:'a',name:'App',url:'/app/'}),r=p.publication(a,'sr');assert.equal(p.visible(r,'sr'),false);assert.equal(p.visible({...r,status:'active'},'sr'),true);assert.equal(p.visible({...r,status:'active'},'lf'),false);assert.equal(p.visible({...r,status:'revoked'},'sr'),false);assert.throws(()=>p.publication(a,'ya'));});

@@ -1,0 +1,17 @@
+name: Platform registry contract
+on:
+  pull_request:
+    paths: ['shared/platform/**', 'tests/platform/**', '.github/workflows/platform-test.yml']
+  push:
+    branches: [main]
+    paths: ['shared/platform/**', 'tests/platform/**', '.github/workflows/platform-test.yml']
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node --test tests/platform/app-registry.test.cjs
