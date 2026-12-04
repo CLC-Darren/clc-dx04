@@ -2,6 +2,9 @@
 (() => {
  const endpoint=()=>window.CLC_QUICK_DROP_ENDPOINT || 'https://quick-drop.darren710404.workers.dev';
  let dialog, activeUser, busy=false, controller, adapter;
+ const tiles=new Set(); let feedbackTimer;
+ function feedback(state,label='',pct=0){clearTimeout(feedbackTimer);for(const t of tiles){if(!t.isConnected){tiles.delete(t);continue;}t.dataset.qdState=state;const s=t.querySelector('.qd-tile-status');if(s)s.textContent=label;const bar=t.querySelector('.qd-tile-bar');if(bar)bar.style.width=pct+'%';}if(state==='done')feedbackTimer=setTimeout(()=>feedback('idle'),3500);}
+ function init(options){const user=options?.getUser?.();if(!user||!['lf','dx'].includes(options.site))return false;if(busy)return adapter?.site===options.site&&activeUser===user.uid;adapter=options;activeUser=user.uid;controller=new AbortController();if(!dialog)mount();return true;}
  const tickets=new Map();
  const fmt=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
  function button(label,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;}
@@ -29,7 +32,7 @@
   q('choose').onclick=()=>q('input').click();q('input').onchange=()=>{const files=[...q('input').files];q('input').value='';void upload(files);};
   const drop=dialog.querySelector('.qd-drop');drop.ondragover=e=>e.preventDefault();drop.ondrop=e=>{e.preventDefault();if(!q('choose').disabled)void upload([...e.dataTransfer.files]);};
   q('refresh').onclick=()=>void refresh();q('close').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{controller?.abort();tickets.clear();q('list').replaceChildren();q('choose').disabled=true;});
+  dialog.addEventListener('close',()=>{if(!busy)controller?.abort();tickets.clear();q('list').replaceChildren();q('choose').disabled=true;});
  }
  const q=k=>dialog.querySelector('[data-q="'+k+'"]');
  const status=t=>q('status').textContent=t;
@@ -49,7 +52,7 @@
     row.addEventListener('pointerenter',()=>{const t=tickets.get(f.id);if(!t||Date.now()-t.at>60000)void prepare();});
     row.addEventListener('dragstart',e=>{const t=tickets.get(f.id);if(!t||Date.now()-t.at>90000){e.preventDefault();void prepare();status('正在準備拖曳下載，請再拖一次或點擊下載');return;}e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('DownloadURL','application/octet-stream:'+f.name.replace(/[:\r\n]/g,'_')+':'+endpoint().replace(/\/$/,'')+'/download/'+t.ticket);});
     const dl=button('下載',async()=>{try{const d=await api('/ticket/'+f.id,'POST');const a=document.createElement('a');a.href=endpoint().replace(/\/$/,'')+'/download/'+d.ticket;a.referrerPolicy='no-referrer';a.click();}catch(e){status(e.message);}});
-    row.append(name,dl);
+    const icon=document.createElement('span');icon.className='qd-file-icon';const ext=f.name.split('.').pop().toLowerCase();const image=['jpg','jpeg','png','webp','gif','avif'].includes(ext);icon.textContent=image?'▧':({pdf:'PDF',doc:'W',docx:'W',xls:'X',xlsx:'X',ppt:'P',pptx:'P',zip:'ZIP',mp4:'▶',mp3:'♫'}[ext]||'FILE');icon.style.cssText='flex:0 0 38px;text-align:center;font-size:11px;font-weight:700;color:var(--teal,#548e80);border:1px solid currentColor;border-radius:6px;padding:8px 2px';row.append(icon,name,dl);if(image&&f.size<=25*1024*1024){const preview=button('預覽',async()=>{try{const d=await api('/ticket/'+f.id,'POST');const res=await fetch(endpoint()+'/download/'+d.ticket,{cache:'no-store'});if(!res.ok)throw Error('圖片讀取失敗');const blob=await res.blob();const url=URL.createObjectURL(blob);const view=document.createElement('dialog');const img=document.createElement('img');img.src=url;img.alt=f.name;img.style.cssText='max-width:85vw;max-height:75dvh;object-fit:contain;display:block';view.append(img,button('關閉',()=>view.close()));view.addEventListener('close',()=>{URL.revokeObjectURL(url);view.remove();});document.body.append(view);view.showModal();}catch(e){status(e.message);}});row.append(preview);}
     if(d.write)row.append(button('刪除',async()=>{if(!confirm('確定刪除 '+f.name+'？'))return;try{await api('/delete/'+f.id,'DELETE');await refresh();}catch(e){status(e.message);}}));
     q('list').append(row);
    }
@@ -57,22 +60,23 @@
   }catch(e){if(dialog.open)status(e.message);}
  }
  async function upload(files){
-  if(busy||!dialog.open||q('choose').disabled)return;
-  busy=true;q('choose').disabled=true;q('progress').hidden=false;
+  if(busy||!files.length)return;
+  busy=true;q('choose').disabled=true;q('progress').hidden=false;feedback('upload','準備上傳',0);let completed=0,failed=false;
   try{
    for(const f of files){
     let id;
     try{
-     status('上傳：'+f.name);q('progress').value=0;
+     status('上傳：'+f.name);q('progress').value=0;feedback('upload','上傳中 0%',0);
      const d=await api('/start','POST',{name:f.name,size:f.size});id=d.id;
      for(let offset=0,n=1;offset<f.size;offset+=d.partSize,n++){
       const part=f.slice(offset,offset+d.partSize);
-      await api('/part/'+id+'/'+n,'PUT',part);q('progress').value=Math.min(100,(offset+part.size)/f.size*100);
+      await api('/part/'+id+'/'+n,'PUT',part);q('progress').value=Math.min(99,(offset+part.size)/f.size*100);feedback('upload','上傳中 '+Math.floor(q('progress').value)+'%',q('progress').value);
      }
-     await api('/finish/'+id,'POST');status('已上傳：'+f.name);
-    }catch(e){if(id&&dialog.open)try{await api('/delete/'+id,'DELETE');}catch(_){}if(dialog.open)status(e.message);break;}
+     await api('/finish/'+id,'POST');status('已上傳：'+f.name);completed++;
+    }catch(e){failed=true;if(id)try{await api('/delete/'+id,'DELETE');}catch(_){}status(e.message);feedback('error',e.message);break;}
    }
-  }finally{busy=false;q('progress').hidden=true;if(dialog.open)await refresh();}
+  }finally{busy=false;q('progress').hidden=true;if(!failed)feedback('done','✓ 已上傳 '+completed+' 個檔案',100);if(dialog.open)await refresh();}
  }
- window.CLCQuickDrop={bindTile(tile,options){if(!tile||tile.dataset.qdBound)return;tile.dataset.qdBound='1';tile.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();e.dataTransfer.dropEffect='copy';tile.style.outline='2px dashed #568e80';}});tile.addEventListener('dragleave',()=>{tile.style.outline='';});tile.addEventListener('drop',async e=>{e.preventDefault();tile.style.outline='';const files=[...e.dataTransfer.files];if(!files.length||busy)return;window.CLCQuickDrop.open(options);if(!dialog?.open)return;await refresh();if(!q('choose').disabled)await upload(files);});},open(options){const user=options?.getUser?.();if(!user||!['lf','dx'].includes(options.site))return;adapter=options;if(!dialog)mount();if(dialog.open||busy)return;activeUser=user.uid;controller=new AbortController();status('');q('choose').disabled=true;dialog.showModal();void refresh();},close(){if(dialog?.open)dialog.close();}};
+ const style=document.createElement('style');style.textContent='.qd-tile{position:relative;display:flex!important;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;padding:7px;border-radius:16px;background:var(--surface,rgba(127,160,150,.12));color:var(--text,CanvasText);overflow:hidden;cursor:pointer}.qd-tile-art{width:43%;height:85%;display:block;object-fit:contain;pointer-events:none}.qd-tile-right{width:54%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0}.qd-tile-title{font-size:clamp(12px,2.4vw,19px);font-weight:700;line-height:1.1;white-space:nowrap}.qd-tile-zone{position:relative;width:95%;min-height:28px;border:1.5px dashed currentColor;border-radius:8px;display:grid;place-items:center;opacity:.8;font-size:11px;overflow:hidden}.qd-tile-status{z-index:1;text-align:center;overflow-wrap:anywhere;padding:4px}.qd-tile-bar{position:absolute;left:0;bottom:0;height:3px;background:#58b99a;width:0;transition:width .2s}.qd-tile[data-qd-state=hover] .qd-tile-zone,.qd-tile[data-qd-state=upload] .qd-tile-zone{color:#52a78e;border-color:#52a78e}.qd-tile[data-qd-state=upload] .qd-tile-art{animation:qd-pulse 1.2s ease-in-out infinite}.qd-tile[data-qd-state=done] .qd-tile-zone{color:#3c9b70;border-style:solid}.qd-tile[data-qd-state=error] .qd-tile-zone{color:#d56c65}.qd-tile[data-qd-state=idle] .qd-tile-status:empty:after{content:"Drop here"}.grid-stack-item:has(.qd-tile)>.ui-resizable-se{right:9px!important;bottom:9px!important}.grid-stack-item:has(.qd-tile)>.ui-resizable-se:after{content:"";position:absolute;right:5px;bottom:5px;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;opacity:.65}@keyframes qd-pulse{50%{transform:translateX(3px);opacity:.7}}@media(prefers-reduced-motion:reduce){.qd-tile-art{animation:none!important}}';document.head.append(style);
+ window.CLCQuickDrop={bindTile(tile,options){if(!tile||tile.dataset.qdBound)return;tile.dataset.qdBound='1';tile.classList.add('qd-tile');tile.dataset.qdState='idle';tile.replaceChildren();const img=document.createElement('img');img.className='qd-tile-art';img.src='https://clc-dx04.pages.dev/shared/widgets/quick-drop/icon.v2.svg';img.alt='';img.draggable=false;const right=document.createElement('div');right.className='qd-tile-right';right.innerHTML='<span class="qd-tile-title">Quick Drop</span><span class="qd-tile-zone"><span class="qd-tile-status" role="status" aria-live="polite"></span><span class="qd-tile-bar"></span></span>';tile.append(img,right);tiles.add(tile);tile.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files')){e.preventDefault();e.dataTransfer.dropEffect=busy?'none':'copy';if(!busy)tile.dataset.qdState='hover';}});tile.addEventListener('dragleave',e=>{if(!tile.contains(e.relatedTarget)&&!busy&&tile.dataset.qdState==='hover')tile.dataset.qdState='idle';});tile.addEventListener('drop',e=>{e.preventDefault();e.stopPropagation();const files=[...e.dataTransfer.files];if(!files.length||busy)return;if(!init(options)){feedback('error','請先登入');return;}void upload(files);});},open(options){if(!init(options)||dialog.open)return;status('');q('choose').disabled=true;dialog.showModal();void refresh();},close(){if(dialog?.open)dialog.close();if(busy&&!adapter?.getUser())controller?.abort();}};
 })();
