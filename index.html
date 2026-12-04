@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/shared/desktop/dashboard-todos.v1.css?v=1">
   <script src="/shared/desktop/dashboard-todos.v1.js?v=1"></script>
   <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
-  <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=1"></script>
+  <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=2"></script>
   <script src="/shared/upload/clc-icon-upload.v1.js?v=1"></script>
   <script src="/shared/dialog/dialog-keyboard.v1.js?v=2"></script><!-- 對話框避開鍵盤（平板） -->
   <meta charset="UTF-8">
@@ -902,22 +902,29 @@
     });
     const desk = kit.desk;
     window.dxDesk = desk;
+    const utilityRoot=$id('dxUtility');
+    const utilityKey=mode=>'dx_utility_layout_'+mode;
+    const utilityDesk=window.clcDesktop(utilityRoot,{
+      cols:{desktop:16,phone:4},cell:{desktop:104,phone:88},ratio:1.3,margin:{desktop:11,phone:8},waitLayout:true,
+      canEdit:isAdmin,menu:({id})=>id?[{label:'開啟',run:()=>window.CLCQuickDrop?.open({site:'dx',getUser:()=>window.isSuperuser?window.auth?.currentUser:null})}]:[{label:'往上整理',run:()=>utilityDesk.compact()}],
+      saveLayout:(mode,map)=>{if(!isAdmin())return;try{localStorage.setItem(utilityKey(mode),JSON.stringify(map));}catch(_){}}
+    });
+    for(const mode of ['desktop','phone']){let saved=null;try{saved=JSON.parse(localStorage.getItem(utilityKey(mode))||'null');}catch(_){}utilityDesk.setLayout(mode,saved);}
     function mountQuickDrop() {
-      if (!window.isSuperuser || !window.auth?.currentUser) { $id('dxUtility').querySelector('#system-quick-drop')?.remove(); window.CLCQuickDrop?.close(); return; }
-      if ($id('system-quick-drop')) return;
-      const tile = document.createElement('button'); tile.id='system-quick-drop'; tile.type='button'; tile.className='dk-handle'; tile.setAttribute('aria-label','Quick Drop'); tile.style.cssText='width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer';
-      const img=document.createElement('img');img.src='/shared/widgets/quick-drop/icon.v1.svg';img.alt='Quick Drop';img.draggable=false;img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:16px';tile.append(img);
+      if (!window.isSuperuser || !window.auth?.currentUser) { utilityDesk.drop('system-quick-drop'); window.CLCQuickDrop?.close(); return; }
+      if (utilityDesk.has('system-quick-drop')) return;
+      const tile=document.createElement('div');tile.className='dk-handle';tile.tabIndex=0;tile.setAttribute('role','button');tile.setAttribute('aria-label','Quick Drop');
       const qdOptions={site:'dx',getUser:()=>window.isSuperuser?window.auth?.currentUser:null};
       tile.onclick=()=>window.CLCQuickDrop?.open(qdOptions);
+      tile.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();window.CLCQuickDrop?.open(qdOptions);}};
       window.CLCQuickDrop?.bindTile(tile,qdOptions);
-      tile.style.width='min(100%,219px)'; tile.style.aspectRatio='2.6 / 1'; tile.style.height='auto'; tile.style.display='block';
-      $id('dxUtility').append(tile);
+      utilityDesk.put('system-quick-drop',tile,{type:'card',w:2,h:1,minW:2,minH:1});
     }
     window.addEventListener('clc-admin-changed',mountQuickDrop);
 
     // 排列存檔、本機快取、補傳、雲端同步都在共用 desk-cards（同 LF）。
 
-    // 工具列：Home / Utility（Utility 先空白）
+    // 工具列：Home / Utility（Utility 共用桌面引擎）
     tb = window.clcToolbar($id('dxToolbar'), {
       tabs: [{ id: 'home', label: 'Home' }, { id: 'utility', label: 'Utility' }],
       active: 'home', placeholder: '搜尋 App 或卡片內容…', searchHost: $id('dxSearchHost'),
@@ -926,6 +933,7 @@
         $id('dxUtility').hidden = t !== 'utility';
         if (t !== 'utility') window.CLCQuickDrop?.close();
         if (t === 'home') requestAnimationFrame(() => desk.relayout());
+        if (t === 'utility') requestAnimationFrame(() => utilityDesk.relayout());
       },
       addItems: t => t === 'home' ? kit.addItems(null) : [],
       onSearch: () => runSearch(),
