@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '17';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '18';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -191,6 +191,8 @@
   function create(o) {
     var key = o.key || 'clc_assist';
     var DEF_EDGE = o.side === 'right' ? 'right' : 'left';
+    var hoverMode = /^\/lf(?:\/|$)/.test(location.pathname) || location.hostname === 'linfamily.pages.dev';
+    var hoverTimer = null, hoverOpened = false;
     var items = [], active = false, hidden = false, isOpen = false, nodes = [];
     var sb = safeBottom();
     function defBottom() { var b = o.bottom; return b == null ? 130 + sb : typeof b === 'function' ? b() : b; }   // 130：展開的弧形整條放得下，最下面那顆不會貼底
@@ -265,12 +267,18 @@
         b.style.top = (y - 22) + 'px';
         if (c.side === 'left') b.style.left = (x - B / 2) + 'px'; else b.style.right = (innerWidth - x - B / 2) + 'px';
         b.style.setProperty('--rot', (-dir * 55) + 'deg');   // 繞著頭像中心從上面沿弧線滑下來
-        b.style.transitionDelay = ((n - 1 - i) * 45) + 'ms';   // 由上往下依序
+        if (hoverMode) {
+          b.style.transform = 'translate(' + (c.x - x) + 'px,' + (c.y - y) + 'px) scale(.65)';
+          b.style.transition = 'transform .32s cubic-bezier(.22,1,.36,1),opacity .24s ease';
+          b.style.transitionDelay = '85ms';
+          b.addEventListener('pointerenter', cancelHoverClose);
+          b.addEventListener('pointerleave', scheduleHoverClose);
+        } else b.style.transitionDelay = ((n - 1 - i) * 45) + 'ms';   // 由上往下依序
         b.addEventListener('click', function () { close(); if (it.onSelect) it.onSelect(); });
         document.body.appendChild(b); nodes.push(b);
         b.style.transformOrigin = (c.x - b.offsetLeft) + 'px ' + (c.y - b.offsetTop) + 'px';   // offset＝未旋轉前的位置
       });
-      requestAnimationFrame(function () { requestAnimationFrame(function () { nodes.forEach(function (n) { n.classList.add('cab-in'); }); }); });
+      requestAnimationFrame(function () { requestAnimationFrame(function () { nodes.forEach(function (n) { n.classList.add('cab-in'); if (hoverMode) n.style.transform = 'none'; }); }); });
     }
     function open(focusFirst) {
       if (isOpen || main.hidden) return;
@@ -280,17 +288,41 @@
       if (focusFirst && nodes.length) nodes[nodes.length - 1].focus();
     }
     function close() {
+      cancelHoverClose(); hoverOpened = false;
       if (!isOpen) return;
       var had = nodes.indexOf(document.activeElement) >= 0;
       isOpen = false; main.classList.remove('cab-open'); main.setAttribute('aria-expanded', 'false');
-      clear(); render();
+      if (hoverMode && nodes.length) {
+        var outgoing = nodes; nodes = [];
+        outgoing.forEach(function (n) {
+          n.style.pointerEvents = 'none'; n.tabIndex = -1; n.style.transitionDelay = '0ms';
+          n.style.transform = 'scale(.75)'; n.classList.remove('cab-in');
+        });
+        setTimeout(function () { outgoing.forEach(function (n) { n.remove(); }); }, 260);
+      } else clear();
+      render();
       if (had) main.focus();
     }
     function activate(kb) {
       var c = choices();
       if (isOpen) close(); else open(kb);
     }
-    main.addEventListener('mouseenter', function () { if (!isOpen && !lifted) eve.emote('happy', 1300); });
+    function cancelHoverClose() { clearTimeout(hoverTimer); hoverTimer = null; }
+    function scheduleHoverClose(e) {
+      if (!hoverMode || !hoverOpened || (e && e.pointerType !== 'mouse')) return;
+      cancelHoverClose();
+      hoverTimer = setTimeout(function () {
+        if (hold || lifted) return;
+        if (!main.matches(':hover') && !nodes.some(function (n) { return n.matches(':hover'); })) close();
+      }, 280);
+    }
+    main.addEventListener('pointerenter', function (e) {
+      if (e.pointerType !== 'mouse' || lifted || hold || ctx) return;
+      cancelHoverClose();
+      if (!isOpen && hoverMode) { hoverOpened = true; open(false); }
+      else if (!isOpen) eve.emote('happy', 1300);
+    });
+    main.addEventListener('pointerleave', scheduleHoverClose);
     // ---------- 拖曳：手機按住 0.3 秒、電腦直接拖 ----------
     var hold = null, lifted = false, moved = false, ptype = '', sx = 0, sy = 0, dx = 0, dy = 0, dragged = false, near = false;
     // 小選單：只有「回到預設位置」
@@ -354,7 +386,7 @@
     main.addEventListener('pointerup', drop);
     main.addEventListener('pointercancel', drop);
     main.addEventListener('contextmenu', function (e) { e.preventDefault(); if (ptype !== 'touch' && ptype !== 'pen') showCtx(); });   // 電腦右鍵
-    main.addEventListener('click', function (e) { if (dragged) { dragged = false; return; } activate(e.detail === 0); });
+    main.addEventListener('click', function (e) { if (dragged) { dragged = false; return; } if (hoverMode && ptype === 'mouse' && hoverOpened && e.detail !== 0) return; activate(e.detail === 0); });
 
     // 點外面就收起（不擋住被點的東西）；Esc 收起；方向鍵在選項間移動
     document.addEventListener('pointerdown', function (e) {
