@@ -162,12 +162,6 @@
     #dxSearchHost .clc-tb-search { margin:0; }
     #dxHome[hidden], #dxUtility[hidden], #dxCabinet[hidden] { display:none; }
     #dxCabinetList { display:grid; gap:8px; margin-top:12px; }
-    .dx-cab-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; border-radius:14px; background:var(--btn); }
-    .dx-cab-row .dx-app { flex:1 1 120px; width:auto; flex-direction:row; text-align:left; min-width:0; }
-    .dx-cab-row .app-tile { width:40px; height:40px; flex:none; }
-    .dx-cab-row button { padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px; }
-    .dx-cab-row button:disabled { opacity:.65; }
-    .dx-cab-row button[data-danger] { color:#dc2626; }
     #dxUtility { min-height:40vh; }
     #dxDesk { --dk-top:300px; margin:0 -11px; }
     @media (max-width:699px) { #dxDesk { margin:0 -8px; } }
@@ -176,6 +170,15 @@
     .dx-app:hover .app-tile { transform:scale(1.05); }
     .dx-name { font-size:12.5px; font-weight:700; line-height:1.25; text-align:center; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } /* 名稱一行，太長顯示「…」（同 iPhone、Android） */
     @media (min-width:640px) { .dx-name { font-size:13.5px; } }
+    /* Cabinet uses LF-sized list icons, not the Home tile's width:100%. Keep scoped after Home rules. */
+    #dxCabinetNote { font-size:13px; line-height:1.5; color:var(--muted); }
+    #dxCabinetList .dx-cab-row { display:flex; flex-wrap:nowrap; align-items:center; gap:12px; padding:8px 12px; border-radius:14px; background:var(--btn); min-width:0; }
+    #dxCabinetList .dx-cab-row > .dx-app { flex:1 1 0; width:auto; min-width:0; flex-direction:row; align-items:center; gap:12px; overflow:hidden; text-align:left; }
+    #dxCabinetList .dx-cab-row .app-tile { display:block; flex:0 0 40px; width:40px; height:40px; min-width:40px; max-width:40px; aspect-ratio:1; overflow:hidden; }
+    #dxCabinetList .dx-cab-row .dx-name { flex:1 1 auto; min-width:0; font-size:16px; font-weight:700; text-align:left; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #dxCabinetList .dx-cab-row > button { flex:none; border:0; border-radius:9999px; padding:6px 14px; font-size:13px; font-weight:700; line-height:1.5; white-space:nowrap; background:var(--pine); color:#fff; }
+    #dxCabinetList .dx-cab-row > button:disabled { background:var(--btn); color:var(--muted); opacity:.7; cursor:default; }
+    @media (max-width:430px) { #dxCabinetList .dx-cab-row, #dxCabinetList .dx-cab-row > .dx-app { gap:8px; } #dxCabinetList .dx-cab-row > button { padding:6px 10px; } }
     .dk-root .dk-card > .grid-stack-item-content { overflow:hidden; }
     .todo-area-drop { outline:2px solid #00a3b4 !important; outline-offset:2px; }
     .todo-drop-before { box-shadow: inset 0 2px #00a3b4; }
