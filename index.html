@@ -139,7 +139,14 @@
     :root { --pine:#007E8A; --text:#0f172a; --muted:#64748b; --bg:#fff; --btn:rgba(15,23,42,.05); --border:rgba(15,23,42,.12); }
     .dark { --text:#f1f5f9; --muted:#8A92A6; --bg:#161924; --btn:rgba(255,255,255,.06); --border:rgba(255,255,255,.12); }
     /* LF desktop heading geometry; DX keeps its own header and theme. */
-    #dx-main { padding-top:30px; gap:18px; }
+    /* Phase 3A: LF visual baseline, scoped to the desktop. Keep root rem sizes for header and existing dialogs. */
+    @font-face { font-family:"CLC Arial"; src:local("Arial"),local("ArialMT"); font-weight:100 549; }
+    @font-face { font-family:"CLC Arial"; src:local("Arial Bold"),local("Arial-BoldMT"); font-weight:550 1000; }
+    #dx-main { padding-top:30px; gap:18px; font-family:"CLC Arial", Arial, "Microsoft JhengHei", "微軟正黑體", "PingFang TC", "Noto Sans TC", sans-serif; font-size:16px; }
+    #dx-main .todo-title, #dx-main .todo-edit { font-size:16px; }
+    #dx-main .todo-meta { font-size:13px; }
+    #dx-main .todo-group { font-size:12px; }
+    #dx-main .todo-empty { font-size:14px; }
     .dx-top { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px; }
     .dx-top > #dx-swipe-zone { flex:1; min-width:0; }
     #dx-date { margin:0; display:flex; align-items:baseline; gap:10px; font-size:13px; font-weight:700; color:var(--muted); letter-spacing:.02em; line-height:normal; white-space:nowrap; overflow:hidden; }
