@@ -12,7 +12,7 @@ const html = `<!doctype html><html><head><link rel="stylesheet" href="file://${C
 <script src="file://${ENGINE}"></script><script>
 window.saved = [];
 window.desk = clcDesktop(document.getElementById('d'), { cols: { desktop: 16, phone: 4 }, cell: { desktop: 104, phone: 88 }, ratio: 1.3, waitLayout: true,
-  saveLayout: (m, map) => { saved.push(JSON.parse(JSON.stringify(map))); } });
+  saveLayout: (m, map) => { saved.push({mode:m, map:JSON.parse(JSON.stringify(map))}); } });
 for (let i = 0; i < 5; i++) { const e = document.createElement('div'); e.textContent = 'a' + i; desk.put('a' + i, e, { type: 'app' }); }
 const c = document.createElement('div'); c.className = 'c'; c.textContent = 'CARD'; desk.put('card', c, { type: 'card', w: 4, h: 3 });
 desk.setLayout('desktop', null); desk.setLayout('phone', null);
@@ -42,6 +42,16 @@ desk.setLayout('desktop', null); desk.setLayout('phone', null);
   await size(1060); check('回到窄視窗：還是窄視窗自己的排列', await pos() === narrow);
   await size(1900); check('再到寬視窗：還是寬視窗自己的排列', await pos() === wide);
   await size(1500); check('中間寬度沒調整過：借比它窄的那份', await pos() === narrow);
+  // Pending desktop writes must be flushed before crossing the phone breakpoint.
+  await size(1060);
+  await p.evaluate(() => { saved.length = 0; desk.compact(); });
+  await p.setViewportSize({ width: 390, height: 900 });
+  await p.waitForTimeout(800);
+  const transition = await p.evaluate(() => saved);
+  check('切換手機前，尚未存檔的電腦排列仍寫入 desktop', transition.length > 0 && transition[0].mode === 'desktop');
+  check('手機模式存檔沒有超出手機欄數的座標', transition.filter(s=>s.mode==='phone').every(s=>Object.entries(s.map).filter(([k])=>!k.startsWith('__')).every(([,v])=>v.x+v.w<=4)));
+  await size(1060);
+  check('切回電腦模式', await p.evaluate(() => desk.mode()) === 'desktop');
   check('沒有程式錯誤', !errs.length); errs.forEach(e => console.log('  ' + e));
   await b.close();
   if (fails.length) { console.error(fails.length + ' 項失敗'); process.exit(1); }
