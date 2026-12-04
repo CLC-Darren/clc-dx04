@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=1">
   <script src="/shared/desktop/desktop.v1.js?v=37"></script>
   <script src="/shared/desktop/app-entries.v1.js?v=10"></script>
+  <script src="/shared/desktop/app-cabinet.v1.js?v=1"></script>
   <script src="/shared/toolbar/toolbar.v1.js?v=1"></script>
   <script src="/reorder.js?v=shared-todo-4"></script>
   <link rel="stylesheet" href="/shared/desktop/dashboard-todos.v1.css?v=1">
@@ -149,7 +150,14 @@
     #dxSearchHost:has(> [hidden]:only-child) { display:none; } /* 搜尋收起時不佔一格間距 */
     @media (min-width:1024px) { #dxHome { margin-top:-8px; } } /* 工具列到 App 跟 LF 一樣 24px */
     #dxSearchHost .clc-tb-search { margin:0; }
-    #dxHome[hidden], #dxUtility[hidden] { display:none; }
+    #dxHome[hidden], #dxUtility[hidden], #dxCabinet[hidden] { display:none; }
+    #dxCabinetList { display:grid; gap:8px; margin-top:12px; }
+    .dx-cab-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 12px; border-radius:14px; background:var(--btn); }
+    .dx-cab-row .dx-app { flex:1 1 120px; width:auto; flex-direction:row; text-align:left; min-width:0; }
+    .dx-cab-row .app-tile { width:40px; height:40px; flex:none; }
+    .dx-cab-row button { padding:8px; border:1px solid var(--border); border-radius:8px; font-size:13px; }
+    .dx-cab-row button:disabled { opacity:.65; }
+    .dx-cab-row button[data-danger] { color:#dc2626; }
     #dxUtility { min-height:40vh; }
     #dxDesk { --dk-top:300px; margin:0 -11px; }
     @media (max-width:699px) { #dxDesk { margin:0 -8px; } }
@@ -826,7 +834,8 @@
       <div id="dxDesk" aria-label="主畫面"></div>
     </section>
     <!-- Utility：先空白 -->
-    <section id="dxUtility" aria-label="Utility" hidden></section>
+    <section id="dxUtility" aria-label="Utilities" hidden></section>
+    <section id="dxCabinet" aria-label="Apps" hidden><p id="dxCabinetNote" class="text-sm"></p><div id="dxCabinetList"></div></section>
   </main>
 
   <!-- 新增／編輯 App（同 LinFamily）：網址 → 名稱 → 圖示（僅 Superuser） -->
@@ -926,18 +935,21 @@
 
     // 工具列：Home / Utility（Utility 共用桌面引擎）
     tb = window.clcToolbar($id('dxToolbar'), {
-      tabs: [{ id: 'home', label: 'Home' }, { id: 'utility', label: 'Utility' }],
+      tabs: [{ id: 'home', label: 'Home' }, { id: 'utility', label: 'Utilities' }, { id: 'all', label: 'Apps' }],
       active: 'home', placeholder: '搜尋 App 或卡片內容…', searchHost: $id('dxSearchHost'),
       onTab: t => {
         $id('dxHome').hidden = t !== 'home';
         $id('dxUtility').hidden = t !== 'utility';
+        $id('dxCabinet').hidden = t !== 'all';
+        if (t === 'all') { desk.closeMenu(); appApi.renderCabinet?.(); }
         if (t !== 'utility') window.CLCQuickDrop?.close();
         if (t === 'home') requestAnimationFrame(() => desk.relayout());
         if (t === 'utility') requestAnimationFrame(() => utilityDesk.relayout());
       },
-      addItems: t => t === 'home' ? kit.addItems(null) : [],
+      addItems: t => t === 'home' ? kit.addItems(null) : t === 'all' && isAdmin() ? [{label:'新增 APP', run:()=>appApi.openCabinetAdd?.()}] : [],
       onSearch: () => runSearch(),
       onEnter: () => {
+        if (tb.tab() === 'all') { $id('dxCabinetList').querySelector('a[href]')?.click(); return; }
         const id = runSearch().find(x => !kit.isCard(x));
         const a = id && desk.element(id)?.querySelector('a[href]');
         if (a) a.click();
@@ -945,7 +957,8 @@
     });
     function runSearch() {
       const q = tb.value();
-      if (q && tb.tab() !== 'home') tb.setTab('home');
+      if (tb.tab() === 'all') { appApi.renderCabinet?.(); return []; }
+      if (q && tb.tab() !== 'home') tb.setTab('home', true);
       const hits = desk.search(q);
       $id('dxNoResult').hidden = !q || hits.length > 0;
       return hits;
@@ -1204,11 +1217,29 @@
         a.append(icon, name);
         return window.clcAppEntries?.mount(a, rows, app.name) || a;
       }
-      let addPos = null, shown = new Set();
+      let addPos = null, shown = new Set(), cabinetOnly = false;
+      const cabinet = window.clcAppCabinet;
+      function renderCabinet() {
+        if (tb.tab() !== 'all') return;
+        const box = find('dxCabinetList'); box.replaceChildren();
+        find('dxCabinetNote').textContent = isAdmin() ? 'App 櫃的全部 App。從 Home 移除後仍可加回；永久刪除請在此操作。' : '僅供管理員使用。';
+        if (!isAdmin()) return;
+        for (const a of apps.filter(a=>cabinet.matches(a,tb.value()))) {
+          const row=document.createElement('div'); row.className='dx-cab-row';
+          row.append(renderTile(a));
+          const button=(label,run,disabled=false,danger=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=disabled;if(danger)b.dataset.danger='';b.onclick=async()=>{if(!isAdmin())return;b.disabled=true;try{await run();}catch(err){alert(errorText(err));}finally{if(b.isConnected)b.disabled=disabled;}};row.append(b);};
+          button(a.homeVisible===false?'＋ 加到主畫面':'已在主畫面',()=>persist(cabinet.setHome(apps,a.id,true)),a.homeVisible!==false);
+          button('編輯',()=>openEdit(a.id));
+          button('刪除',async()=>{if(confirm('確認從 App 櫃永久刪除「'+a.name+'」？'))await persist(apps.filter(x=>x.id!==a.id));},false,true);
+          box.append(row);
+        }
+      }
       function render() {
-        const keep = new Set(apps.map(a => a.id));
+        const visible = cabinet.home(apps);
+        const keep = new Set(visible.map(a => a.id));
         shown.forEach(id => { if (!keep.has(id)) desk.drop(id); });
-        apps.forEach(app => desk.put(app.id, renderTile(app), { type: 'app', searchText: () => app.name + ' ' + (app.url || '') }));
+        visible.forEach(app => desk.put(app.id, renderTile(app), { type: 'app', searchText: () => app.name + ' ' + (app.url || '') }));
+        renderCabinet();
         shown = keep;
         tb.refresh();
         window.dxRefreshSearch();
@@ -1218,6 +1249,7 @@
 
       // ---------- 儲存 ----------
       async function persist(next) {
+        if (!isAdmin()) throw new Error('權限不足');
         if (!window.db || !window.firebase) throw new Error('資料庫尚未載入');
         const ref = window.db.collection('dx04_settings').doc('apps');
         const base = fingerprint(apps);
@@ -1248,7 +1280,7 @@
       async function removeApp(id) {
         const app = apps.find(a => a.id === id);
         if (!app) return; // 已在刪除確認框確認過
-        try { await persist(withPos().filter(a => a.id !== id)); }
+        try { await persist(cabinet.setHome(withPos(),id,false)); }
         catch (err) { console.warn('分站移除失敗', err); alert(errorText(err)); }
       }
       async function siteInfo(url, fresh = false) {
@@ -1296,10 +1328,13 @@
       function openAdd(cell) {
         if (!isAdmin() || dialog.open) return;
         if (apps.length >= MAX_APPS) return alert('最多 ' + MAX_APPS + ' 個 App。');
+        cabinetOnly = false;
         if (cell) desk.placeNext(cell);
         openEdit(null);
       }
+      function openCabinetAdd() { if (!isAdmin() || dialog.open) return; cabinetOnly=true; openEdit(null); }
       dialog.addEventListener('close', () => {
+        cabinetOnly=false;
         clearTimeout(fetchTimer);
         fetchSeq++;
         dialog.classList.remove('is-slot-anchored');
@@ -1313,7 +1348,7 @@
         if (id && !app) return;
         editingId = app ? app.id : null;
         if (app) addPos = null;
-        find('appTitle').textContent = app ? '編輯 App' : '新增 App';
+        find('appTitle').textContent = app ? '編輯 App' : cabinetOnly ? '新增 App 到 App 櫃' : '新增 App';
         fUrl.value = app ? (app.site ? hrefFor(app) : app.url) : '';
         fUrl.readOnly = !!(app && app.site);
         modeField?.parentElement.remove();
@@ -1396,6 +1431,7 @@
           });
         } else {
           const item = Object.assign({ id: 'app_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, patch);
+          if (cabinetOnly) item.homeVisible=false;
           if (Number.isInteger(addPos) && !base.some(a => a.pos === addPos)) item.pos = addPos;
           next = base.concat(item);
         }
@@ -1435,7 +1471,7 @@
         window.clcAppEntries?.edit(app, originalUrl, value => safeUrl(value) || normalizeInputUrl(value),
           menu => persist(apps.map(item => item.id === id ? { ...item, menu } : item)));
       }
-      Object.assign(appApi, { openAdd, openEdit, openEntries, remove: removeApp, name: id => apps.find(a => a.id === id)?.name || '' });
+      Object.assign(appApi, { openAdd, openCabinetAdd, renderCabinet, openEdit, openEntries, remove: removeApp, name: id => apps.find(a => a.id === id)?.name || '' });
     }
     // 登入狀態（header.js 的 Firebase auth）
     start(window.auth?.currentUser); mountQuickDrop();
