@@ -1,10 +1,10 @@
 name: 共用桌面測試
 on:
   pull_request:
-    paths: ['shared/desktop/**']
+    paths: ['shared/desktop/**', 'index.html', '.github/workflows/desktop-test.yml']
   push:
     branches: [main]
-    paths: ['shared/desktop/**']
+    paths: ['shared/desktop/**', 'index.html', '.github/workflows/desktop-test.yml']
 jobs:
   layout:
     runs-on: ubuntu-latest
@@ -14,3 +14,4 @@ jobs:
         with: { node-version: 20 }
       - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
       - run: node shared/desktop/test/layout-per-width.test.js
+      - run: node shared/desktop/test/visual-regression.test.js
