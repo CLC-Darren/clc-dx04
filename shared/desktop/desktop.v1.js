@@ -400,6 +400,8 @@
     }).catch(function (e) { console.warn('gridstack 載入失敗', e); opts.error && opts.error(e); });
 
     phoneMq.addEventListener('change', function () {
+      // Flush the outgoing mode before changing it; otherwise relayout saves the old grid under the new mode.
+      flushSave();
       if (grid && Object.keys(snapshot()).length) layouts[mode] = layouts[mode] || snapshot();
       mode = phoneMq.matches ? 'phone' : 'desktop'; relayout();
     });
