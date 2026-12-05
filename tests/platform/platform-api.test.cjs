@@ -111,3 +111,13 @@ test('YA team preferences shared, viewer cannot mutate; cross-site selection rej
   assert.equal((await f.call('lfuser','lf','preferences',{revision:0,selections})).status,409);
  }finally{f.db.close();}
 });
+
+test('pilot defaults can restrict non-superusers; withdrawal works during source outage',async()=>{
+ const f=fixture();try{
+  const pilot=createPlatformApi({...f.deps,pilotOnly:true});
+  assert.equal((await f.call('lfuser','lf','list',{}, {api:pilot})).status,403);
+  const p=(await f.call('dxsuper','dx','publish',{localId:'a',targetSite:'lf'},{api:pilot})).item;
+  const outage=createPlatformApi({...f.deps,readCatalog:async()=>{throw Error('source unavailable');}});
+  assert.equal((await f.call('dxsuper','dx','revoke',{key:p.key,revision:1},{api:outage})).item.publication.status,'revoked');
+ }finally{f.db.close();}
+});
