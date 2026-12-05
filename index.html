@@ -1030,7 +1030,10 @@
       const dialog = document.getElementById('appDialog');
       const find = id => document.getElementById(id);
       const inArea = () => true;
-      const validItem = item => item && item.id && item.name;
+      const SECOND_BRAIN = { id:'second-brain', name:'Second Brain', url:'https://second-brain-portal.darren710404.workers.dev/', icon:'/shared/icons/second-brain.v1.svg', iconMode:'manual', homeVisible:false, openMode:'external', embeddable:false };
+      const isSecondBrain = item => !!item && (item.id === SECOND_BRAIN.id || String(item.url || '').replace(/\/$/,'') === SECOND_BRAIN.url.replace(/\/$/,''));
+      const secondBrainTombstone = item => !!item && item.id === SECOND_BRAIN.id && item.deleted === true;
+      const validItem = item => item && item.id && item.name && !secondBrainTombstone(item);
       const fingerprint = items => JSON.stringify(items, (key, value) => {
         if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
         return Object.fromEntries(Object.keys(value).sort().map(k => [k, value[k]]));
@@ -1268,7 +1271,7 @@
       let addPos = null, shown = new Set(), cabinetOnly = false;
       const cabinet = window.clcAppCabinet;
       // A cached client that cannot load the new helper still retains its existing Home.
-      const homeApps = items => cabinet?.home(items) ?? items.filter(a=>a.homeVisible!==false);
+      const homeApps = items => (cabinet?.home(items) ?? items.filter(a=>a.homeVisible!==false)).filter(a=>!isSecondBrain(a) || isAdmin());
       const setHome = (items,id,visible) => cabinet?.setHome(items,id,visible) ?? items.map(a=>a.id===id?{...a,homeVisible:visible}:a);
       function renderCabinet() {
         if (tb.tab() !== 'all') return;
@@ -1310,9 +1313,11 @@
           const snap = await tx.get(ref);
           const saved = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : DEFAULT_APPS;
           if (fingerprint(saved.filter(validItem).filter(inArea)) !== base) throw new Error('App 清單已更新，請重試。');
-          const merged = saved.filter(item => !inArea(item)).concat(
+          const merged = saved.filter(item => !inArea(item) && !secondBrainTombstone(item)).concat(
             original ? next : next.map(item => ({ ...item, area }))
           );
+          // Remember explicit removal of the seeded entry across devices without changing Firestore rules.
+          if (!merged.some(isSecondBrain) && (saved.some(secondBrainTombstone) || saved.some(isSecondBrain))) merged.push({id:SECOND_BRAIN.id,deleted:true});
           if (merged.length > MAX_APPS) throw new Error('所有區域合計最多 ' + MAX_APPS + ' 個 App。');
           tx.set(ref, {
             items: merged,
@@ -1321,7 +1326,7 @@
           });
           return merged;
         });
-        apps = items.filter(inArea);
+        apps = items.filter(validItem).filter(inArea);
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(items)); } catch (_) {}
         render();
       }
@@ -1501,17 +1506,37 @@
       // ---------- 讀取 ----------
       render();
       checkEmbeds();
-      window.addEventListener('clc-admin-changed', render);
+      // The normal authenticated transaction seeds only the cabinet, never Home.
+      // Existing entries, settings and positions are retained; no unauthenticated writes.
+      let cabinetLoaded = false, secondBrainSeeding = false, secondBrainSeedChecked = false;
+      async function seedSecondBrain(){
+        if (!cabinetLoaded || !isAdmin() || secondBrainSeeding || secondBrainSeedChecked || !window.db || !window.auth?.currentUser) return;
+        secondBrainSeeding = true;
+        try {
+          const ref=window.db.collection('dx04_settings').doc('apps');
+          await window.db.runTransaction(async tx=>{
+            const snap=await tx.get(ref);
+            const items=snap.exists && Array.isArray(snap.data().items) ? snap.data().items : DEFAULT_APPS;
+            if(items.some(isSecondBrain) || items.length>=MAX_APPS) return;
+            tx.set(ref,{items:items.concat({...SECOND_BRAIN}),updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:String(window.currentAdminEmail||'')});
+          });
+          secondBrainSeedChecked=true;
+        } catch(err){console.warn('Second Brain App 櫃尚未加入',err?.code||'failed');}
+        finally{secondBrainSeeding=false;}
+      }
+      window.addEventListener('clc-admin-changed',()=>{render();seedSecondBrain();});
       const finish = window.clcVerseWait?.();
       try {
         window.db.collection('dx04_settings').doc('apps').onSnapshot(snap => {
           finish?.();
           const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : DEFAULT_APPS;
           const valid = items.filter(validItem);
+          cabinetLoaded = true;
           apps = valid.filter(inArea);
           try { localStorage.setItem(CACHE_KEY, JSON.stringify(valid)); } catch (_) {}
           render();
           checkEmbeds();
+          seedSecondBrain();
         }, err => { finish?.(); console.warn('分站清單讀取失敗（沿用快取或預設）', err); });
       } catch (err) {
         finish?.();
