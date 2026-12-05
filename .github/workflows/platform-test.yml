@@ -1,10 +1,10 @@
 name: Platform registry contract
 on:
   pull_request:
-    paths: ['shared/platform/**', 'tests/platform/**', '.github/workflows/platform-test.yml']
+    paths: ['shared/platform/**', 'tests/platform/**', '_worker.js', 'index.html', '.github/workflows/platform-test.yml']
   push:
     branches: [main]
-    paths: ['shared/platform/**', 'tests/platform/**', '.github/workflows/platform-test.yml']
+    paths: ['shared/platform/**', 'tests/platform/**', '_worker.js', 'index.html', '.github/workflows/platform-test.yml']
 permissions:
   contents: read
 jobs:
@@ -15,3 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: node --test tests/platform/*.test.cjs
+      - name: Verify Cloudflare Worker bundle
+        run: |
+          npx --yes esbuild@0.25.5 _worker.js --bundle --format=esm --platform=browser --outfile=/tmp/clc-worker.mjs
+          node --check /tmp/clc-worker.mjs
+          node --input-type=module -e "import w from 'file:///tmp/clc-worker.mjs'; const r=await w.fetch(new Request('https://clc-dx04.pages.dev/api/platform/v1'),{},{}); if((await r.json()).enabled!==false)process.exit(1)"
