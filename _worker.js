@@ -1,3 +1,4 @@
+import { handlePlatform } from './shared/platform/platform-worker.v1.mjs';
 /*
   CLC DX04 總控台 - 轉送 Worker（Cloudflare Pages Advanced mode）
   讓各分站掛在 DX04 同一個網域底下，共用登入及站內導覽：
@@ -696,6 +697,7 @@ export default {
       }
     }
 
+    if (url.pathname === '/api/platform/v1') return handlePlatform(request, env);
     if (url.pathname === '/api/site-info') return handleSiteInfo(request, ctx);
     if (url.pathname === '/api/site-card') return handleSiteCard(request, env);
     if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
