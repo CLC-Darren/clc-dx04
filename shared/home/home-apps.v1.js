@@ -8,6 +8,7 @@
  * 用法：<nav id="homeApps" data-site="ya"></nav>，在 header.js、clc-slot-grid.v1.js 之後載入本檔。載入前可設：
  *   window.CLC_HOME_APPS_DEFAULT  = [{ id, name, icon, url }]  // Firestore 尚未存過時的預設清單
  *   window.CLC_HOME_APPS_ADDITION = { id, name, icon, url }    // 選填：新 App 自動補進清單一次
+ *   window.CLC_HOME_APPS_ADDITIONS = [{ id, name, icon, url }] // 選填：獨立的一次性追加項目（保留舊追加設定）
  *   window.CLC_HOME_APPS_SOON     = ['members']                // 選填：訪客看得到但點了顯示「尚未開放」的 App id
  */
 (function () {
@@ -20,16 +21,24 @@
   const MAX_APPS = 24, MIN_SLOTS = 6;
   const DEFAULT_APPS = Array.isArray(window.CLC_HOME_APPS_DEFAULT) ? window.CLC_HOME_APPS_DEFAULT : [];
   const addition = window.CLC_HOME_APPS_ADDITION;
-  function includeNewApp(items, applied) {
-    if (!addition || applied || items.some(app => app?.id === addition.id || app?.url === addition.url)) return items;
-    return [...items, addition];
+  // Optional independent additions; legacy single-app migration remains unchanged.
+  const extraAdditions = Array.isArray(window.CLC_HOME_APPS_ADDITIONS)
+    ? window.CLC_HOME_APPS_ADDITIONS.filter(a => a && a.id && a.url) : [];
+  function includeNewApp(items, config = {}) {
+    const applied = new Set(Array.isArray(config.addedAppIds) ? config.addedAppIds : []);
+    if (config.addedAppId) applied.add(config.addedAppId);
+    for (const app of [addition, ...extraAdditions]) {
+      if (!app || applied.has(app.id) || items.some(a => a?.id === app.id || a?.url === app.url)) continue;
+      items = [...items, app];
+    }
+    return items;
   }
   let apps = includeNewApp(DEFAULT_APPS);
   let editing = false;
   try {
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
     if (Array.isArray(cached)) apps = includeNewApp(cached);
-    else if (Array.isArray(cached?.items)) apps = includeNewApp(cached.items, cached.addedAppId === addition?.id);
+    else if (Array.isArray(cached?.items)) apps = includeNewApp(cached.items, cached);
   } catch (_) {}
 
   const css = `
@@ -343,8 +352,10 @@
 
   // ---------- 儲存 ----------
   const settingsRef = () => window.db.collection('system_config').doc('home_apps');
-  function cacheApps(addedAppId) {
-    const value = addition ? { items: apps, addedAppId } : apps;
+  function cacheApps(config = {}) {
+    const value = addition || extraAdditions.length
+      ? { items: apps, addedAppId: config.addedAppId, ...(extraAdditions.length ? { addedAppIds: config.addedAppIds || [] } : {}) }
+      : apps;
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(value)); } catch (_) {}
   }
   async function persist(next) {
@@ -352,11 +363,12 @@
     await settingsRef().set({
       items: next,
       ...(addition ? { addedAppId: addition.id } : {}),
+      ...(extraAdditions.length ? { addedAppIds: extraAdditions.map(a => a.id) } : {}),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedBy: String(window.currentAdminEmail || '')
     });
     apps = next;
-    cacheApps(addition?.id);
+    cacheApps({ addedAppId: addition?.id, addedAppIds: extraAdditions.map(a => a.id) });
     render();
   }
   const withPos = () => window.clcSlotGridNormalize(apps);
@@ -506,8 +518,8 @@
       finish?.();
       const config = snap.exists ? snap.data() : {};
       const items = Array.isArray(config.items) ? config.items : DEFAULT_APPS;
-      apps = includeNewApp(items.filter(a => a && a.id && a.name), config.addedAppId === addition?.id);
-      cacheApps(config.addedAppId);
+      apps = includeNewApp(items.filter(a => a && a.id && a.name), config);
+      cacheApps(config);
       render();
     }, err => { finish?.(); console.warn('首頁圖示讀取失敗（沿用快取或預設）', err); });
   } catch (err) {
