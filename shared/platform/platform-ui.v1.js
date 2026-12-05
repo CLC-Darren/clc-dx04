@@ -106,7 +106,7 @@
    const targets=el('div',null,'clc-platform-actions');
    for(const targetSite of ['lf','ya','sr']){
     const existing=state.items.some(r=>r.app.localId===focusApp.id&&r.publication.targetSite===targetSite);
-    const b=actionBtn(targets,'發布至 '+labels[targetSite],()=>mutate('publish',{localId:focusApp.id,targetSite}));b.disabled=busy||existing;
+    const b=actionBtn(targets,'發布至 '+labels[targetSite],()=>{if(confirm('將此 App 的名稱與網址發布給 '+labels[targetSite]+' 管理者？'))mutate('publish',{localId:focusApp.id,targetSite});});b.disabled=busy||existing;
    }
    content.append(targets);
   }
@@ -135,8 +135,9 @@
   window.addEventListener('clc-admin-changed',()=>{connect();refresh();});window.addEventListener('lf-role-settled',()=>{connect();refresh();});
   window.addEventListener('focus',()=>refresh());document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
   connect();
-  fetch(endpoint,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(b=>{enabled=b?.enabled===true;if(enabled){connect();refresh();}}).catch(()=>{});
  }
- window.clcPlatformUI=Object.freeze({canPublish:()=>site==='dx'&&!!state?.canManage&&still(user),openForApp:a=>{if(a&&typeof a.id==='string')open({id:a.id,name:String(a.name||a.id)});}});
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
+ function eligible(a){if(!a||typeof a.id!=='string'||!a.id||typeof a.url!=='string'||!a.url.trim()||Array.isArray(a.menu)&&a.menu.length)return false;try{const u=new URL(a.url,'https://clc-dx04.pages.dev/');return !!safeUrl(u.href);}catch(_){return false;}}
+ function boot(){fetch(endpoint,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(b=>{enabled=b?.enabled===true;if(enabled)setup();}).catch(()=>{});}
+ window.clcPlatformUI=Object.freeze({canPublish:a=>site==='dx'&&!!state?.canManage&&still(user)&&eligible(a),openForApp:a=>{if(eligible(a))open({id:a.id,name:String(a.name||a.id)});}});
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
