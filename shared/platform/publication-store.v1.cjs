@@ -32,7 +32,22 @@ function createPublicationRepository(db) {
   if(result[0]?.meta?.changes!==1)return null;
   return decode(result[1]?.results?.[0]);
  }
- return {createPending,get,list,transition};
+ async function getPreferences(site,scope){
+  if(!targets.includes(site)||typeof scope!=='string'||!scope||scope.length>200)throw new Error('Invalid preference scope');
+  const rows=(await db.prepare('SELECT revision,selections_json FROM app_publication_preferences WHERE target_site=? AND scope_key=?').bind(site,scope).all()).results||[];
+  return rows[0]?{revision:rows[0].revision,selections:JSON.parse(rows[0].selections_json)}:{revision:0,selections:[]};
+ }
+ async function setPreferences({site,scope,revision,selections,actorUid}){
+  if(!targets.includes(site)||typeof scope!=='string'||!scope||scope.length>200||!Number.isSafeInteger(revision)||revision<0||!Array.isArray(selections)||selections.length>120||typeof actorUid!=='string'||!actorUid)throw new Error('Invalid preferences');
+  const json=JSON.stringify(selections);
+  const statement=revision===0
+   ?db.prepare('INSERT INTO app_publication_preferences(target_site,scope_key,revision,selections_json,changed_by) VALUES(?,?,1,?,?) ON CONFLICT(target_site,scope_key) DO NOTHING').bind(site,scope,json,actorUid)
+   :db.prepare('UPDATE app_publication_preferences SET revision=revision+1,selections_json=?,changed_by=?,changed_at=CURRENT_TIMESTAMP WHERE target_site=? AND scope_key=? AND revision=?').bind(json,actorUid,site,scope,revision);
+  const result=await db.batch([statement,db.prepare('SELECT revision,selections_json FROM app_publication_preferences WHERE target_site=? AND scope_key=?').bind(site,scope)]);
+  if(result[0]?.meta?.changes!==1)return null;
+  const row=result[1]?.results?.[0];return row?{revision:row.revision,selections:JSON.parse(row.selections_json)}:null;
+ }
+ return {createPending,get,list,transition,getPreferences,setPreferences};
 }
 function createPublicationStore(db){return createPublicationRepository(db).createPending;}
 module.exports={createPublicationStore,createPublicationRepository};

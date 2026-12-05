@@ -20,3 +20,11 @@ jobs:
           npx --yes esbuild@0.25.5 _worker.js --bundle --format=esm --platform=browser --outfile=/tmp/clc-worker.mjs
           node --check /tmp/clc-worker.mjs
           node --input-type=module -e "import w from 'file:///tmp/clc-worker.mjs'; const r=await w.fetch(new Request('https://clc-dx04.pages.dev/api/platform/v1'),{},{}); if((await r.json()).enabled!==false)process.exit(1)"
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+      - run: node tests/platform/platform-ui.browser.cjs

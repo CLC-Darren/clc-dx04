@@ -34,3 +34,14 @@ BEGIN
   INSERT INTO app_publication_events(publication_key,revision,status,actor_uid,actor_site)
   VALUES(NEW.publication_key,NEW.revision,NEW.status,NEW.changed_by,NEW.changed_site);
 END;
+
+-- Recipient preferences are independent of source app data and existing desktop layouts.
+CREATE TABLE IF NOT EXISTS app_publication_preferences (
+  target_site TEXT NOT NULL CHECK(target_site IN ('lf','ya','sr')),
+  scope_key TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK(revision >= 1),
+  selections_json TEXT NOT NULL,
+  changed_by TEXT NOT NULL,
+  changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(target_site,scope_key)
+);

@@ -6,6 +6,12 @@ const origins=new Set(['https://clc-dx04.pages.dev','https://linfamily.pages.dev
 const fail=(status,message)=>{throw new PublicationError(status,message);};
 const isSite=s=>s==='dx'||targets.includes(s);
 function manager(site,role){return role==='superuser'||(site!=='lf'&&site!=='dx'&&role==='admin');}
+function canArrange(site,role){return site==='lf'?['superuser','admin','user'].includes(role):site!=='dx'&&manager(site,role);}
+function preferenceScope(site,actor){return site==='lf'?'user:'+actor.uid:'site';}
+function validSelections(selections,rows,catalog){
+ const valid=new Map(rows.filter(r=>r.publication.status==='active'&&fresh(r,catalog)).map(r=>[r.key,r.revision]));
+ return selections.filter(s=>s&&valid.get(s.key)===s.revision);
+}
 function member(site,role){return manager(site,role)||(site==='lf'&&['admin','viewer','user'].includes(role))||(['ya','sr'].includes(site)&&role==='viewer')||(site==='sr'&&role==='leader');}
 function sourceApp(catalog,id) {
  const matches=catalog.filter(a=>a&&a.id===id);
@@ -19,7 +25,8 @@ function fresh(row,catalog){const a=sourceApp(catalog,row.app.localId);return !!
 function publicRecord(row,catalog,site) {
  const stale=!fresh(row,catalog);
  const app={...row.app};
- if(stale||row.publication.status!=='active')delete app.url;
+ // Pending records are returned only to authorized managers, who must see the destination before approval.
+ if(stale||row.publication.status==='revoked')delete app.url;
  return {key:row.key,app,publication:{...row.publication},revision:row.revision,stale,changedAt:row.changedAt};
 }
 async function readBody(request) {
@@ -49,23 +56,39 @@ function createPlatformApi(deps={}) {
   try {
    if(deps.enabled!==true||!deps.repo||typeof deps.authenticate!=='function'||typeof deps.readCatalog!=='function'||await deps.ready()!==true)fail(503,'Publication unavailable');
    const b=await readBody(request);const {site,action}=b;
-   if(!isSite(site)||!['list','publish','accept','revoke','refresh'].includes(action))fail(400,'Invalid request');
+   if(!isSite(site)||!['list','publish','accept','revoke','refresh','preferences'].includes(action))fail(400,'Invalid request');
    // Source site is bound to the verified Firebase project; request role is ignored.
    const token=(request.headers.get('authorization')||'').match(/^Bearer ([A-Za-z0-9_.-]{1,16000})$/i)?.[1];
    if(!token)fail(401,'Authentication required');
    const actor=await deps.authenticate(site,token);
    if(!actor||actor.site!==site||actor.emailVerified!==true||typeof actor.uid!=='string'||!actor.uid)fail(401,'Authentication required');
-   if(!member(site,actor.role))fail(403,'Not authorized');
+   if(!member(site,actor.role)||deps.pilotOnly===true&&actor.role!=='superuser')fail(403,'Not authorized');
    const canManage=manager(site,actor.role);
-   if(action!=='list'&&!canManage)fail(403,'Not authorized');
+   if(action==='preferences'&&!canArrange(site,actor.role))fail(403,'Not authorized');
+   if(!['list','preferences'].includes(action)&&!canManage)fail(403,'Not authorized');
    if((action==='publish'||action==='refresh')&&site!=='dx')fail(403,'Source authorization required');
    if(action==='accept'&&site==='dx')fail(403,'Destination authorization required');
-   const catalog=await deps.readCatalog();
-   if(!Array.isArray(catalog))fail(503,'Source catalog unavailable');
+   let catalog=[];
+   if(action==='revoke'){try{const c=await deps.readCatalog();if(Array.isArray(c))catalog=c;}catch(_){}}
+   else {catalog=await deps.readCatalog();if(!Array.isArray(catalog))fail(503,'Source catalog unavailable');}
    if(action==='list'){
     const records=await deps.repo.list(site==='dx'?null:site);
     const rows=records.filter(row=>canManage||(row.publication.status==='active'&&fresh(row,catalog)));
-    return json({ok:true,canManage,items:rows.map(row=>publicRecord(row,catalog,site))});
+    const out={ok:true,canManage,canArrange:canArrange(site,actor.role),items:rows.map(row=>publicRecord(row,catalog,site))};
+    if(site!=='dx'){
+     const p=await deps.repo.getPreferences(site,preferenceScope(site,actor));
+     out.preferences={revision:p.revision,selections:validSelections(p.selections,records,catalog)};
+    }
+    return json(out);
+   }
+   if(action==='preferences'){
+    if(!Number.isSafeInteger(b.revision)||b.revision<0||!Array.isArray(b.selections)||b.selections.length>120||b.selections.some(s=>!s||typeof s.key!=='string'||s.key.length>4096||!Number.isSafeInteger(s.revision)||s.revision<1)||new Set(b.selections.map(s=>s.key)).size!==b.selections.length)fail(400,'Invalid preferences');
+    const requested=b.selections.map(s=>({key:s.key,revision:s.revision}));
+    const rows=await deps.repo.list(site);
+    if(validSelections(requested,rows,catalog).length!==requested.length)fail(409,'Publication changed; refresh and retry');
+    const p=await deps.repo.setPreferences({site,scope:preferenceScope(site,actor),revision:b.revision,selections:requested,actorUid:actor.uid});
+    if(!p)fail(409,'Preferences changed; refresh and retry');
+    return json({ok:true,preferences:p});
    }
    if(action==='publish'){
     if(typeof b.localId!=='string'||!b.localId.trim()||b.localId.length>200||!targets.includes(b.targetSite))fail(400,'Invalid app or destination');
