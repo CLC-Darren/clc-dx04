@@ -16,7 +16,7 @@
  function current(){try{return auth?.currentUser||null;}catch(_){return null;}}
  function still(u){return !!u&&current()===u&&user===u;}
  function safeUrl(v){try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch(_){return null;}}
- function reset(){state=null;epoch++;seq++;if(dialog?.open)dialog.close();if(content)content.replaceChildren();render();}
+ function reset(){state=null;busy=false;epoch++;seq++;if(dialog?.open)dialog.close();if(content)content.replaceChildren();render();}
  async function request(action,data={},u=user){
   if(!enabled||!still(u))throw new Error('請先登入本站');
   const token=await u.getIdToken();
@@ -28,10 +28,10 @@
   return b;
  }
  function message(s){if(feedback)feedback.textContent=s||'';}
- async function refresh(){
+ async function refresh(force=false){
   const u=user;if(!enabled||!still(u)){state=null;render();return null;}
   const mark=epoch;
-  if(refreshing&&refreshing.mark===mark)return refreshing.promise;
+  if(!force&&refreshing&&refreshing.mark===mark)return refreshing.promise;
   const id=++seq;
   const promise=(async()=>{
    try{const b=await request('list',{},u);if(mark!==epoch||id!==seq||!still(u))return null;state=b;render();return b;}
@@ -46,9 +46,9 @@
  async function mutate(action,data){
   if(busy||!state||!still(user))return;
   const u=user,mark=epoch;busy=true;render();message('處理中…');
-  try{await request(action,data,u);if(mark!==epoch||!still(u))return;await refresh();if(mark===epoch)message('已更新');}
-  catch(err){if(mark===epoch){await refresh();message(err.message);}}
-  finally{busy=false;if(mark===epoch)render();}
+  try{await request(action,data,u);if(mark!==epoch||!still(u))return;await refresh(true);if(mark===epoch)message('已更新');}
+  catch(err){if(mark===epoch){await refresh(true);message(err.message);}}
+  finally{if(mark===epoch){busy=false;render();}}
  }
  function arrange(record,move){
   if(!state?.canArrange||!active(record))return;
@@ -64,7 +64,7 @@
   const pop=window.open('about:blank','_blank');
   if(!pop){message('請允許彈出視窗後重試');return;}
   try{pop.opener=null;}catch(_){}
-  const b=await refresh(),next=b?.items?.find(r=>r.key===key);
+  const b=await refresh(true),next=b?.items?.find(r=>r.key===key);
   if(!still(u)||mark!==epoch||!active(next)||next.revision!==old.revision||next.app.url!==old.app.url){pop.close();message('App 已更新或撤回，請重新選擇');return;}
   try{pop.location.replace(safeUrl(next.app.url));}catch(_){pop.close();}
  }
