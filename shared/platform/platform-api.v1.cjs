@@ -62,14 +62,15 @@ function createPlatformApi(deps={}) {
    if(!token)fail(401,'Authentication required');
    const actor=await deps.authenticate(site,token);
    if(!actor||actor.site!==site||actor.emailVerified!==true||typeof actor.uid!=='string'||!actor.uid)fail(401,'Authentication required');
-   if(!member(site,actor.role))fail(403,'Not authorized');
+   if(!member(site,actor.role)||deps.pilotOnly===true&&actor.role!=='superuser')fail(403,'Not authorized');
    const canManage=manager(site,actor.role);
    if(action==='preferences'&&!canArrange(site,actor.role))fail(403,'Not authorized');
    if(!['list','preferences'].includes(action)&&!canManage)fail(403,'Not authorized');
    if((action==='publish'||action==='refresh')&&site!=='dx')fail(403,'Source authorization required');
    if(action==='accept'&&site==='dx')fail(403,'Destination authorization required');
-   const catalog=await deps.readCatalog();
-   if(!Array.isArray(catalog))fail(503,'Source catalog unavailable');
+   let catalog=[];
+   if(action==='revoke'){try{const c=await deps.readCatalog();if(Array.isArray(c))catalog=c;}catch(_){}}
+   else {catalog=await deps.readCatalog();if(!Array.isArray(catalog))fail(503,'Source catalog unavailable');}
    if(action==='list'){
     const records=await deps.repo.list(site==='dx'?null:site);
     const rows=records.filter(row=>canManage||(row.publication.status==='active'&&fresh(row,catalog)));
