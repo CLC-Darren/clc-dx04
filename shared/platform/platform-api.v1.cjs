@@ -25,7 +25,8 @@ function fresh(row,catalog){const a=sourceApp(catalog,row.app.localId);return !!
 function publicRecord(row,catalog,site) {
  const stale=!fresh(row,catalog);
  const app={...row.app};
- if(stale||row.publication.status!=='active')delete app.url;
+ // Pending records are returned only to authorized managers, who must see the destination before approval.
+ if(stale||row.publication.status==='revoked')delete app.url;
  return {key:row.key,app,publication:{...row.publication},revision:row.revision,stale,changedAt:row.changedAt};
 }
 async function readBody(request) {
