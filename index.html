@@ -14,6 +14,7 @@
   <script src="/shared/desktop/desktop.v1.js?v=37"></script>
   <script src="/shared/desktop/app-entries.v1.js?v=10"></script>
   <script src="/shared/desktop/app-cabinet.v1.js?v=1"></script>
+  <script src="/shared/platform/platform-ui.v1.js?v=1" data-platform-site="dx"></script>
   <script src="/shared/toolbar/toolbar.v1.js?v=1"></script>
   <script src="/reorder.js?v=shared-todo-4"></script>
   <link rel="stylesheet" href="/shared/desktop/dashboard-todos.v1.css?v=1">
@@ -1279,7 +1280,7 @@
           const row=document.createElement('div'); row.className='dx-cab-row';
           row.append(renderTile(a));
           row.append(cabinet.addButton(a.homeVisible!==false,async()=>{try{await persist(setHome(apps,a.id,true));}catch(err){alert(errorText(err));}}));
-          cabinet.bindRowMenu(row,()=>isAdmin()?[{label:'編輯 App',run:()=>openEdit(a.id)},{label:'新增選項',run:()=>openEntries(a.id)},{label:'刪除',danger:true,run:async()=>{
+          cabinet.bindRowMenu(row,()=>isAdmin()?[{label:'編輯 App',run:()=>openEdit(a.id)},{label:'新增選項',run:()=>openEntries(a.id)},...(window.clcPlatformUI?.canPublish()? [{label:'跨站發布',run:()=>window.clcPlatformUI.openForApp(a)}]:[]),{label:'刪除',danger:true,run:async()=>{
             if(!await cabinet.confirmDelete('確認從 App 櫃永久刪除「'+a.name+'」？'))return;
             try{await persist(apps.filter(x=>x.id!==a.id));}catch(err){alert(errorText(err));}
           }}]:[]);
