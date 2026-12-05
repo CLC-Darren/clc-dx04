@@ -6,6 +6,6 @@ export async function handlePlatform(request,env){
  const enabled=env.PLATFORM_ENABLED==='1'&&!!env.PLATFORM_DB;
  let repo=null;
  if(enabled)try{repo=store.createPublicationRepository(env.PLATFORM_DB);}catch(_){}
- const ready=async()=>{if(!repo)return false;try{await env.PLATFORM_DB.prepare('SELECT revision FROM app_publications LIMIT 1').all();await env.PLATFORM_DB.prepare('SELECT revision FROM app_publication_events LIMIT 1').all();return true;}catch(_){return false;}};
+ const ready=async()=>{if(!repo)return false;try{await env.PLATFORM_DB.prepare('SELECT revision FROM app_publications LIMIT 1').all();await env.PLATFORM_DB.prepare('SELECT revision FROM app_publication_events LIMIT 1').all();await env.PLATFORM_DB.prepare('SELECT revision FROM app_publication_preferences LIMIT 1').all();return true;}catch(_){return false;}};
  return api.createPlatformApi({enabled:enabled&&!!repo,repo,ready,authenticate:identity.authenticate,readCatalog:identity.readCatalog})(request);
 }
