@@ -8,7 +8,7 @@ function fixture(){
  const exec=(s,args)=>s.startsWith('SELECT')?{results:db.prepare(s).all(...args)}:{results:[],meta:{changes:Number(db.prepare(s).run(...args).changes)}};
  const d1={prepare(sql){const make=args=>({sql,args,all:async()=>exec(sql,args)});return {...make([]),bind(...args){return make(args);}};},async batch(stmts){db.exec('BEGIN');try{const result=stmts.map(s=>exec(s.sql,s.args));db.exec('COMMIT');return result;}catch(e){db.exec('ROLLBACK');throw e;}}};
  let catalog=[{id:'a',name:'App A',url:'/a/'},{id:'menu',name:'Menu',url:'/m/',menu:[{}]}];
- const users={dxsuper:{site:'dx',role:'superuser'},dxadmin:{site:'dx',role:'admin'},lfadmin:{site:'lf',role:'admin'},lfsuper:{site:'lf',role:'superuser'},lfuser:{site:'lf',role:'user'},yaadmin:{site:'ya',role:'admin'},sradmin:{site:'sr',role:'admin'},srleader:{site:'sr',role:'leader'},visitor:{site:'lf',role:null}};
+ const users={dxsuper:{site:'dx',role:'superuser'},dxadmin:{site:'dx',role:'admin'},lfadmin:{site:'lf',role:'admin'},lfsuper:{site:'lf',role:'superuser'},lfuser:{site:'lf',role:'user'},lfuser2:{site:'lf',role:'user'},yaviewer:{site:'ya',role:'viewer'},yaadmin:{site:'ya',role:'admin'},sradmin:{site:'sr',role:'admin'},srleader:{site:'sr',role:'leader'},visitor:{site:'lf',role:null}};
  const repo=createPublicationRepository(d1);
  const deps={enabled:true,ready:async()=>true,repo,readCatalog:async()=>catalog,authenticate:async(site,token)=>users[token]?{...users[token],uid:token,emailVerified:true}:null};
  const api=createPlatformApi(deps);
@@ -21,7 +21,7 @@ function fixture(){
 test('end-to-end DX publish, LF approve, member discovery, source withdraw, explicit republish',async()=>{
  const f=fixture();try{
   const p=await f.call('dxsuper','dx','publish',{localId:'a',targetSite:'lf',status:'active',url:'https://evil.example'});
-  assert.equal(p.status,200);assert.equal(p.item.publication.status,'pending');assert.equal(p.item.app.url,undefined);
+  assert.equal(p.status,200);assert.equal(p.item.publication.status,'pending');assert.equal(p.item.app.url,'https://clc-dx04.pages.dev/a/');
   assert.equal((await f.call('lfuser','lf','list')).items.length,0);
   assert.equal((await f.call('yaadmin','ya','list')).items.length,0);
   assert.equal((await f.call('lfadmin','lf','accept',{key:p.item.key,revision:1})).status,403);
@@ -77,5 +77,37 @@ test('disabled capability, unavailable database, and safe response headers',asyn
   assert.equal((await f.call('dxsuper','dx','publish',{localId:'a',targetSite:'lf'},{api:disabled})).status,503);
   const getReady=await f.api(new Request('https://clc-dx04.pages.dev/api/platform/v1'));assert.equal((await getReady.json()).enabled,true);
   const preflight=await f.api(new Request('https://clc-dx04.pages.dev/api/platform/v1',{method:'OPTIONS',headers:{Origin:'https://linfamily.pages.dev'}}));assert.equal(preflight.status,204);
+ }finally{f.db.close();}
+});
+
+test('LF preferences isolated per account; opt-in, order and revocation revision safe',async()=>{
+ const f=fixture();try{
+  f.setCatalog([{id:'a',name:'A',url:'/a/'},{id:'b',name:'B',url:'/b/'}]);
+  const p=(await f.call('dxsuper','dx','publish',{localId:'a',targetSite:'lf'})).item;
+  const q=(await f.call('dxsuper','dx','publish',{localId:'b',targetSite:'lf'})).item;
+  await f.call('lfsuper','lf','accept',{key:p.key,revision:1});await f.call('lfsuper','lf','accept',{key:q.key,revision:1});
+  const selections=[{key:p.key,revision:2},{key:q.key,revision:2}];
+  assert.deepEqual((await f.call('lfuser','lf','list')).preferences.selections,[]);
+  assert.equal((await f.call('lfuser','lf','preferences',{revision:0,selections})).status,200);
+  assert.deepEqual((await f.call('lfuser2','lf','list')).preferences.selections,[]);
+  assert.equal((await f.call('lfuser','lf','preferences',{revision:0,selections})).status,409);
+  assert.equal((await f.call('lfuser','lf','preferences',{revision:1,selections:selections.slice().reverse()})).status,200);
+  assert.deepEqual((await f.call('lfuser','lf','list')).preferences.selections,selections.slice().reverse());
+  await f.call('dxsuper','dx','revoke',{key:p.key,revision:2});
+  assert.deepEqual((await f.call('lfuser','lf','list')).preferences.selections,[selections[1]]);
+  await f.call('dxsuper','dx','refresh',{key:p.key,revision:3});await f.call('lfsuper','lf','accept',{key:p.key,revision:4});
+  assert.deepEqual((await f.call('lfuser','lf','list')).preferences.selections,[selections[1]]);
+  assert.equal((await f.call('lfuser','lf','preferences',{revision:2,selections})).status,409);
+ }finally{f.db.close();}
+});
+test('YA team preferences shared, viewer cannot mutate; cross-site selection rejected',async()=>{
+ const f=fixture();try{
+  const p=(await f.call('dxsuper','dx','publish',{localId:'a',targetSite:'ya'})).item;
+  await f.call('yaadmin','ya','accept',{key:p.key,revision:1});
+  const selections=[{key:p.key,revision:2}];
+  assert.equal((await f.call('yaadmin','ya','preferences',{revision:0,selections})).status,200);
+  assert.deepEqual((await f.call('yaviewer','ya','list')).preferences.selections,selections);
+  assert.equal((await f.call('yaviewer','ya','preferences',{revision:1,selections:[]})).status,403);
+  assert.equal((await f.call('lfuser','lf','preferences',{revision:0,selections})).status,409);
  }finally{f.db.close();}
 });
