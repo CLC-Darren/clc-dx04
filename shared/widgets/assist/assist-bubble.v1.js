@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '28';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '29';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -62,12 +62,13 @@
     '.cab-item{touch-action:none;position:fixed;z-index:2147483001;display:flex;align-items:center;gap:8px;min-height:44px;border:0;margin:0;padding:0;background:none;cursor:pointer;color:#fff;' +
     FONT + '-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;' +
     'opacity:0;transform:rotate(var(--rot,-50deg)) scale(.5);transition:transform .45s cubic-bezier(.22,1.12,.36,1),opacity .22s ease}' +
-    '.cab-item.cab-in{opacity:var(--o,1);transform:none}.cab-item.cab-far .cab-lab{opacity:0}.cab-item.cab-far{pointer-events:none}.cab-item.cab-snap{transition:top .28s cubic-bezier(.22,1,.36,1),left .28s cubic-bezier(.22,1,.36,1),right .28s cubic-bezier(.22,1,.36,1),opacity .28s ease,transform .28s ease}.cab-item.cab-rr{flex-direction:row-reverse}.cab-item:focus-visible{outline:none}' +
+    '.cab-item.cab-in{opacity:var(--o,1);transform:none}.cab-item.cab-far .cab-lab{opacity:0!important}.cab-item.cab-far{pointer-events:none}.cab-item.cab-snap{transition:top .28s cubic-bezier(.22,1,.36,1),left .28s cubic-bezier(.22,1,.36,1),right .28s cubic-bezier(.22,1,.36,1),opacity .28s ease,transform .28s ease}.cab-item.cab-rr{flex-direction:row-reverse}.cab-item:focus-visible{outline:none}' +
     '.cab-dot{width:' + B + 'px;height:' + B + 'px;border-radius:50%;display:grid;place-items:center;flex:none;box-sizing:border-box;border:1px solid rgba(255,255,255,.24);' +
     'background:rgba(88,88,94,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 3px 10px rgba(0,0,0,.18);transition:transform .2s,background .2s,border-color .2s}.cab-dot svg{width:18px;height:18px}' +
-    '.cab-lab{padding:5px 11px;border-radius:999px;background:rgba(62,62,68,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.16);font-size:13px}' +
+    '.cab-lab{position:absolute;top:50%;left:calc(100% + 6px);transform:translateY(-50%);padding:3px 8px;border-radius:999px;background:rgba(62,62,68,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.14);font-size:11px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .15s ease}.cab-rr .cab-lab{left:auto;right:calc(100% + 6px)}' +
+    '.cab-item:focus-visible .cab-lab{opacity:1}' +
     '.cab-item:focus-visible .cab-dot{outline:2px solid #fff;outline-offset:2px;border-color:#ff8ab6}' +
-    '@media (hover:hover){.cab-item:hover .cab-dot{background:rgba(65,65,72,.95);border-color:#ff8ab6;transform:scale(1.08)}.cab-item:hover .cab-lab{background:rgba(42,42,48,.96)}}' +
+    '@media (hover:hover){.cab-item:hover .cab-dot{background:rgba(65,65,72,.95);border-color:#ff8ab6;transform:scale(1.08)}.cab-item:hover .cab-lab{opacity:1;background:rgba(42,42,48,.96)}}' +
     '.cab-item:active .cab-dot{transform:scale(.94)}' +
     '@media (prefers-reduced-motion:reduce){.cab-main,.cab-main::after,.cab-main>*,.cab-item{transition:none}.cab-eve{animation:none!important}}';
 
@@ -310,7 +311,7 @@
       list.forEach(function (it, i) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'cab-item' + (c.side === 'right' ? ' cab-rr' : ''); b.setAttribute('role', 'menuitem');
-        b.innerHTML = '<span class="cab-dot">' + it.icon + '</span><span class="cab-lab"></span>';
+        b.setAttribute('aria-label', it.label); b.innerHTML = '<span class="cab-dot">' + it.icon + '</span><span class="cab-lab"></span>';
         b.querySelector('.cab-lab').textContent = it.label;
         var rot0 = -dir * (115 + a0 + i * th);   // 從畫面邊緣（圓弧延長線 115°）沿弧滑進來；收起走同一條路反向
         b.style.setProperty('--rot', rot0 + 'deg');
@@ -364,15 +365,29 @@
       if (!isOpen || !nodes.some(function (n) { return n.contains(e.target); })) return;
       e.preventDefault(); scroll(e.deltaY > 0 ? 1 : -1);
     }, { passive: false });
+    // 展開後 8 秒沒人碰（沒有點、拖、滾、按鍵，滑鼠也不在選單上）就自動收回
+    var idleTimer = null, IDLE_MS = 8000;
+    function armIdle() {
+      clearTimeout(idleTimer); if (!isOpen) return;
+      idleTimer = setTimeout(function () {
+        if (!isOpen) return;
+        if (sw || main.matches(':hover') || nodes.some(function (n) { return n.matches(':hover'); })) return armIdle();
+        close();
+      }, IDLE_MS);
+    }
+    ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'].forEach(function (t) {
+      document.addEventListener(t, function (e) { if (isOpen && e.target && e.target.closest && (e.target === main || main.contains(e.target) || e.target.closest('.cab-item'))) armIdle(); }, { passive: true, capture: true });
+    });
     function open(focusFirst) {
       if (isOpen || main.hidden) return;
       isOpen = true; off = 0; main.classList.add('cab-open'); main.setAttribute('aria-expanded', 'true');
       eve.emote('happy', 1500);
+      armIdle();
       render();
       if (focusFirst && nodes.length) nodes[0].focus();
     }
     function close() {
-      cancelHoverClose(); hoverOpened = false;
+      cancelHoverClose(); hoverOpened = false; clearTimeout(idleTimer);
       if (!isOpen) return;
       var had = nodes.indexOf(document.activeElement) >= 0;
       isOpen = false; main.classList.remove('cab-open'); main.setAttribute('aria-expanded', 'false');
