@@ -183,3 +183,7 @@ DX `header.js` 與 YA/SR 共用 `shared/header/site-header.v1.js` 已接 LF 正�
 - 個人 Cloudflare 帳號（尾碼 8b45）：另有同名 `brain-dump` Bucket，當日 0 個物件、0 B；兩帳號的 Bucket 獨立，R2 Standard 10 GB-month 免費儲存額度各自計算。Workers KV（如 `CLC_KV`）另計，不占 R2 儲存額度。
 - 決策：現階段維持公司帳號現有 Bucket，不搬遷、不刪除。未來容量不足、權限擴充或需分離個人與公司資源時，評估將 Brain Dump 錄音遷往個人帳號或其他私有 Bucket；先備份、驗證錄音與 INBOX 連結、更新 Worker 存取及權限，再切換，避免舊連結失效。站台預覽圖可重建，個人錄音可能含私人資訊，不應視作無條件可刪除的暫存；確認轉錄完整及保存需求後才清理。文字與靈感保留於個人 GitHub `DX04L/ideas-incubator`。目前每月錄音筆數限制不等於累積容量限制，需定期盤點。
 - Quick Drop：規劃 LF/DX 共用 5 GB 上限、7 天清理，尚未部署；其實際 Cloudflare 帳號待確認。新增服務前盤點帳號剩餘額度，不將預留容量誤認為獨立免費配額。
+
+## 站內原生短網址（2026-12-06）
+- 新增或修改分享入口時，先讀 [Core AI｜Native Short Share URLs](https://github.com/DX04L/core-AI/blob/main/KNOWLEDGE-GOVERNANCE.md#native-short-share-urls)。本站短路徑優先，直接複製，不另建短網址服務或改動既有權限。開發及驗收規則見本站開發指引。
+
