@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '29';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '30';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -47,6 +47,10 @@
     '.cab-main:focus-visible{' + CAB_REVEAL + 'outline:2px solid #fff;box-shadow:0 0 0 4px #ff3b84}' +
     '@media (hover:hover){.cab-main:hover{' + CAB_REVEAL + '}}' +
     '.cab-main.cab-lift{transition:transform .15s;--cab-peek:none;--cab-head-opacity:1;width:' + W + 'px;border-radius:' + H / 2 + 'px;transform:scale(1.1);--cab-shadow:0 6px 18px rgba(0,0,0,.3)}' +
+    // 貼邊展開＝只有底座色塊、沒有陰影；離開邊（浮動或被拖著）＝沒有色塊，只有一點點陰影，像飄在空中
+    '.cab-main.cab-open .cab-eve,.cab-main.cab-press .cab-eve{filter:none}@media (hover:hover){.cab-main.cab-l:hover .cab-eve,.cab-main.cab-r:hover .cab-eve{filter:none}}' +
+    '.cab-main.cab-free,.cab-main.cab-lift{--cab-bg:transparent;--cab-blur:none;--cab-shadow:none}' +
+    '.cab-main.cab-free .cab-eve,.cab-main.cab-lift .cab-eve{filter:drop-shadow(0 4px 5px rgba(0,0,0,.22))}' +
     // 頭比標籤大一點、往上提，耳朵破格露出標籤上緣；整顆頭輕輕飄（同原型），打開／hover 時開心晃
     '.cab-eve{width:54px;height:48px;margin-top:-9px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.22));transform:scaleX(var(--cab-facing,1));animation:cabFloat 3.4s ease-in-out infinite}' +
     '@keyframes cabFloat{0%,100%{transform:scaleX(var(--cab-facing,1)) translateY(0) rotate(0)}50%{transform:scaleX(var(--cab-facing,1)) translateY(-2px) rotate(1.2deg)}}' +
@@ -234,6 +238,7 @@
     function centerY() { return pos.y == null ? innerHeight - defBottom() : pos.y * innerHeight; }
     function place() {
       main.classList.toggle('cab-l', pos.edge === 'left');
+      main.classList.toggle('cab-free', pos.edge === '');
       main.classList.toggle('cab-r', pos.edge === 'right');
       main.style.top = Math.min(innerHeight - H - 8, Math.max(8, centerY() - H / 2)) + 'px';
       if (pos.edge === 'left') { main.style.left = '0px'; main.style.right = ''; }
