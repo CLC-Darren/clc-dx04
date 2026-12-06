@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '26';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '27';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -300,8 +300,10 @@
       var c = center(), dir = c.side === 'left' ? 1 : -1, list = choices().slice(0, MAXN), n = list.length;
       if (!n) return;
       off = Math.max(0, Math.min(Math.max(0, n - VIS), off));
-      var lo = B / 2 + 16, hi = innerHeight - B / 2 - 32 - sb, G = 52, R = 80;   // 底部多留一點（含 iPhone 安全區）
-      var slots = Math.max(3, Math.min(n, VIS));   // 弧上至少 3 格（上、中、下），從最上面開始放；少於 4 個時下面留空
+      var lo = B / 2 + 16, hi = innerHeight - B / 2 - 32 - sb, G, R;   // 底部多留一點（含 iPhone 安全區）
+      var slots = Math.max(3, Math.min(n, VIS));
+      // 距離照 Henry 調好的舊版：3 格 R=75、跨 110°；4 格 R=88、跨 140°（f8ea055）。每列等高
+      R = slots > 3 ? 88 : 75; G = 2 * R * Math.sin((slots > 3 ? 70 : 55) * Math.PI / 180) / (slots - 1);   // 弧上至少 3 格（上、中、下），從最上面開始放；少於 4 個時下面留空
       var dy0 = -(slots - 1) / 2 * G, bottom = dy0 + (slots - 1) * G;
       dy0 += Math.min(0, hi - (c.y + bottom)) || Math.max(0, lo - (c.y + dy0));   // 靠上／靠下放不下時整排平移
       R = Math.max(R, Math.max(Math.abs(dy0), Math.abs(dy0 + (slots - 1) * G)) / 0.92);   // 只看 4 格視窗內的；半徑跟原本一樣，不另外放大
