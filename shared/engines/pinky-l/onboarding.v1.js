@@ -13,7 +13,9 @@ function staticFace(url){
  for(const x of [42,79]){const eye=document.createElementNS(ns,'ellipse');eye.setAttribute('cx',x);eye.setAttribute('cy','64');eye.setAttribute('rx','13');eye.setAttribute('ry','10');eye.setAttribute('fill','#ff3b84');svg.append(eye)}
  return svg;
 }
-function show(opts){
+// 2026-12-06: globally paused by owner; retain API and assistant integration.
+function show(opts){ return false; }
+function showDisabledImplementation(opts){
  if(!opts||!opts.app)throw new TypeError('app required');
  const k=key(opts.app,opts.version||'1'),storage=opts.storage||localStorage;
  if(!shouldShow(storage,k)||document.querySelector('[data-pinky-intro]'))return false;
