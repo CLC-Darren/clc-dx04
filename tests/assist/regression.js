@@ -9,7 +9,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     const ctx = await b.newContext(mobile ? devices['iPhone 13'] : { viewport: { width: 1200, height: 800 } }); await setup(ctx);
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
     const tap = (sel, f = p) => mobile ? f.tap(sel) : f.click(sel);
-    const items = () => p.$$eval('.cab-item.cab-in', n => n.length);   // 收起時按鈕會淡出 0.5 秒才移除，只算還展開著的
+    const items = () => p.$$eval('.cab-item.cab-in:not(.cab-far)', n => n.filter(e => !/複製網址/.test(e.textContent)).length);   // 收起時按鈕會淡出 0.5 秒才移除，只算還展開著的；邊緣露一點的、內建「複製網址」不算
     const fr = () => p.frame({ url: /\/(sr|ya)\// });
     const extra = () => p.evaluate(() => { const a = CLCAssist.get({ key: 'clc_assist' }); window.hits = [];
       a.add({ id: 'music', order: 1, label: '音樂', icon: '♪', onSelect: () => hits.push('music') });
@@ -26,13 +26,13 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await tap('h1', fr()); await p.waitForTimeout(400);
     ok(tag, '框裡：點頁面空白處收回選單', (await items()) === 0);
     await tap('.cab-main'); await p.waitForTimeout(400);
-    await tap('.cab-item >> nth=1'); await p.waitForTimeout(300);
+    await tap('.cab-item:has-text("音樂")'); await p.waitForTimeout(300);
     ok(tag, '框裡：選單點 🎵 有反應', (await p.evaluate(() => hits.join())) === 'music');
     await tap('.cab-main'); await p.waitForTimeout(400);
-    await tap('.cab-item >> nth=2'); await p.waitForTimeout(300);
+    await tap('.cab-item:has-text("Brain Dump")'); await p.waitForTimeout(300);
     ok(tag, '框裡：選單點 🎙 有反應', (await p.evaluate(() => hits.join())) === 'music,dump');
     await tap('.cab-main'); await p.waitForTimeout(400);
-    await tap('.cab-item >> nth=0'); await p.waitForTimeout(800);
+    await tap('.cab-item:has-text("回")'); await p.waitForTimeout(800);
     ok(tag, '框裡換過頁後 🏠 回 LF 桌面', await p.evaluate(() => document.getElementById('lfShell').hidden), p.url());
     await tap('.cab-main'); await p.waitForTimeout(400);
     await tap('h1'); await p.waitForTimeout(300);
@@ -48,7 +48,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
       return button.opacity === '1' && button.width === '60px' && head.opacity === '1'
         && base.backgroundColor === 'rgba(102, 102, 108, 0.86)';
     }));
-    await tap('.cab-item >> nth=0'); await p.waitForTimeout(800);
+    await tap('.cab-item:has-text("回")'); await p.waitForTimeout(800);
     ok(tag, '?app= 開的框按 🏠 關框', await p.evaluate(() => document.getElementById('lfShell').hidden));
 
     // C. 單獨開的 SR 頁（lf-back.js）：🏠 🎵，點外面收回，🏠 回 LF
@@ -58,11 +58,11 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await tap('h1'); await p.waitForTimeout(300);
     ok(tag, 'SR 單頁：點外面收回', (await items()) === 0);
     await tap('.cab-main'); await p.waitForTimeout(400);
-    await tap('.cab-item >> nth=1'); await p.waitForTimeout(800);
+    await tap('.cab-item:has-text("音樂")'); await p.waitForTimeout(800);
     ok(tag, 'SR 單頁：🎵 回 LF 並把這頁開在框裡', /\/lf\//.test(p.url()) && await p.evaluate(() => !!document.getElementById('lfShell') && !document.getElementById('lfShell').hidden), p.url().slice(0, 90));
     await p.goto(H + '/sr/a.html?lfhome=' + encodeURIComponent(H + '/lf/')); await p.waitForTimeout(1200);
     await tap('.cab-main'); await p.waitForTimeout(400);
-    await tap('.cab-item >> nth=0'); await p.waitForTimeout(800);
+    await tap('.cab-item:has-text("回")'); await p.waitForTimeout(800);
     ok(tag, 'SR 單頁：🏠 回 LF', /\/lf\/(t\.html)?(\?|$)/.test(p.url()) && await p.evaluate(() => !document.getElementById('lfShell') || document.getElementById('lfShell').hidden), p.url().slice(0, 90));
 
     // D. 拖曳到右邊、還原位置
