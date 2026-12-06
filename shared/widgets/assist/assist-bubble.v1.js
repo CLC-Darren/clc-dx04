@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '24';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '25';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -276,7 +276,7 @@
     function wrapRel(rel, N) {   // 7 個以上才繞一整圈：把相對位置折進 [1.5-N/2, 1.5+N/2)
       var lo = 1.5 - N / 2; return rel - Math.floor((rel - lo) / N) * N;
     }
-    function place(animate) {
+    function wheelPlace(animate) {
       if (!wheel) return;
       var N = wheel.list.length, loop = N >= 7;
       wheel.nodes.forEach(function (b, i) {
@@ -300,10 +300,10 @@
       var c = center(), dir = c.side === 'left' ? 1 : -1, list = choices().slice(0, MAXN), n = list.length;
       if (!n) return;
       off = Math.max(0, Math.min(Math.max(0, n - VIS), off));
-      var lo = B / 2 + 16, hi = innerHeight - B / 2 - 32 - sb, G = 55, R = 88;   // 底部多留一點（含 iPhone 安全區）
+      var lo = B / 2 + 16, hi = innerHeight - B / 2 - 32 - sb, G = 52, R = 80;   // 底部多留一點（含 iPhone 安全區）
       var slots = Math.max(3, Math.min(n, VIS));   // 弧上至少 3 格（上、中、下），從最上面開始放；少於 4 個時下面留空
       var dy0 = -(slots - 1) / 2 * G, bottom = dy0 + (slots - 1) * G;
-      dy0 += Math.min(0, hi - (c.y + bottom)) || Math.max(0, lo - (c.y + dy0));   // 靠上／靠下放不下時整排平移
+      dy0 += Math.min(0, hi - (c.y + bottom + (n > VIS ? G * 0.7 : 0))) || Math.max(0, lo - (c.y + dy0));   // 靠上／靠下放不下時整排平移
       R = Math.max(R, Math.max(Math.abs(dy0), Math.abs(dy0 + (slots - 1) * G)) / 0.92);   // 只看 4 格視窗內的；半徑跟原本一樣，不另外放大
       var nodesNew = [];
       list.forEach(function (it, i) {
@@ -326,18 +326,18 @@
         document.body.appendChild(b); nodes.push(b); nodesNew.push(b);
       });
       wheel = { list: list, nodes: nodesNew, c: c, dir: dir, G: G, R: R, dy0: dy0, lo: lo, hi: hi };
-      place(false);
+      wheelPlace(false);
       nodes.forEach(function (b) { b.style.transformOrigin = (c.x - b.offsetLeft) + 'px ' + (c.y - b.offsetTop) + 'px'; });
       requestAnimationFrame(function () { requestAnimationFrame(function () {
         nodes.forEach(function (n) { n.classList.add('cab-in'); if (hoverMode) n.style.transform = 'scale(var(--s,1))'; });
-        setTimeout(function () { nodes.forEach(function (n) { n.style.transformOrigin = '50% 50%'; }); place(true); }, 700 + nodes.length * 45);   // 進場動畫跑完後才開啟滑動動畫
+        setTimeout(function () { nodes.forEach(function (n) { n.style.transformOrigin = '50% 50%'; }); wheelPlace(true); }, 700 + nodes.length * 45);   // 進場動畫跑完後才開啟滑動動畫
       }); });
     }
     function scroll(d) {   // d＝+1：往下轉一格（露出後面的項目）
       var n = nodes.length; if (n <= VIS) return;
       var loop = n >= 7, nx = off + d;
       if (loop) nx = ((nx % n) + n) % n; else nx = Math.max(0, Math.min(n - VIS, nx));
-      if (nx === off) return; off = nx; place(true);
+      if (nx === off) return; off = nx; wheelPlace(true);
     }
     var sw = null;
     function startSwipe(e) { if (!wheel || nodes.length <= VIS) return; sw = { y: e.clientY, off0: off, moved: false }; }
@@ -346,7 +346,7 @@
       if (!s.moved) return;
       var n = nodes.length, loop = n >= 7, t = Math.round(off);
       off = loop ? ((t % n) + n) % n : Math.max(0, Math.min(n - VIS, t));
-      place(true); setTimeout(function () { swiped = false; }, 350);
+      wheelPlace(true); setTimeout(function () { swiped = false; }, 350);
     }
     document.addEventListener('pointermove', function (e) {
       if (!sw || !isOpen || !wheel) return;
@@ -355,7 +355,7 @@
       sw.moved = true; swiped = true;
       var n = nodes.length, v = sw.off0 + dy / wheel.G;
       if (n >= 7) v = ((v % n) + n) % n; else v = Math.max(-0.3, Math.min(n - VIS + 0.3, v));
-      off = v; place(false);
+      off = v; wheelPlace(false);
     });
     document.addEventListener('pointerup', swipeEnd);
     document.addEventListener('pointercancel', swipeEnd);
