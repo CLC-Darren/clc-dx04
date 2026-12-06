@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#203d32">
+  <title>新人人數回報紀錄｜CLC Christmas 2026</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="count-reports.css">
+</head>
+<body class="count-report-page">
+  <header class="report-header">
+    <a href="./#attendees">← 回新人回報總覽</a>
+    <span>CLC Christmas 2026</span>
+  </header>
+  <main class="report-main">
+    <nav id="reportBranches" class="count-report-nav" aria-label="分堂紀錄"></nav>
+    <h1 id="reportTitle">新人人數回報紀錄</h1>
+    <p id="reportStatus" role="status">正在讀取回報紀錄…</p>
+    <div id="reportContent" hidden>
+      <div class="report-filters">
+        <label>活動日期 <select id="reportDate"><option value="">全部日期</option></select></label>
+        <label>聚會場次 <select id="reportService"><option value="">全部場次</option></select></label>
+        <label>搜尋紀錄 <input id="reportSearch" type="search" placeholder="填報人或聚會名稱"></label>
+      </div>
+      <section aria-labelledby="serviceSummaryTitle">
+        <h2 id="serviceSummaryTitle">各場次回報概況</h2>
+        <ul id="serviceSummary" class="service-summary"></ul>
+      </section>
+      <section aria-labelledby="reportListTitle">
+        <h2 id="reportListTitle">逐筆回報紀錄</h2>
+        <p id="reportTotal" role="status"></p>
+        <div class="report-table-wrap" role="region" aria-label="逐筆回報表格" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">活動日期</th><th scope="col">聚會場次</th><th scope="col">新朋友人數</th><th scope="col">填報人</th><th scope="col">登記時間（台北）</th></tr></thead>
+            <tbody id="reportRows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script type="module" src="count-reports.js?v=20261206-public"></script>
+</body>
+</html>

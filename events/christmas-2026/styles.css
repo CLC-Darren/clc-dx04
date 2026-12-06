@@ -155,7 +155,7 @@
 .hero-live-total span{font-size:14px;font-weight:700;color:#fff6e4}
 .hero-live-meta{font-size:14px;color:#e0e5d8;margin:5px 0 0}
 .hero-live-branches{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
-.hero-live-branches span{border:1px solid #ffffff2d;padding:5px 9px;border-radius:99px;color:#f6f6ed;font-size:14px}
+.hero-live-branches :is(span,a){border:1px solid #ffffff2d;padding:5px 9px;border-radius:99px;color:#f6f6ed;font-size:14px}
 .hero-live-branches b{color:#e9c477;margin-right:3px}
 .hero-quick-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:end;max-width:380px}
 .hero-action-primary,.hero-action-outline{cursor:pointer;border-radius:11px;padding:13px 16px;font-weight:750;font-family:inherit;font-size:14px;white-space:nowrap;transition:transform .15s,background .15s}
@@ -188,7 +188,7 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 .count-submission-dialog .form-grid .full{grid-column:1/-1}
 .count-submission-dialog .form-grid input,.count-submission-dialog .form-grid select,.count-submission-dialog .form-grid textarea{background:#fff}
 @media(max-width:760px){.hero{min-height:570px}.hero-content{padding-top:48px}.hero-live-panel{margin-top:26px;flex-direction:column;align-items:stretch;padding:17px 19px;gap:17px}.hero-quick-actions{max-width:none;justify-content:stretch}.hero-quick-actions button{flex:1}.hero-live-total strong{font-size:clamp(42px,10vw,62px)}.hero-live-total span{font-size:14px}.hero-bottom{margin-top:24px}.stat-people{padding-left:12px!important}}
-@media(max-width:480px){.hero{min-height:0}.hero h1{margin-top:25px}.hero-live-panel{padding:15px 14px}.hero-quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hero-action-primary,.hero-action-outline{font-size:14px;padding:12px 8px;white-space:normal}.hero-action-primary span,.hero-action-outline span{margin-left:2px}.hero-live-branches{gap:5px}.hero-live-branches span{font-size:14px;padding:3px 6px}.hero-bottom{margin-top:20px}.stat-people{padding-left:10px!important}.submission-dialog-head{padding:17px 16px}.submission-dialog-body{padding:15px 15px 22px;max-height:calc(91dvh - 95px)}.count-submission-dialog .form-grid{grid-template-columns:1fr}.count-submission-dialog .form-grid .full{grid-column:1}.submission-dialog .meal-prices{grid-template-columns:1fr}}
+@media(max-width:480px){.hero{min-height:0}.hero h1{margin-top:25px}.hero-live-panel{padding:15px 14px}.hero-quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.hero-action-primary,.hero-action-outline{font-size:14px;padding:12px 8px;white-space:normal}.hero-action-primary span,.hero-action-outline span{margin-left:2px}.hero-live-branches{gap:5px}.hero-live-branches :is(span,a){font-size:14px;padding:3px 6px}.hero-bottom{margin-top:20px}.stat-people{padding-left:10px!important}.submission-dialog-head{padding:17px 16px}.submission-dialog-body{padding:15px 15px 22px;max-height:calc(91dvh - 95px)}.count-submission-dialog .form-grid{grid-template-columns:1fr}.count-submission-dialog .form-grid .full{grid-column:1}.submission-dialog .meal-prices{grid-template-columns:1fr}}
 
 /* 2026-11-11: 主視覺字距與餐點多圖上傳（其他區塊不變） */
 @media(min-width:641px){.meal-entry-fields{grid-template-columns:208px minmax(0,1fr)}}
@@ -359,3 +359,6 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 .central-asset-card > .voucher-note-actions { padding: 0 12px 10px; margin-top: auto; }
 #voucherNoteDialog [hidden] { display: none; }
 #voucherNoteInput { display: block; box-sizing: border-box; width: 100%; resize: vertical; margin: 6px 0 12px; }
+
+.hero-live-branches a{text-decoration:none;background:#ffffff12;border-color:#e9c47788}
+.hero-live-branches a:hover,.hero-live-branches a:focus-visible{background:#ffffff26;border-color:#e9c477}

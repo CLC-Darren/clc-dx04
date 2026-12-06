@@ -1,6 +1,7 @@
 // 2026 CLC Christmas：所有表單免登入，新增即公開；只有兩位 Superuser 可刪除。
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
+import {countReportBranches,countServicesByBranch,schedule} from './count-services.js';
 const configured=!Object.values(firebaseConfig).some(v=>!v||String(v).includes('PASTE_'));
 const [appSDK,authSDK,dbSDK]=configured?await Promise.all([
   import('https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js'),
@@ -13,7 +14,6 @@ const {getFirestore,collection,doc,addDoc,setDoc,deleteDoc,onSnapshot,getDocFrom
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const localPrefix='clc_christmas_2026_public_';
-const schedule=[['2026-12-05','12/05（六）'],['2026-12-06','12/06（日）'],['2026-12-12','12/12（六）'],['2026-12-13','12/13（日）'],['2026-12-19','12/19（六）宏匯'],['2026-12-20','12/20（日）宏匯'],['2026-12-26','12/26（六）'],['2026-12-27','12/27（日）']];
 const seed=[
   {id:'central',type:'central',title:'中央統一提供',owner:'中央統籌',description:'餐點兌換券原則兌換至 12 月底；各分堂可彈性評估延長。',couponStatus:'待確認',stickerStatus:'待確認',notes:''},
   {id:'honghui-kit',type:'supplies',title:'宏匯｜禮物與茶點',owner:'中央統籌',description:'預估 600 位新朋友；接待桌提供小點心、飲料。',giftCount:'600',giftStatus:'待確認',refreshmentStatus:'待確認',notes:''},
@@ -60,7 +60,12 @@ function renderCounts(){const reports=[...state.counts.entries()].map(([id,v])=>
   $('heroCountMeta').hidden=!reports.length;
   $('heroCountMeta').textContent=reports.length?`最近回報：${reports[0].branch} · ${reports[0]['service']} · ${prettyTime(reports[0].createdAt)}`:'';
   const groups=['江翠','新莊','林口','宏匯聖誕'];
-  $('heroCountBreakdown').innerHTML=groups.map(branch=>`<span><b>${esc(branch)}</b> ${reports.filter(r=>r.branch===branch).reduce((sum,r)=>sum+Math.max(0,Number(r.count)||0),0).toLocaleString('zh-TW')}</span>`).join('');
+  $('heroCountBreakdown').innerHTML=groups.map(branch=>{
+    const key=Object.keys(countReportBranches).find(id=>countReportBranches[id]===branch);
+    const total=reports.filter(row=>row.branch===branch).reduce((sum,row)=>sum+Math.max(0,Number(row.count)||0),0).toLocaleString('zh-TW');
+    const label=`<b>${esc(branch)}</b> ${total}`;
+    return key?`<a href="./count-reports?branch=${key}" aria-label="${esc(branch)}，${total} 人，查看回報紀錄">${label} ↗</a>`:`<span>${label}</span>`;
+  }).join('');
   renderRecent();
 }
 function renderRecent(){
@@ -100,11 +105,6 @@ async function removeUpdate(id){if(!admin()||!state.updates.has(id)||!confirm('�
 async function removeSection(sectionId){const latest=latestFor(sectionId);if(latest)return removeUpdate(latest.id);if(!admin()||!state.sections.has(sectionId)||!confirm('確定刪除此項原有資料？'))return;try{await deleteDoc(docRef('sections',sectionId));toast('已刪除原有資料')}catch(e){toast('刪除失敗：'+safeMsg(e))}}
 async function removeCount(id){if(!admin()||!state.counts.has(id)||!confirm('管理者確定刪除此筆人數回報？刪除後總數會同步更新。'))return;try{await deleteDoc(docRef('counts',id));toast('已刪除這筆人數回報')}catch(e){toast('刪除失敗：'+safeMsg(e))}}
 // 新人人數回報：場次依分堂切換；宏匯聖誕保留原本的四場安排。
-const countServicesByBranch={
-  '江翠':['青崇','晚崇','主日第一堂','主日第二堂','主日第三堂'],
-  '新莊':['青崇','主日第一堂','主日第二堂'],
-  '林口':['青崇','主日第一堂','主日第二堂']
-};
 const countHonghuiServices={
   '2026-12-19':['週六下午（學青）','週六晚上（社青）'],
   '2026-12-20':['週日早上','週日下午']
