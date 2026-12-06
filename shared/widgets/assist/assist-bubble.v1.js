@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '21';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '22';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -256,8 +256,17 @@
       var N = Math.max(3, n), R = N > 3 ? 88 : 75, span = Math.min(140, 55 * (N - 1)), lo = B / 2 + 16, hi = innerHeight - B / 2 - 32 - sb;   // 底部多留一點（含 iPhone 安全區），太貼底不自然
       // 角度：0＝水平朝畫面中間，正＝往下；order 大的在最上面（Brain Dump、音樂、🏠 由上往下）
       var angs = list.map(function (_, i) { return -span / 2 + (n - 1 - i) * span / (N - 1); });
-      var bias = 0, fits = function (bs) { return angs.every(function (a) { var y = c.y + R * Math.sin((a + bs) * Math.PI / 180); return y >= lo && y <= hi && Math.abs(a + bs) <= 95; }); };
-      for (var t = 0; t <= 90; t += 5) { if (fits(c.y > innerHeight / 2 ? -t : t)) { bias = c.y > innerHeight / 2 ? -t : t; break; } if (fits(c.y > innerHeight / 2 ? t : -t)) { bias = c.y > innerHeight / 2 ? t : -t; break; } }
+      // 等高的列：上下間距一樣（純等角度時中間兩顆會隔得比較開，看起來不平均）。
+      // 頭像靠上／靠下放不下時，整排一起往畫面中間平移，弧的半徑跟著放大、圓心仍是頭像，不再整條轉歪。
+      var G = 2 * R * Math.sin(span / 2 * Math.PI / 180) / (N - 1), bias = 0;
+      var dys = angs.map(function (a) { return R * Math.sin(a * Math.PI / 180); });
+      var top = Math.min.apply(null, dys), bot = Math.max.apply(null, dys);
+      dys = dys.map(function (_, j) { return bot - j * G; });   // j＝0（order 最小，🏠）在最下面，一列一列往上
+      top = dys[n - 1]; bot = dys[0];
+      var shift = Math.min(0, hi - (c.y + bot)) || Math.max(0, lo - (c.y + top));
+      dys = dys.map(function (d) { return d + shift; });
+      R = Math.max(R, Math.max.apply(null, dys.map(Math.abs)) / 0.92);
+      angs = dys.map(function (d) { return Math.asin(d / R) * 180 / Math.PI; });
       list.forEach(function (it, i) {
         var a = (angs[i] + bias) * Math.PI / 180;
         var x = c.x + dir * R * Math.cos(a), y = Math.max(lo, Math.min(hi, c.y + R * Math.sin(a)));
@@ -392,6 +401,14 @@
     main.addEventListener('pointerup', drop);
     main.addEventListener('pointercancel', drop);
     main.addEventListener('contextmenu', function (e) { e.preventDefault(); if (ptype !== 'touch' && ptype !== 'pen') showCtx(); });   // 電腦右鍵
+    // 快速回首頁（只限電腦）：滑鼠雙擊頭像，或按 Alt＋H；執行選單裡的「回主畫面」（沒有這一項＝已經在首頁，就只開心一下）
+    function goHome() { var h = items.filter(function (it) { return it.id === 'home' && !it.hidden; })[0]; close(); if (h && h.onSelect) h.onSelect(); else eve.emote('happy', 1200); }
+    main.addEventListener('dblclick', function (e) { if (ptype !== 'mouse' || dragged) return; e.preventDefault(); goHome(); });
+    document.addEventListener('keydown', function (e) {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyH' || main.hidden) return;
+      var t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault(); goHome();
+    });
     main.addEventListener('click', function (e) { if (dragged) { dragged = false; return; } if (hoverMode && ptype === 'mouse' && hoverOpened && e.detail !== 0) return; activate(e.detail === 0); });
 
     // 點外面就收起（不擋住被點的東西）；Esc 收起；方向鍵在選項間移動

@@ -9,7 +9,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     const ctx = await b.newContext(mobile ? devices['iPhone 13'] : { viewport: { width: 1200, height: 800 } }); await setup(ctx);
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
     const tap = (sel, f = p) => mobile ? f.tap(sel) : f.click(sel);
-    const items = () => p.$$eval('.cab-item', n => n.length);
+    const items = () => p.$$eval('.cab-item.cab-in', n => n.length);   // 收起時按鈕會淡出 0.5 秒才移除，只算還展開著的
     const fr = () => p.frame({ url: /\/(sr|ya)\// });
     const extra = () => p.evaluate(() => { const a = CLCAssist.get({ key: 'clc_assist' }); window.hits = [];
       a.add({ id: 'music', order: 1, label: '音樂', icon: '♪', onSelect: () => hits.push('music') });
