@@ -88,6 +88,8 @@ window.CLC_SITES = [
   { key: 'ya', label: 'CLC YA', url: 'https://clc-dx04.pages.dev/ya/' },
   { key: 'sr', label: 'CLC SR', url: 'https://clc-dx04.pages.dev/sr/' }
 ];
+// LF 網域掛載（linfamily.pages.dev/dx/）：留在同一個 LF 入口，不跳到 DX 網域（shared/auth/vault.v1.js 的 CLCPath）
+if (window.CLCPath && window.CLCPath.mount) window.CLC_SITES.forEach(s => { s.url = s.url.replace('https://clc-dx04.pages.dev', window.CLCPath.mount); });
 
 // 將使用者輸入的文字放進 innerHTML 前必須先跳脫，避免被植入惡意程式碼。
 window.clcEscapeHtml = function(value) {
@@ -740,7 +742,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const DX_HOST = 'clc-dx04.pages.dev';
   function originalUrl(href) {
     if (window.CLCShareURL) return window.CLCShareURL.resolve(href, location.href);
-    const u = new URL(href, location.href);
+    let u = new URL(href, location.href);
+    // LF 網域掛載（/dx/…）的頁面換成 DX 原網址再判斷（分享原生網址）
+    const CP = window.CLCPath;
+    if (CP && CP.mount && u.origin === location.origin && (u.pathname === CP.mount || u.pathname.indexOf(CP.mount + '/') === 0)) u = new URL('https://' + DX_HOST + CP.v(u.pathname) + u.search + u.hash);
     // A wrapper without the resolver is not a valid share destination.
     if ((u.origin === 'https://clc-dx04.pages.dev' || u.origin === ORIGINAL_HOSTS.lf) &&
         ((/^\/(?:lf\/?)?(?:index(?:\.html)?)?$/.test(u.pathname) && u.searchParams.has('app')) ||

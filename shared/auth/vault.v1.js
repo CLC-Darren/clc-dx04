@@ -10,6 +10,33 @@
 */
 (function () {
   'use strict';
+  // LF 網域掛載（2026-12-06 平台搬遷）：linfamily.pages.dev 的 /dx/ 是 DX、/dx/ya/、/dx/sr/ 是 YA、SR，其餘是 LF。
+  // DX 程式一律用「虛擬路徑」判斷（DX 網域原本的樣子：LF＝/lf/、DX＝/）；v()：實際→虛擬，r()：虛擬→實際。其他網域不變。
+  if (!window.CLCPath) {
+    const h = location.hostname;
+    const mount = (h === 'linfamily.pages.dev' || /\.linfamily\.pages\.dev$/.test(h)) ? '/dx' : '';
+    const v = p => {
+      if (!mount || typeof p !== 'string' || p[0] !== '/') return p;
+      if (p === mount) return '/';
+      return p.indexOf(mount + '/') === 0 ? p.slice(mount.length) : '/lf' + p;
+    };
+    const r = p => {
+      if (!mount || typeof p !== 'string' || p[0] !== '/' || p[1] === '/') return p;
+      if (/^\/lf(?=$|[/?#])/.test(p)) return p.slice(3).replace(/^(?=[?#]|$)/, '/');
+      return mount + p;
+    };
+    // DX／YA／SR 原網址 → 同一個 LF 入口裡的掛載網址（其他網址原樣）
+    const NATIVE = { 'https://clc-dx04.pages.dev': '', 'https://clc-ya-portal.pages.dev': '/ya', 'https://clc-sr-portal.pages.dev': '/sr' };
+    const local = href => {
+      if (!mount) return href;
+      try {
+        const u = new URL(href, location.href);
+        if (!Object.prototype.hasOwnProperty.call(NATIVE, u.origin)) return href;
+        return location.origin + r(NATIVE[u.origin] + u.pathname) + u.search + u.hash;
+      } catch (_) { return href; }
+    };
+    window.CLCPath = Object.freeze({ mount, v, r, local });
+  }
   if (window.CLCVault) return;
   const PREFIX = 'firebase:authUser:';
   const LF_KEY = PREFIX + 'AIzaSyBPcURIjgwtEVi_nTaZT569e_nwJb4IsUs:[DEFAULT]';
@@ -23,16 +50,18 @@
   const rem = (st, k) => { try { oRem.call(st, k); } catch (_) {} };
 
   // ---------- 這個分頁的入口 ----------
-  const path = location.pathname;
+  const CP = window.CLCPath;
+  const path = CP.v(location.pathname);
   const pageSite = /^\/lf(\/|$)/.test(path) ? 'lf' : /^\/ya(\/|$)/.test(path) ? 'ya' : /^\/sr(\/|$)/.test(path) ? 'sr' : 'dx';
   const within = (site, entry) => { for (let s = site; s; s = PARENT[s]) if (s === entry) return true; return false; };
   function findEntry() {
+    if (CP.mount) return 'lf'; // LF 網域＝LF 入口；獨立 DX 在 DX 自己的網域
     const q = new URLSearchParams(location.search);
     if (q.get('lfhome')) return 'lf';
     const stored = get(ss, 'clc_entry_site');
     // /sites/ 是 DX 的入口軌道，不是 query.site 所指的子站。LF 必須有明確入口或真實 LF 外殼。
     if (/^\/sites(?:\/(?:index\.html)?)?$/.test(path)) {
-      try { if (window.top !== window && window.top.CLCVault?.entry === 'lf' && /^\/lf(?:\/|$)/.test(window.top.location.pathname)) return 'lf'; } catch (_) {}
+      try { if (window.top !== window && window.top.CLCVault?.entry === 'lf' && /^\/lf(?:\/|$)/.test(CP.v(window.top.location.pathname))) return 'lf'; } catch (_) {}
       return 'dx';
     }
     if (PARENT.hasOwnProperty(stored) && within(pageSite, stored)) return stored;
@@ -158,7 +187,7 @@
     }
     const ev = new CustomEvent('clc-entry-logout', { cancelable: true, detail: { entry, remote } });
     if (window.dispatchEvent(ev)) {
-      if (entry === 'dx' && !rootDX) location.replace('/?welcome=1');
+      if (entry === 'dx' && !rootDX) location.replace(CP.r('/?welcome=1'));
       else location.reload();
     }
   }

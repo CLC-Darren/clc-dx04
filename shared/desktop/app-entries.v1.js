@@ -171,10 +171,12 @@
     return select;
   }
 
+  // LF 網域掛載（/dx/）：DX／YA／SR 原網址換成同一入口的掛載網址，路徑用虛擬路徑判斷（shared/auth/vault.v1.js 的 CLCPath）
+  const CP = window.CLCPath || { mount:'', v:p => p, local:h => h };
   function webURL(value) {
     if (!value || value === '#') return null;
     try {
-      const url = new URL(value,location.href);
+      const url = new URL(CP.local(value),location.href);
       return ['https:','http:'].includes(url.protocol) && !url.username && !url.password ? url : null;
     } catch (_) { return null; }
   }
@@ -188,7 +190,7 @@
 
   function otherSitePage(url) {
     const lf = p => /^\/lf(?:\/|$)/.test(p);
-    return location.hostname === 'clc-dx04.pages.dev' && lf(url.pathname) && !lf(location.pathname);
+    return (location.hostname === 'clc-dx04.pages.dev' || !!CP.mount) && url.origin === location.origin && lf(CP.v(url.pathname)) && !lf(CP.v(location.pathname));
   }
 
   function resolveLink(entry, href, fallback, inside) {
@@ -205,7 +207,8 @@
   let openFrame;
   const useHeaderMenu = location.origin === 'https://clc-ya-portal.pages.dev' ||
     location.origin === 'https://clc-sr-portal.pages.dev' ||
-    (location.origin === 'https://clc-dx04.pages.dev' && /^\/(?:ya|sr)(?:\/|$)/.test(location.pathname));
+    (location.origin === 'https://clc-dx04.pages.dev' && /^\/(?:ya|sr)(?:\/|$)/.test(location.pathname)) ||
+    (!!CP.mount && /^\/(?:ya|sr)(?:\/|$)/.test(CP.v(location.pathname)));
   function showInHeader(destination, trigger) {
     const header = document.getElementById('clc-header');
     if (!header || !header.getBoundingClientRect().height) return false;

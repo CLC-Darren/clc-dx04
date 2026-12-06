@@ -33,6 +33,14 @@
       "profile": "browser",
       "level": "L3",
       "timeoutSeconds": 120
+    },
+    {
+      "id": "clc-path",
+      "path": "tests/clc-path.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
     }
   ]
 }
