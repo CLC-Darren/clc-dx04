@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '23';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '24';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -283,7 +283,7 @@
         var rel = i - off; if (loop) rel = wrapRel(rel, N);
         var d = Math.max(0, -rel, rel - (VIS - 1));   // 超出 4 格視窗的距離
         var dy = wheel.dy0 + rel * wheel.G;
-        var a = Math.asin(Math.max(-1, Math.min(1, dy / wheel.R)));
+        var a = Math.asin(Math.max(-0.92, Math.min(0.92, dy / wheel.R)));
         var x = wheel.c.x + wheel.dir * wheel.R * Math.cos(a), y = wheel.c.y + dy;
         var vis = d < 1.2 && y > wheel.lo - 30 && y < wheel.hi + 30;
         b.style.setProperty('--o', vis ? Math.max(0, 1 - d * 0.6).toFixed(2) : '0');
@@ -304,7 +304,7 @@
       var slots = Math.max(3, Math.min(n, VIS));   // 弧上至少 3 格（上、中、下），從最上面開始放；少於 4 個時下面留空
       var dy0 = -(slots - 1) / 2 * G, bottom = dy0 + (slots - 1) * G;
       dy0 += Math.min(0, hi - (c.y + bottom)) || Math.max(0, lo - (c.y + dy0));   // 靠上／靠下放不下時整排平移
-      R = Math.max(R, (Math.abs(dy0) + 2.5 * G) / 0.92, (Math.abs(dy0 + (VIS - 1) * G) + 1.5 * G) / 0.92);
+      R = Math.max(R, Math.max(Math.abs(dy0), Math.abs(dy0 + (slots - 1) * G)) / 0.92);   // 只看 4 格視窗內的；半徑跟原本一樣，不另外放大
       var nodesNew = [];
       list.forEach(function (it, i) {
         var b = document.createElement('button');
