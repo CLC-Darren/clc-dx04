@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '25';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '26';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -285,7 +285,7 @@
         var dy = wheel.dy0 + rel * wheel.G;
         var a = Math.asin(Math.max(-0.92, Math.min(0.92, dy / wheel.R)));
         var x = wheel.c.x + wheel.dir * wheel.R * Math.cos(a), y = wheel.c.y + dy;
-        var vis = d < 1.2 && y > wheel.lo - 30 && y < wheel.hi + 30;
+        var vis = d < 1.2 && y > wheel.lo - 30 && y < wheel.hi + 62;
         b.style.setProperty('--o', vis ? Math.max(0, 1 - d * 0.6).toFixed(2) : '0');
         b.style.setProperty('--s', vis ? (1 - Math.min(d, 1) * 0.35).toFixed(2) : '.5');
         b.classList.toggle('cab-far', !vis || d > 0.5);
@@ -303,7 +303,7 @@
       var lo = B / 2 + 16, hi = innerHeight - B / 2 - 32 - sb, G = 52, R = 80;   // 底部多留一點（含 iPhone 安全區）
       var slots = Math.max(3, Math.min(n, VIS));   // 弧上至少 3 格（上、中、下），從最上面開始放；少於 4 個時下面留空
       var dy0 = -(slots - 1) / 2 * G, bottom = dy0 + (slots - 1) * G;
-      dy0 += Math.min(0, hi - (c.y + bottom + (n > VIS ? G * 0.7 : 0))) || Math.max(0, lo - (c.y + dy0));   // 靠上／靠下放不下時整排平移
+      dy0 += Math.min(0, hi - (c.y + bottom)) || Math.max(0, lo - (c.y + dy0));   // 靠上／靠下放不下時整排平移
       R = Math.max(R, Math.max(Math.abs(dy0), Math.abs(dy0 + (slots - 1) * G)) / 0.92);   // 只看 4 格視窗內的；半徑跟原本一樣，不另外放大
       var nodesNew = [];
       list.forEach(function (it, i) {
@@ -376,13 +376,18 @@
       var had = nodes.indexOf(document.activeElement) >= 0;
       isOpen = false; main.classList.remove('cab-open'); main.setAttribute('aria-expanded', 'false');
       extra.forEach(function (n) { n.remove(); }); extra = [];
-      if (hoverMode && nodes.length) {
-        var outgoing = nodes; nodes = [];
-        outgoing.forEach(function (n) {
-          n.style.pointerEvents = 'none'; n.tabIndex = -1; n.style.transitionDelay = '0ms';
-          n.style.transform = 'rotate(var(--rot)) scale(.82)'; n.classList.remove('cab-in');
+      if (nodes.length) {   // 收起：沿進場同一條弧反向滑回頭像（順序也反過來）
+        var outgoing = nodes, cc = wheel && wheel.c, n = outgoing.length; nodes = []; wheel = null;
+        extra.forEach(function (x) { x.remove(); }); extra = [];
+        outgoing.forEach(function (b, i) {
+          if (cc) b.style.transformOrigin = (cc.x - b.offsetLeft) + 'px ' + (cc.y - b.offsetTop) + 'px';
+          b.style.pointerEvents = 'none'; b.tabIndex = -1;
+          b.classList.remove('cab-snap');
+          if (hoverMode) b.style.transition = 'transform .48s cubic-bezier(.25,.75,.25,1),opacity .32s ease';
+          b.style.transitionDelay = ((n - 1 - i) * 45) + 'ms';
+          b.style.transform = 'rotate(var(--rot)) scale(.5)'; b.classList.remove('cab-in');
         });
-        setTimeout(function () { outgoing.forEach(function (n) { n.remove(); }); }, 500);
+        setTimeout(function () { outgoing.forEach(function (b) { b.remove(); }); }, 600 + n * 45);
       } else clear();
       render();
       if (had) main.focus();
@@ -393,7 +398,7 @@
     }
     function cancelHoverClose() { clearTimeout(hoverTimer); hoverTimer = null; }
     function scheduleHoverClose(e) {
-      if (!hoverMode || !hoverOpened || (e && e.pointerType !== 'mouse')) return;
+      return;   // 選單展開後不因為滑鼠離開就縮回，只有點外面、Esc 或選了項目才收（要來得及點選單）
       cancelHoverClose();
       hoverTimer = setTimeout(function () {
         if (hold || lifted) return;
