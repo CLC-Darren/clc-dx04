@@ -7,3 +7,22 @@ export const countServicesByBranch={
 };
 
 export const countReportBranches = { jiangcui: '江翠', linkou: '林口', xinzhuang: '新莊' };
+
+const reportingWeeks = schedule
+  .filter(([, label], index) => index % 2 === 1 && !label.includes('宏匯'))
+  .map(([sunday]) => {
+    const cutoff = Date.parse(sunday + 'T14:00:00+08:00');
+    const saturday = schedule[schedule.findIndex(([date]) => date === sunday) - 1][0];
+    return { saturday, sunday, cutoff, end: Date.parse(sunday + 'T00:00:00+08:00') + 86400000 };
+  });
+
+export function missingCountServices(reports, now = Date.now()) {
+  const week = reportingWeeks.find(({ cutoff, end }) => now >= cutoff && now < end);
+  if (!week) return {};
+  return Object.fromEntries(Object.entries(countServicesByBranch).map(([branch, services]) => {
+    const reported = new Set(reports.filter(row =>
+      row.branch === branch && (row.date === week.saturday || row.date === week.sunday)
+    ).map(row => row.service));
+    return [branch, services.filter(service => !reported.has(service))];
+  }));
+}

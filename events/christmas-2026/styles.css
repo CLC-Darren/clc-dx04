@@ -362,3 +362,21 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 
 .hero-live-branches a{text-decoration:none;background:#ffffff12;border-color:#e9c47788}
 .hero-live-branches a:hover,.hero-live-branches a:focus-visible{background:#ffffff26;border-color:#e9c477}
+
+.hero-live-branches .count-overdue::after {
+  content: "";
+  display: inline-block;
+  width: .52rem;
+  height: .52rem;
+  margin-inline-start: .35rem;
+  vertical-align: .08em;
+  border-radius: 50%;
+  background: #ff5555;
+  animation: count-overdue-pulse 1.4s ease-in-out infinite;
+}
+@keyframes count-overdue-pulse {
+  50% { opacity: .45; box-shadow: 0 0 6px 2px #ff5555; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-live-branches .count-overdue::after { animation: none; }
+}

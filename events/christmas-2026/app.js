@@ -1,7 +1,7 @@
 // 2026 CLC Christmas：所有表單免登入，新增即公開；只有兩位 Superuser 可刪除。
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
-import {countReportBranches,countServicesByBranch,schedule} from './count-services.js';
+import {countReportBranches,countServicesByBranch,missingCountServices,schedule} from './count-services.js';
 const configured=!Object.values(firebaseConfig).some(v=>!v||String(v).includes('PASTE_'));
 const [appSDK,authSDK,dbSDK]=configured?await Promise.all([
   import('https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js'),
@@ -27,7 +27,7 @@ const fields={
   supplies:[['giftCount','預估禮物份數','number'],['giftStatus','小禮物準備狀態','select',['待確認','準備中','已完成']],['refreshmentStatus','點心／飲料狀態','select',['待確認','準備中','已完成']],['notes','補充說明','textarea']],
   session:[['leader','現場 Leader／配搭窗口','text'],['team','接待人力分配','text'],['people','預計同工人數','number'],['notes','待確認事項／備註','textarea']]
 };
-const state={db:null,auth:null,authReady:false,authBusy:false,user:null,sections:new Map(),updates:new Map(),counts:new Map(),centralAssets:new Map(),current:null,sending:false};
+const state={db:null,auth:null,authReady:false,authBusy:false,user:null,sections:new Map(),updates:new Map(),counts:new Map(),countsReady:false,centralAssets:new Map(),current:null,sending:false};
 const isAdminUser=user=>!!user?.emailVerified&&superusers.includes((user.email||'').toLowerCase());
 const admin=()=>isAdminUser(state.user);
 const collectionRef=name=>collection(state.db,'christmas2026','main',name);
@@ -54,6 +54,17 @@ function card(item){let content='';if(item.type==='session')content=`<p>主責�
   return `<article class="item-card"><div class="item-top"><span class="kicker">${item.type==='session'?'SESSION':'SUPPORT'}</span><span class="status ${item.hasContent?'confirmed':'draft'}">${item.hasContent?'已公開':'待補資料'}</span></div><h4>${esc(item.title)}</h4>${content}<div class="item-bottom"><small class="smallmeta">${centralLocked?'僅管理者可更新':when?'最近更新 '+esc(when):'開放免登入填寫'}</small>${centralLocked?'':`<button class="card-button" type="button" data-edit="${esc(item.id)}">填寫／更新</button>`}</div>${admin()&&(item.lastUpdateId||state.sections.has(item.id))?`<div class="admin-actions"><button type="button" class="admin-remove" data-remove-section="${esc(item.id)}">管理者刪除${item.lastUpdateId?'最新填報':'舊資料'}</button></div>`:''}</article>`;
 }
 function renderSections(){for(const id of ['centralCards','honghuiCards'])$(id).innerHTML='';for(const s of seed){const item=getSection(s.id);$(s.type==='central'?'centralCards':'honghuiCards').insertAdjacentHTML('beforeend',card(item))}document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openEditor(b.dataset.edit)));document.querySelectorAll('[data-remove-section]').forEach(b=>b.addEventListener('click',()=>removeSection(b.dataset.removeSection)));renderRecent()}
+function renderCountReminders(){
+  const missing=state.countsReady?missingCountServices([...state.counts.values()]):{};
+  for(const link of $('heroCountBreakdown').querySelectorAll('[data-count-branch]')){
+    const services=missing[link.dataset.countBranch]||[];
+    const description=services.length?'本週尚未回報：'+services.join('、'):'';
+    link.classList.toggle('count-overdue',!!description);
+    link.title=description;
+    const label=link.dataset.countBranch+'，'+link.dataset.countTotal+' 人，查看回報紀錄';
+    link.setAttribute('aria-label',description?label+'。'+description:label);
+  }
+}
 function renderCounts(){const reports=[...state.counts.entries()].map(([id,v])=>({...v,id})).sort((a,b)=>sortTime(b)-sortTime(a));const total=reports.reduce((n,r)=>n+Math.max(0,Number(r.count)||0),0);
   $('totalPeople').textContent=total.toLocaleString('zh-TW');
   $('heroPeople').textContent=total.toLocaleString('zh-TW');
@@ -64,7 +75,7 @@ function renderCounts(){const reports=[...state.counts.entries()].map(([id,v])=>
     const key=Object.keys(countReportBranches).find(id=>countReportBranches[id]===branch);
     const total=reports.filter(row=>row.branch===branch).reduce((sum,row)=>sum+Math.max(0,Number(row.count)||0),0).toLocaleString('zh-TW');
     const label=`<b>${esc(branch)}</b> ${total}`;
-    return key?`<a href="./count-reports?branch=${key}" aria-label="${esc(branch)}，${total} 人，查看回報紀錄">${label} ↗</a>`:`<span>${label}</span>`;
+    return key?`<a href="./count-reports?branch=${key}" data-count-branch="${esc(branch)}" data-count-total="${total}" aria-label="${esc(branch)}，${total} 人，查看回報紀錄">${label} ↗</a>`:`<span>${label}</span>`;
   }).join('');
   renderRecent();
 }
@@ -493,7 +504,9 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
   const sub=(name,handler)=>onSnapshot(collectionRef(name),snap=>handler(snap),error=>{console.error('Firestore listener',name,error);notice(`讀取 ${name} 失敗：${safeMsg(error)}。請核對 Firestore Database → Rules 已 Publish。`,true)});
   sub('sections',snap=>{state.sections=new Map(snap.docs.map(d=>[d.id,d.data()]));renderSections()});
   sub('publicUpdates',snap=>{state.updates=new Map(snap.docs.map(d=>[d.id,d.data()]));renderSections();renderVoucherNote()});
-  sub('counts',snap=>{state.counts=new Map(snap.docs.map(d=>[d.id,d.data()]));renderCounts()});
+  sub('counts',snap=>{state.counts=new Map(snap.docs.map(d=>[d.id,d.data()]));state.countsReady=true;renderCounts()});
+  setInterval(renderCountReminders,1000);
+  document.addEventListener('visibilitychange',renderCountReminders);
   sub('centralAssets',snap=>{state.centralAssets=new Map(snap.docs.map(d=>[d.id,d.data()]));renderCentralAssets()});
   // Listen to each album's individual photos; the legacy single-photo documents remain visible.
   for(const albumId of centralAssetIds){
