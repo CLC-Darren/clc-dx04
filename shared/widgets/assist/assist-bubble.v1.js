@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '20';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '21';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -90,7 +90,8 @@
     earTwitch: { l: oval, r: oval, ear: 1, motion: 'ear' }, talking: { l: oval, r: oval, motion: 'talk' }, lookAround: { l: oval, r: oval, motion: 'scan' }
   };
   var IDLE = ['happy', 'curious', 'wink', 'surprise', 'sleepy', 'earTwitch', 'lookAround', 'nod', 'love'];
-  function makeEve() {
+  function makeEve(options) {
+    var calmTalk = !!(options && options.calmTalk), talkFaces = ['neutral','happy','curious','neutral','nod','happy'], talkIndex = 0;
     var p = 'cabEve' + Math.random().toString(36).slice(2, 7), u = function (n) { return 'url(#' + p + n + ')'; };
     var img = function (clip) { return '<image href="' + ART + '" width="120" height="106" preserveAspectRatio="none" clip-path="' + u(clip) + '"/>'; };
     // 耳朵：轉軸放在耳根和頭殼交界的中點；底下墊一條不動的耳根（B 開頭的 clip），耳朵往外轉時補滿縫，不會像跟頭分家
@@ -125,7 +126,7 @@
       nextLook = now + Math.max(3000, ms || 0) + 1800 + Math.random() * 3500;
       wake(); return true;
     }
-    function rest() { play(hold || (music ? 'nod' : 'neutral'), 0); }   // 臨時表情結束後回到的狀態
+    function rest() { if (calmTalk && talking) { play(talkFaces[talkIndex++ % talkFaces.length], 2300 + Math.random() * 900); return; } play(hold || (music ? 'nod' : 'neutral'), 0); }   // 臨時表情結束後回到的狀態
     function frame(now) {
       raf = 0;
       if (!wrap.isConnected || document.hidden) return;   // 不在畫面上就停；回來時 wake() 再開
@@ -150,7 +151,7 @@
       if (earSide === 1) la = -13 + Math.sin(now * 0.045) * 5;
       else if (earSide === 2) ra = 13 - Math.sin(now * 0.045) * 5;
       else if (earSide === 3) { la = -9; ra = 9; }
-      var tk = talking || m === 'talk';
+      var tk = !calmTalk && !still && (talking || m === 'talk');
       if (tk) { var t = Math.abs(Math.sin(now * 0.025)) * 5; la -= t; ra += t; }
       earL.setAttribute('transform', 'rotate(' + (la * 0.7).toFixed(2) + ')'); earR.setAttribute('transform', 'rotate(' + (ra * 0.7).toFixed(2) + ')');
       var sy = 1;
@@ -177,7 +178,7 @@
       emote: function (t, ms) { if (t === 'think') t = 'working'; play(t, ms); },
       // 長時間狀態（錄音中＝聆聽、上傳中＝處理中…）：設了就一直維持，傳空字串取消
       hold: function (t) { t = FACES[t] ? t : ''; if (hold === t) return; hold = t; rest(); },
-      talk: function (v) { if (talking === !!v) return; talking = !!v; if (v) play('talking', 0); else rest(); },
+      talk: function (v) { if (talking === !!v) return; talking = !!v; if (v && calmTalk) { talkIndex = 0; rest(); } else if (v) play('talking', 0); else rest(); },
       music: function (v) { if (music === !!v) return; music = !!v; if (!hold) rest(); }
     };
   }
@@ -439,7 +440,7 @@
   root.CLCAssist = {
     version: 1, build: BUILD,
     // Inline face for readers and dialogs; does not create the floating shortcut menu.
-    createFace: function () { return makeEve(); },
+    createFace: function (options) { return makeEve(options); },
     get: function (o) {
       if (inst) return inst;
       if (!document.body) throw new Error('CLCAssist.get：要等 body 出現後再呼叫');
