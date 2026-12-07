@@ -1,0 +1,2594 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>CLC受洗禮拜服事說明</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="CLC受洗服事說明" />
+  <meta name="theme-color" content="#007a87" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-subtle: #fbfbfd;
+      --surface-elevated: #ffffff;
+      --text-primary: #1d1d1f;
+      --text-secondary: #515154;
+      --text-tertiary: #6e6e73;
+      --accent: #0071e3;
+      --accent-soft: rgba(0, 113, 227, 0.1);
+      --sister: #d93865;
+      --sister-soft: rgba(217, 56, 101, 0.11);
+      --brother: #0066cc;
+      --brother-soft: rgba(0, 102, 204, 0.11);
+      --olive: #6c7a1e;
+      --olive-soft: rgba(108, 122, 30, 0.13);
+      --red-team: #c92a2a;
+      --red-team-soft: rgba(201, 42, 42, 0.11);
+      --border: rgba(0, 0, 0, 0.22);
+      --header-bg: rgba(245, 245, 247, 0.88);
+      --seg-bg: rgba(118, 118, 128, 0.14);
+      --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.08);
+      --modal-border: #0071e3;
+      --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(0, 113, 227, 0.25);
+      --radius-lg: 22px;
+      --radius-md: 16px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #000000;
+      --surface: #1c1c1e;
+      --surface-subtle: #2c2c2e;
+      --surface-elevated: #2c2c2e;
+      --text-primary: #f5f5f7;
+      --text-secondary: #c7c7cc;
+      --text-tertiary: #98989d;
+      --accent: #0a84ff;
+      --accent-soft: rgba(10, 132, 255, 0.18);
+      --sister: #ff375f;
+      --sister-soft: rgba(255, 55, 95, 0.18);
+      --brother: #409cff;
+      --brother-soft: rgba(64, 156, 255, 0.18);
+      --olive: #9fb336;
+      --olive-soft: rgba(159, 179, 54, 0.2);
+      --red-team: #ff453a;
+      --red-team-soft: rgba(255, 69, 58, 0.18);
+      --border: rgba(255, 255, 255, 0.24);
+      --header-bg: rgba(28, 28, 30, 0.88);
+      --seg-bg: rgba(118, 118, 128, 0.26);
+      --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.5);
+      --modal-border: #3898ff;
+      --shadow-modal: 0 24px 70px rgba(0, 0, 0, 0.88), 0 0 0 1px rgba(56, 152, 255, 0.45);
+    }
+
+    /* Hide all scrollbars globally while keeping smooth scrolling */
+    html, body, .svg-frame, .modal-card, .map-selector, .filter-pills {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    html::-webkit-scrollbar,
+    body::-webkit-scrollbar,
+    .svg-frame::-webkit-scrollbar,
+    .modal-card::-webkit-scrollbar,
+    .map-selector::-webkit-scrollbar,
+    .filter-pills::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Minimum font-size enforced >= 10pt (13.33px -> smallest text is 14px / 10.5pt) */
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      font-size: 16.5px;
+      background-color: var(--bg);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      overflow-x: hidden;
+    }
+
+    /* Sticky Apple-style Glass Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--header-bg);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1.5px solid var(--border);
+      transition: background-color 0.25s ease;
+    }
+
+    .header-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      position: relative;
+    }
+
+    .top-bar-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .title-row {
+      text-align: left;
+    }
+
+    @media (min-width: 600px) {
+      .title-row {
+        text-align: center;
+        flex: 1;
+        padding-left: 96px;
+      }
+    }
+
+    .eyebrow {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    /* Theme Toggle Button (Light / Dark) */
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text-primary);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.15s ease, background-color 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .theme-toggle:active {
+      transform: scale(0.96);
+    }
+
+    /* Segmented Control */
+    .segmented-control {
+      display: inline-flex;
+      background: var(--seg-bg);
+      padding: 4px;
+      border-radius: 999px;
+      width: 100%;
+      max-width: 560px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .segmented-control::-webkit-scrollbar { display: none; }
+
+    .tab-btn {
+      flex: 1 0 auto;
+      border: none;
+      background: transparent;
+      padding: 10px 7px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      white-space: nowrap;
+      font-weight: 700;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.25, 0.1, 0.25, 1);
+    }
+
+    #tab-rollcall {
+      flex: 0 0 auto;
+      padding: 10px 14px;
+    }
+
+    .tab-btn.active {
+      background: var(--surface-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+
+    main {
+      max-width: 1020px;
+      margin: 0 auto;
+      padding: 18px 18px 60px;
+    }
+
+    .tab-panel {
+      display: none;
+      animation: fadeIn 0.28s ease;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Clean Search Bar */
+    .quick-bar {
+      margin-bottom: 16px;
+    }
+
+    .search-box {
+      position: relative;
+      width: 100%;
+    }
+
+    .search-box input {
+      width: 100%;
+      padding: 12px 16px 12px 42px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      font-size: 16px;
+      color: var(--text-primary);
+      box-shadow: var(--shadow-sm);
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s, background-color 0.25s;
+    }
+
+    .search-box input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-tertiary);
+      font-size: 16px;
+      pointer-events: none;
+    }
+
+    /* Callout Card (Essential Schedule / Core Info Only) */
+    .callout-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 15px 18px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+      border: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .callout-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .callout-text strong {
+      display: block;
+      font-size: 17px;
+      color: var(--text-primary);
+    }
+
+    .callout-text span {
+      display: block;
+      font-size: 15px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* Section Header */
+    .section-header {
+      margin: 22px 0 12px;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      margin: 0;
+    }
+
+    /* Worker Roster Grid */
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 12px;
+    }
+
+    .worker-card {
+      background: var(--surface);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s, background-color 0.25s;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .worker-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-md);
+      border-color: var(--accent);
+    }
+
+    .worker-card:active {
+      transform: scale(0.98);
+    }
+
+    .card-badge-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .pos-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      width: fit-content;
+    }
+
+    .pos-pill.blue { background: var(--brother-soft); color: var(--brother); }
+    .pos-pill.red { background: var(--red-team-soft); color: var(--red-team); }
+    .pos-pill.olive { background: var(--olive-soft); color: var(--olive); }
+    .pos-pill.pink { background: var(--sister-soft); color: var(--sister); }
+
+    .dual-tag {
+      font-size: 14px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .worker-name {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .worker-preview {
+      font-size: 14.5px;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      line-height: 1.45;
+    }
+
+    /* Vector Diagram Container Card */
+    .diagram-card {
+      background: var(--surface);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 16px;
+    }
+
+    .diagram-top {
+      margin-bottom: 12px;
+    }
+
+    .diagram-title {
+      font-size: 18px;
+      font-weight: 800;
+      margin: 0;
+    }
+
+    .svg-frame {
+      width: 100%;
+      background: #ffffff;
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 8px;
+      overflow-x: auto;
+    }
+
+    .svg-frame svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .map-hotlink {
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .map-hotlink:hover {
+      transform: scale(1.06);
+      filter: drop-shadow(0 3px 8px rgba(0, 113, 227, 0.35));
+    }
+
+    .map-hotlink:active {
+      transform: scale(0.96);
+    }
+
+    .map-selector {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .map-chip {
+      border: 1.5px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .map-chip.active, .map-chip:hover {
+      background: var(--text-primary);
+      color: var(--bg);
+      border-color: var(--text-primary);
+    }
+
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+
+    .filter-pill {
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      padding: 8px 15px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .filter-pill.active {
+      background: var(--text-primary);
+      color: var(--bg);
+      border-color: var(--text-primary);
+    }
+
+    .two-col-diagrams {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 820px) {
+      .two-col-diagrams {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    /* ==================== POP-UP MODAL ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+      opacity: 1;
+    }
+
+    .modal-card {
+      background: var(--surface);
+      width: calc(100vw - 20px);
+      max-width: 680px;
+      height: calc(100vh - 24px);
+      max-height: 94vh;
+      overflow-y: auto;
+      border-radius: 24px;
+      padding: 0 18px 26px;
+      border: 2.5px solid var(--modal-border);
+      box-shadow: var(--shadow-modal);
+      transform: scale(0.95) translateY(10px);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 640px) {
+      .modal-backdrop {
+        padding: 20px;
+      }
+      .modal-card {
+        width: 94vw;
+        height: auto;
+        max-height: 90vh;
+        padding: 0 26px 28px;
+      }
+    }
+
+    .modal-card.compact {
+      height: auto;
+    }
+
+    .modal-backdrop.open .modal-card {
+      transform: scale(1) translateY(0);
+    }
+
+    .modal-top {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--surface);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 18px 0 12px;
+      margin-bottom: 14px;
+      border-bottom: 1.5px solid var(--border);
+    }
+
+    @media (min-width: 640px) {
+      .modal-top {
+        padding-top: 22px;
+      }
+    }
+
+    .modal-header-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .modal-badge-bar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .cross-role-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .cross-role-btn:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .modal-close {
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-primary);
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    }
+    .modal-close:active {
+      transform: scale(0.94);
+    }
+
+    .modal-title {
+      margin: 7px 0 2px;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .modal-subtitle {
+      font-size: 15px;
+      color: var(--text-secondary);
+    }
+
+    .detail-block {
+      background: var(--bg);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      border: 1.5px solid var(--border);
+    }
+
+    .detail-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+    }
+
+    .detail-value {
+      font-size: 16.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      line-height: 1.55;
+    }
+
+    .detail-list {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 16.5px;
+      color: var(--text-primary);
+    }
+
+    .detail-list li {
+      margin-bottom: 6px;
+      line-height: 1.5;
+    }
+
+    .multi-worker-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .multi-worker-btn {
+      flex: 1;
+      padding: 8px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--text-primary);
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .multi-worker-btn.active {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .modal-svg-box {
+      margin-top: 10px;
+      border-radius: 16px;
+      border: 1.5px solid var(--border);
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .modal-svg-inner {
+      padding: 10px;
+      background: #ffffff;
+    }
+
+    .modal-svg-inner svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .route-group {
+      transition: opacity 0.25s ease;
+    }
+    .dimmed .route-group {
+      opacity: 0.16;
+    }
+    .dimmed .route-group.highlighted {
+      opacity: 1;
+    }
+
+    /* Roll Call (點名) */
+    .roll-summary {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .roll-count {
+      font-size: 26px;
+      font-weight: 800;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .roll-count small {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-left: 4px;
+    }
+
+    .roll-progress {
+      flex: 1;
+      min-width: 140px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--seg-bg);
+      overflow: hidden;
+    }
+
+    .roll-progress-bar {
+      height: 100%;
+      width: 0;
+      background: #34c759;
+      border-radius: 999px;
+      transition: width 0.3s ease;
+    }
+
+    .roll-actions {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .roll-action-btn {
+      flex: 1;
+      border: 1.5px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-primary);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .roll-action-btn.danger { color: var(--red-team); }
+
+    .roll-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .roll-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      text-align: left;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      cursor: pointer;
+      color: var(--text-primary);
+      font: inherit;
+      transition: background-color 0.2s, border-color 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .roll-check {
+      flex: 0 0 auto;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 800;
+      color: transparent;
+      transition: all 0.2s;
+    }
+
+    .roll-row.arrived {
+      border-color: #34c759;
+      background: rgba(52, 199, 89, 0.1);
+    }
+
+    .roll-row.arrived .roll-check {
+      background: #34c759;
+      border-color: #34c759;
+      color: #fff;
+    }
+
+    .roll-info { flex: 1; min-width: 0; }
+
+    .roll-name {
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .roll-roles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .roll-time {
+      flex: 0 0 auto;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-tertiary);
+      text-align: right;
+    }
+
+    .roll-row.arrived .roll-time { color: #248a3d; }
+    [data-theme="dark"] .roll-row.arrived .roll-time { color: #30d158; }
+
+    .roll-note {
+      font-size: 14px;
+      color: var(--text-tertiary);
+      margin: -6px 0 16px;
+    }
+
+    .worker-card { position: relative; }
+    .worker-card.arrived::after {
+      content: "✓";
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #34c759;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .note-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 18px; }
+    .note-item {
+      display: flex;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .note-num {
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 17px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .note-body strong { display: block; font-size: 18px; font-weight: 800; color: var(--text-primary); margin-bottom: 6px; }
+    .note-body p { margin: 0; font-size: 16.5px; line-height: 1.6; color: var(--text-secondary); }
+    .note-body .note-quote { color: var(--text-primary); font-weight: 700; }
+
+    .bap-group { margin-bottom: 18px; }
+    .bap-group-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-primary);
+      margin: 0 0 8px;
+    }
+    .bap-group-title span {
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+    .bap-rows {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .bap-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 14px;
+      border-top: 1px solid var(--seg-bg);
+    }
+    .bap-row:first-child { border-top: none; }
+    .bap-num {
+      width: 28px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-tertiary);
+      text-align: right;
+    }
+    .bap-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .bap-name { font-size: 18px; font-weight: 800; color: var(--text-primary); white-space: nowrap; }
+    .bap-district { font-size: 14px; color: var(--text-tertiary); margin-top: 2px; }
+    .bap-note { font-size: 14px; color: var(--text-tertiary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bap-row .pos-pill { flex: 0 0 auto; }
+    .bap-rep-btn {
+      flex: 0 0 auto;
+      border: 1.5px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .bap-row.is-rep { background: rgba(255, 179, 0, 0.12); }
+    .bap-row.is-rep .bap-rep-btn {
+      background: #f5a300;
+      border-color: #f5a300;
+      color: #fff;
+    }
+    .bap-rep-card .bap-rows { border: 2px solid #f5a300; }
+    .bap-rep-card .bap-group-title { color: #c77d00; }
+    [data-theme="dark"] .bap-rep-card .bap-group-title { color: #ffb340; }
+    .bap-hint { font-size: 14px; color: var(--text-tertiary); margin: -6px 0 16px; }
+
+    .roll-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--text-primary);
+      color: var(--bg);
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 2000;
+    }
+
+    .roll-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    footer {
+      text-align: center;
+      padding: 18px 16px 36px;
+      font-size: 14px;
+      color: var(--text-tertiary);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="top-bar-row">
+        <div class="title-row">
+          <div class="eyebrow">11 月 14 日（六）</div>
+          <h1>CLC受洗禮拜服事說明</h1>
+        </div>
+        <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="切換深色或淺色模式">
+          <span id="themeIcon">🌙</span>
+          <span id="themeText">深色模式</span>
+        </button>
+      </div>
+
+      <div class="segmented-control" role="tablist" aria-label="服事分頁切換">
+        <button class="tab-btn active" id="tab-rollcall" role="tab" aria-selected="true" onclick="switchTab('rollcall')">
+          點名
+        </button>
+        <button class="tab-btn" id="tab-reception" role="tab" aria-selected="false" onclick="switchTab('reception')">
+          招待同工
+        </button>
+        <button class="tab-btn" id="tab-communion" role="tab" aria-selected="false" onclick="switchTab('communion')">
+          聖餐同工
+        </button>
+        <button class="tab-btn" id="tab-baptism" role="tab" aria-selected="false" onclick="switchTab('baptism')">
+          受洗名單
+        </button>
+        <button class="tab-btn" id="tab-baptizer" role="tab" aria-selected="false" onclick="switchTab('baptizer')">
+          施洗須知
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Clean Search Box Only -->
+    <div class="quick-bar">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="search" id="searchInput" placeholder="搜尋姓名或位置（如：楊艾倫、招待A、位置 1）" oninput="handleSearch(this.value)" />
+      </div>
+    </div>
+
+    <!-- ==================== PAGE 1: 受洗招待服事同工 ==================== -->
+    <section id="panel-reception" class="tab-panel" role="tabpanel">
+      <div class="callout-card">
+        <div class="callout-icon">⏰</div>
+        <div class="callout-text">
+          <strong>招待通告：8:30 集合，9:20 招待就定位</strong>
+        </div>
+      </div>
+
+      <!-- Floor Plans First -->
+      <div class="two-col-diagrams">
+        <div class="diagram-card">
+          <div class="diagram-top">
+            <h3 class="diagram-title">姊妹招待站位圖（女1 ～ 女4）</h3>
+          </div>
+          <div class="map-selector" id="sister-map-filter"></div>
+          <div class="svg-frame" id="main-sister-svg-container"></div>
+        </div>
+
+        <div class="diagram-card">
+          <div class="diagram-top">
+            <h3 class="diagram-title">弟兄招待站位圖（男1 ～ 男8）</h3>
+          </div>
+          <div class="map-selector" id="brother-map-filter"></div>
+          <div class="svg-frame" id="main-brother-svg-container"></div>
+        </div>
+      </div>
+
+      <!-- Reception Workers Below -->
+      <div class="section-header">
+        <h2 class="section-title">受洗招待服事同工名單</h2>
+      </div>
+
+      <div class="filter-pills">
+        <button class="filter-pill active" onclick="filterReception('all', this)">全部招待 (12位)</button>
+        <button class="filter-pill" onclick="filterReception('sister', this)">姊妹招待 (招待A～D)</button>
+        <button class="filter-pill" onclick="filterReception('brother', this)">弟兄招待 (招待1～8)</button>
+      </div>
+
+      <div id="sister-section">
+        <div class="section-header">
+          <h3 class="section-title" style="font-size: 18px;">姊妹招待（招待 A ～ D）</h3>
+        </div>
+        <div class="roster-grid" id="sister-grid"></div>
+      </div>
+
+      <div id="brother-section">
+        <div class="section-header">
+          <h3 class="section-title" style="font-size: 18px;">弟兄招待（招待 1 ～ 8）</h3>
+        </div>
+        <div class="roster-grid" id="brother-grid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 2: 聖餐服事同工 ==================== -->
+    <section id="panel-communion" class="tab-panel" role="tabpanel">
+      <div class="callout-card">
+        <div class="callout-icon">🍞</div>
+        <div class="callout-text">
+          <strong>受洗禮拜聖餐（8人 — 320份）</strong>
+          <span>最重要就是「受洗的人都有拿到聖餐就好」！</span>
+        </div>
+      </div>
+
+      <!-- Floor Plan First -->
+      <div class="diagram-card">
+        <div class="diagram-top">
+          <h3 class="diagram-title">晚崇聖餐位置與動線圖</h3>
+        </div>
+
+        <div class="map-selector" id="communion-map-filter">
+          <button class="map-chip active" onclick="highlightCommunionRoute('all', this)">全部</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('1', this)">1 鄭裕霖</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('2', this)">2 劉唐憲</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('3', this)">3 邵基明</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('4', this)">4 蕭來峯</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('5', this)">5 李華薇</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('6', this)">6 楊艾倫</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('7', this)">7 葉彥卿</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('8', this)">8 廖語喬</button>
+        </div>
+
+        <div class="svg-frame" id="main-communion-svg-container"></div>
+      </div>
+
+      <!-- Communion Workers Below -->
+      <div class="section-header">
+        <h2 class="section-title">聖餐服事同工名單（位置 1 ～ 8）</h2>
+      </div>
+
+      <div class="roster-grid" id="communion-grid"></div>
+    </section>
+
+    <!-- ==================== PAGE 5: 施洗者注意事項 ==================== -->
+    <section id="panel-baptizer" class="tab-panel" role="tabpanel">
+      <div class="section-header">
+        <h3 class="section-title" style="font-size: 18px;">施洗者注意事項</h3>
+      </div>
+      <div class="note-list">
+        <div class="note-item">
+          <span class="note-num">1</span>
+          <div class="note-body">
+            <strong>施洗宣告</strong>
+            <p class="note-quote">「你既心裡相信，口裡承認，相信耶穌基督是主，就奉聖父、聖子、聖靈的名為你施洗。」</p>
+          </div>
+        </div>
+        <div class="note-item">
+          <span class="note-num">2</span>
+          <div class="note-body">
+            <strong>先舀好水，再開始施洗</strong>
+            <p>水先舀好再開始，這樣司會拿麥克風時才不會跑掉。</p>
+          </div>
+        </div>
+        <div class="note-item">
+          <span class="note-num">3</span>
+          <div class="note-body">
+            <strong>自由禱告，不用湊麥克風</strong>
+            <p>禱告時可以自由禱告，頭不用去湊麥克風，麥克風會靠近你的臉。</p>
+          </div>
+        </div>
+        <div class="note-item">
+          <span class="note-num">4</span>
+          <div class="note-body">
+            <strong>提醒受洗者採高跪姿</strong>
+            <p>受洗者下來時膝蓋跪到地上、腰挺直，不要靠太前面，不然水會潑出來。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: 受洗名單 ==================== -->
+    <section id="panel-baptism" class="tab-panel" role="tabpanel">
+      <div class="callout-card">
+        <div class="callout-icon">💧</div>
+        <div class="callout-text">
+          <strong>施洗順序 共 40 人（不含林口 4 位）</strong>
+          <span>司會：林漢威牧師</span>
+        </div>
+      </div>
+      <div class="bap-hint">按姓名右邊的「選代表」即可設為受洗代表，再按一次取消。</div>
+      <div id="baptism-list"></div>
+    </section>
+
+    <!-- ==================== PAGE 3: 點名 ==================== -->
+    <section id="panel-rollcall" class="tab-panel active" role="tabpanel">
+      <div class="roll-summary">
+        <div class="roll-count" id="rollCount">0 / 0<small>已抵達</small></div>
+        <div class="roll-progress"><div class="roll-progress-bar" id="rollProgressBar"></div></div>
+        <div class="roll-actions">
+          <button type="button" class="roll-action-btn" onclick="copyRollSummary()">📋 複製點名結果</button>
+          <button type="button" class="roll-action-btn danger" onclick="resetRollCall()">↺ 全部重設</button>
+        </div>
+      </div>
+      <div class="roll-note">點一下姓名即可勾選／取消。紀錄只存在這支手機上。</div>
+
+      <div class="section-header">
+        <h3 class="section-title" style="font-size: 18px;">姊妹招待（女1 ～ 女4）</h3>
+      </div>
+      <div class="roll-list" id="roll-sister"></div>
+
+      <div class="section-header">
+        <h3 class="section-title" style="font-size: 18px;">弟兄招待（男1 ～ 男8）</h3>
+      </div>
+      <div class="roll-list" id="roll-brother"></div>
+
+      <div class="section-header">
+        <h3 class="section-title" style="font-size: 18px;">聖餐服事（位置 1 ～ 8）</h3>
+      </div>
+      <div class="roll-list" id="roll-communion"></div>
+    </section>
+  </main>
+
+  <div class="roll-toast" id="rollToast"></div>
+
+  <footer>
+    11 月 14 日（六）CLC受洗禮拜服事說明
+  </footer>
+
+  <!-- ==================== WORKER DETAIL POP-UP MODAL ==================== -->
+  <div class="modal-backdrop" id="detailModal" onclick="closeModalOnBackdrop(event)" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalWorkerName">
+      <div class="modal-top">
+        <div class="modal-header-main">
+          <div class="modal-badge-bar" id="modalBadgeBar"></div>
+          <h3 class="modal-title" id="modalWorkerName">同工姓名</h3>
+          <div class="modal-subtitle" id="modalRoleSubtitle">服事組別</div>
+        </div>
+        <button class="modal-close" onclick="closeModal()" aria-label="關閉">✕</button>
+      </div>
+
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. DATA
+    // =========================================================================
+    const communionWorkers = [
+      {
+        id: "c1", num: "1",
+        position: "位置 1", name: "鄭裕霖",
+        group: "聖餐服事 · 藍色右側組（確認位）",
+        pillClass: "blue",
+        summary: "開門等牧師手勢；右側走道與 D 區（30位）發放",
+        tasks: [
+          "站在台前右側 1 號位（確認），開門等牧師手勢。",
+          "依動線圖沿右側走道往下發放 D 區（30位）聖餐。",
+          "發放完畢後加入回程隊伍（順序：5-6-7-8-1-2-3-4）。"
+        ],
+        note: "受洗禮拜聖餐共 8 人、320 份，最重要就是受洗的人都有拿到聖餐就好！"
+      },
+      {
+        id: "c2", num: "2",
+        position: "位置 2", name: "劉唐憲",
+        group: "聖餐服事 · 藍色右側組（推聖餐桌）",
+        pillClass: "blue",
+        summary: "推聖餐桌出去，見證分享時推回講員休息室",
+        tasks: [
+          "與位置 3 共同將聖餐桌推出去定位。",
+          "依動線圖發放 C1 區（38位）右側與 C2 區（63位）右側聖餐。",
+          "見證分享時，與位置 3 一同將聖餐桌推回講員休息室。"
+        ],
+        note: "受洗禮拜聖餐共 8 人、320 份，最重要就是受洗的人都有拿到聖餐就好！"
+      },
+      {
+        id: "c3", num: "3",
+        position: "位置 3", name: "邵基明",
+        group: "聖餐服事 · 藍色右側組（推聖餐桌）",
+        pillClass: "blue",
+        summary: "推聖餐桌出去，見證分享時推回講員休息室",
+        tasks: [
+          "與位置 2 共同將聖餐桌推出去定位。",
+          "依動線圖發放 C1 區（38位）左側與 C2 區（63位）左側聖餐。",
+          "見證分享時，與位置 2 一同將聖餐桌推回講員休息室。"
+        ],
+        note: "受洗禮拜聖餐共 8 人、320 份，最重要就是受洗的人都有拿到聖餐就好！"
+      },
+      {
+        id: "c4", num: "4",
+        position: "位置 4", name: "蕭來峯",
+        group: "聖餐服事 · 中央禱告位",
+        pillClass: "olive",
+        summary: "負責聖餐餅杯禱告；講員休息室前斜排、A區(71位)、B區(28位)",
+        tasks: [
+          "負責聖餐餅杯禱告。",
+          "依動線圖從講員休息室前方起走，發放左側斜排區、A 區（71位）及 B 區（28位）聖餐。"
+        ],
+        note: "受洗禮拜聖餐共 8 人、320 份，最重要就是受洗的人都有拿到聖餐就好！"
+      },
+      {
+        id: "c5", num: "5",
+        position: "位置 5", name: "李華薇",
+        group: "聖餐服事 · 紅色左側組",
+        pillClass: "red",
+        summary: "台前 5 號位；中段走道與 E 區（25位）發放",
+        tasks: [
+          "站在台前中央偏左 5 號位（位置 4 旁）。",
+          "依動線圖前往會堂中段（回程隊伍後方 5 號起點），發放 E 區（25位）及中段走道聖餐。",
+          "回程時排在隊伍最前方（5-6-7-8-1-2-3-4）。"
+        ],
+        note: "受洗禮拜聖餐共 8 人、320 份，最重要就是受洗的人都有拿到聖餐就好！"
+      },
+      {
+        id: "c6", num: "6",
+        position: "位置 6", name: "楊艾倫",
+        group: "聖餐服事 · 紅色左側組",
+        pillClass: "red",
+        summary: "台前 6 號位；後方 F 區右側（115位）發放",
+        tasks: [
+          "站在台前左側紅色組 6 號位。",
+          "依動線圖沿中央走道至會堂最尾端 6 號起點，發放 F 區右側（115位）聖餐。"
+        ],
+        note: "受洗禮拜聖餐共 8 人、320 份，最重要就是受洗的人都有拿到聖餐就好！"
+      },
+      {
+        id: "c7", num: "7",
+        position: "位置 7", name: "葉彥卿",
+        group: "聖餐服事 · 紅色左側組",
+        pillClass: "red",
+        summary: "協助聖餐預備，結束收聖餐；後方 F 區左側（84位）發放",
+        tasks: [
+          "協助聖餐預備。",
+          "站在台前左側紅色組 7 號位，依動線圖至會堂最尾端 7 號起點，發放 F 區左側（84位）聖餐。",
+          "結束時收聖餐。"
+        ],
+        note: "受洗禮拜聖餐共 8 人、320 份，最重要就是受洗的人都有拿到聖餐就好！"
+      },
+      {
+        id: "c8", num: "8",
+        position: "位置 8", name: "廖語喬",
+        group: "聖餐服事 · 紅色左側組（關門位）",
+        pillClass: "red",
+        summary: "協助聖餐預備，聖餐桌推出去後關門，結束收聖餐",
+        tasks: [
+          "協助聖餐預備。",
+          "站在台前左側最外側 8 號位，聖餐桌推出去後關門。",
+          "依動線圖負責右側走廊之「大親子室」與「親子室」發放（圖中 8 號標示處）。",
+          "結束時收聖餐。"
+        ],
+        note: "受洗禮拜聖餐共 8 人、320 份，最重要就是受洗的人都有拿到聖餐就好！"
+      }
+    ];
+
+    const receptionWorkers = [
+      {
+        id: "ra", category: "sister", code: "女1",
+        position: "招待A（女1）", name: "楊艾倫",
+        group: "受洗招待服事 · 姊妹招待組",
+        pillClass: "pink",
+        summary: "1. 負責報到 ｜ 2. 講台收口罩、扶姊妹下受洗池、拿拖鞋/眼鏡",
+        stage1: "報到：8:30 集合、9:20 就定位（主會堂前右側報到區），開始時與程序報到同工一起負責報到。",
+        stage2: "受洗開始：受洗開始後，到講台協助並引導、收口罩、扶姊妹下受洗池、拿拖鞋、眼鏡到另一邊。"
+      },
+      {
+        id: "rb", category: "sister", code: "女2",
+        position: "招待B（女2）", name: "陳綺瑩",
+        group: "受洗招待服事 · 姊妹招待組",
+        pillClass: "pink",
+        summary: "1. 中央側門引導報到 ｜ 2. 主會堂前側門引導家屬或組員拿衣物",
+        stage1: "報到引導：8:30 集合、9:20 就定位，協助報到，中央側門引導報到（會堂右後方走道入口處）。",
+        stage2: "受洗開始：受洗後開始後，到主會堂前側門，引導幫忙拿衣物的家屬或組員，如何拿衣服給受洗者（並引導受洗者上舞台）。"
+      },
+      {
+        id: "rc", category: "sister", code: "女3",
+        position: "招待C（女3）", name: "李華薇",
+        group: "受洗招待服事 · 姊妹招待組",
+        pillClass: "pink",
+        summary: "1. AB區中間走道引導入座 ｜ 2. 發毛巾、扶姊妹從受洗池起來",
+        stage1: "報到引導：8:30 集合、9:20 就定位，協助報到，AB區中間走道引導入座（會堂左後方走道入口處）。",
+        stage2: "受洗開始：受洗開始後，發毛巾、扶姊妹從受洗池起來（並引導給講員休息室前的女4）。"
+      },
+      {
+        id: "rd", category: "sister", code: "女4",
+        position: "招待D（女4）", name: "陳盈惠",
+        group: "受洗招待服事 · 姊妹招待組",
+        pillClass: "pink",
+        summary: "1. BC區中間走道引導入座 ｜ 2. 講員休息室外到女廁走廊引導",
+        stage1: "報到引導：8:30 集合、9:20 就定位，協助報到，BC區中間走道引導入座（會堂中央走道入口處）。",
+        stage2: "受洗開始：受洗開始後，到講員休息室外到女廁的走廊引導（於講員休息室前接應受洗者，引導至後走廊）。"
+      },
+      {
+        id: "r1", category: "brother", code: "男1",
+        position: "招待1（男1）", name: "邵基明",
+        group: "受洗招待服事 · 弟兄招待組",
+        pillClass: "blue",
+        summary: "1. 協助場地預備 ｜ 2. 講台收口罩、扶弟兄下受洗池、拿拖鞋/眼鏡",
+        stage1: "場地預備：8:30 集合，協助場地預備（9:20 就定位）。",
+        stage2: "受洗開始：受洗開始後，到講台協助並引導、收口罩、扶弟兄下受洗池、拿拖鞋、眼鏡到另一邊。"
+      },
+      {
+        id: "r2", category: "brother", code: "男2",
+        position: "招待2（男2）", name: "林政哲",
+        group: "受洗招待服事 · 弟兄招待組",
+        pillClass: "blue",
+        summary: "1. 協助場地預備 ｜ 2. 小組長辦公室前引導弟兄、收毛巾/吹風機/拖鞋",
+        stage1: "場地預備：8:30 集合，協助場地預備（9:20 就定位）。",
+        stage2: "受洗開始：開始受洗後，到小組長辦公室前引導弟兄（後走廊引導受洗者到更衣室）、收毛巾/吹風機/拖鞋。"
+      },
+      {
+        id: "r3", category: "brother", code: "男3",
+        position: "招待3（男3）", name: "陳永福",
+        group: "受洗招待服事 · 弟兄招待組",
+        pillClass: "blue",
+        summary: "1. 協助場地預備 ｜ 2. 拖地_講台1：好神拖（舞台靠左側拖地）",
+        stage1: "場地預備：8:30 集合，協助場地預備（9:20 就定位）。",
+        stage2: "受洗開始：受洗開始後，拖地_講台1：好神拖（舞台靠左側拖地，保持地板乾燥）。"
+      },
+      {
+        id: "r4", category: "brother", code: "男4",
+        position: "招待4（男4）", name: "鄭治國",
+        group: "受洗招待服事 · 弟兄招待組",
+        pillClass: "blue",
+        summary: "1. 協助場地預備 ｜ 2. 拖地_講台2：吸水海綿拖（鋼琴後方拖地）",
+        stage1: "場地預備：8:30 集合，協助場地預備（9:20 就定位）。",
+        stage2: "受洗開始：受洗開始後，拖地_講台2：吸水海綿拖（鋼琴後方拖地，保持地板乾燥）。"
+      },
+      {
+        id: "r5", category: "brother", code: "男5",
+        position: "招待5（男5）", name: "蕭來峯",
+        group: "受洗招待服事 · 弟兄招待組",
+        pillClass: "blue",
+        summary: "1. 搬聖經至講員室前方 ｜ 2. 協助洗禮、發毛巾、扶弟兄從受洗池起來",
+        stage1: "場地預備：8:30 集合，協助場地預備，搬聖經至講員室前方（9:20 就定位）。",
+        stage2: "受洗開始：受洗開始後，負責協助洗禮，發毛巾、扶弟兄從受洗池起來（並引導給女4）。"
+      },
+      {
+        id: "r6", category: "brother", code: "男6",
+        position: "招待6（男6）", name: "黃明村",
+        group: "受洗招待服事 · 弟兄招待組",
+        pillClass: "blue",
+        summary: "1. 搬聖經至講員室前方 ｜ 2. 拖地_走廊1：舞台門口到講員室門外",
+        stage1: "場地預備：8:30 集合，協助場地預備，搬聖經至講員室前方（9:20 就定位）。",
+        stage2: "受洗開始：受洗開始後，拖地_走廊1：舞台門口到講員室門外（後走廊確認地板乾燥及引導受洗者至更衣室）。"
+      },
+      {
+        id: "r7", category: "brother", code: "男7",
+        position: "招待7（男7）", name: "張孝忠",
+        group: "受洗招待服事 · 弟兄招待組",
+        pillClass: "blue",
+        summary: "1. 搬聖經至講員室前方 ｜ 2. 拖地_走廊2：講員室門口到小組長辦公室",
+        stage1: "場地預備：8:30 集合，協助場地預備，搬聖經至講員室前方（9:20 就定位）。",
+        stage2: "受洗開始：受洗開始後，拖地_走廊2：講員室門口到小組長辦公室（後走廊確認地板乾燥及引導受洗者至更衣室）。"
+      },
+      {
+        id: "r8", category: "brother", code: "男8",
+        position: "招待8（男8）", name: "黃哲勳",
+        group: "受洗招待服事 · 弟兄招待組",
+        pillClass: "blue",
+        summary: "1. 搬聖經至講員室前方 ｜ 2. 拖地_走廊3：講員室門口到女廁",
+        stage1: "場地預備：8:30 集合，協助場地預備，搬聖經至講員室前方（9:20 就定位）。",
+        stage2: "受洗開始：受洗開始後，拖地_走廊3：講員室門口到女廁（後走廊確認地板乾燥及引導受洗者至更衣室）。"
+      }
+    ];
+
+    // =========================================================================
+    // 2. HOTLINK & CROSS-ROLE HELPERS
+    // =========================================================================
+    function findDualRole(workerName, currentType) {
+      if (currentType === "reception") {
+        const match = communionWorkers.find(w => w.name === workerName);
+        return match ? { worker: match, type: "communion" } : null;
+      } else {
+        const match = receptionWorkers.find(w => w.name === workerName);
+        return match ? { worker: match, type: "reception" } : null;
+      }
+    }
+
+    function openCommunionByNum(numStr, showMap = true) {
+      const worker = communionWorkers.find(w => w.num === String(numStr));
+      if (worker) openWorkerModal(worker, "communion", showMap);
+    }
+
+    function openReceptionByCode(codeStr, showMap = true) {
+      const worker = receptionWorkers.find(w => w.code === codeStr);
+      if (worker) openWorkerModal(worker, "reception", showMap);
+    }
+
+    // =========================================================================
+    // 3. VECTOR SVG GENERATORS (ALL TEXT >= 14px / 10.5pt)
+    // =========================================================================
+    function drawChairBlock(x, y, rows, cols, cellW, cellH, gapX, gapY, angle = 0) {
+      let out = `<g transform="translate(${x},${y}) rotate(${angle})">`;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cx = c * (cellW + gapX);
+          const cy = r * (cellH + gapY);
+          out += `<rect x="${cx}" y="${cy}" width="${cellW}" height="${cellH}" rx="2" fill="#ffffff" stroke="#6b7280" stroke-width="1.25"/>`;
+        }
+      }
+      out += `</g>`;
+      return out;
+    }
+
+    function drawUnifiedStageFront(yTop) {
+      return `
+        <rect x="28" y="${yTop}" width="504" height="196" rx="12" fill="#ffffff" stroke="#374151" stroke-width="1.5"/>
+        <line x1="76" y1="${yTop + 124}" x2="532" y2="${yTop + 124}" stroke="#374151" stroke-width="1.35" stroke-dasharray="4,3"/>
+
+        <rect x="28" y="${yTop + 78}" width="48" height="118" fill="#f1f3f5" stroke="#374151" stroke-width="1.35"/>
+        <text x="52" y="${yTop + 112}" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">講員</text>
+        <text x="52" y="${yTop + 132}" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">休息</text>
+        <text x="52" y="${yTop + 152}" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">室</text>
+
+        <rect x="92" y="${yTop + 116}" width="38" height="14" rx="3" fill="#adb5bd"/>
+        <line x1="100" y1="${yTop + 130}" x2="100" y2="${yTop + 144}" stroke="#495057" stroke-width="2"/>
+        <line x1="122" y1="${yTop + 130}" x2="122" y2="${yTop + 144}" stroke="#495057" stroke-width="2"/>
+
+        <rect x="214" y="${yTop + 142}" width="180" height="28" rx="7" fill="#d0ebff" stroke="#339af0" stroke-width="1.6"/>
+        <text x="304" y="${yTop + 161}" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">受洗池（正中央）</text>
+
+        <rect x="394" y="${yTop + 82}" width="124" height="54" rx="6" fill="rgba(51, 154, 240, 0.1)" stroke="#1971c2" stroke-width="1.4"/>
+        <g transform="translate(414, ${yTop + 72})">
+          <line x1="0" y1="0" x2="0" y2="38" stroke="#c92a2a" stroke-width="4" stroke-linecap="round"/>
+          <line x1="-11" y1="12" x2="11" y2="12" stroke="#c92a2a" stroke-width="4" stroke-linecap="round"/>
+        </g>
+
+        ${drawChairBlock(42, yTop + 206, 3, 4, 15, 10, 3, 5)}
+        ${drawChairBlock(122, yTop + 206, 3, 2, 15, 10, 3, 5)}
+        ${drawChairBlock(172, yTop + 206, 3, 6, 15, 10, 3, 5)}
+        ${drawChairBlock(294, yTop + 206, 3, 3, 15, 10, 3, 5)}
+        ${drawChairBlock(366, yTop + 206, 3, 6, 15, 10, 3, 5)}
+      `;
+    }
+
+    function buildCommunionSVG(highlightNum = null, interactive = true) {
+      const dimClass = highlightNum && highlightNum !== 'all' ? 'dimmed' : '';
+      const hl = (n) => (highlightNum === String(n) ? 'highlighted' : '');
+      const linkAttr = (n) => interactive
+        ? `class="map-hotlink" onclick="openCommunionByNum('${n}', false)" role="button" tabindex="0"`
+        : '';
+
+      return `
+      <svg viewBox="0 0 680 1120" xmlns="http://www.w3.org/2000/svg" class="${dimClass}">
+        <defs>
+          <marker id="arr-dark" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#1d1d1f"/>
+          </marker>
+          <marker id="arr-red" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#c92a2a"/>
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="680" height="1120" rx="16" fill="#ffffff"/>
+
+        <rect x="24" y="18" width="632" height="40" rx="10" fill="#fff5f5" stroke="#f03e3e" stroke-width="1.3"/>
+        <text x="340" y="44" text-anchor="middle" font-size="16" font-weight="700" fill="#e03131">
+          受洗禮拜聖餐，最重要就是受洗的人都有拿到聖餐就好！
+        </text>
+        <text x="340" y="82" text-anchor="middle" font-size="16" font-weight="700" fill="#1d1d1f">
+          【受洗禮拜聖餐 8 人 — 320 份】晚崇聖餐位置
+        </text>
+
+        <circle cx="268" cy="110" r="10" fill="#1d1d1f"/>
+        <path d="M251,136 C251,125 285,125 285,136 Z" fill="#1d1d1f"/>
+        <text x="296" y="128" font-size="15" font-weight="700" fill="#1d1d1f">牧師</text>
+
+        <rect x="206" y="144" width="124" height="44" rx="8" fill="#f1f3f5" stroke="#374151" stroke-width="1.75"/>
+        <circle cx="242" cy="166" r="14" fill="#ffffff" stroke="#495057" stroke-width="1.5"/>
+        <circle cx="294" cy="166" r="14" fill="#ffffff" stroke="#495057" stroke-width="1.5"/>
+
+        <g class="route-group ${hl(8)}">
+          <g ${linkAttr(8)}>
+            <circle cx="66" cy="186" r="19" fill="#c92a2a"/>
+            <text x="66" y="192" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">8</text>
+            <text x="66" y="222" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">關門</text>
+          </g>
+        </g>
+        <g class="route-group ${hl(7)}">
+          <g ${linkAttr(7)}>
+            <circle cx="112" cy="186" r="19" fill="#c92a2a"/>
+            <text x="112" y="192" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">7</text>
+          </g>
+        </g>
+        <g class="route-group ${hl(6)}">
+          <g ${linkAttr(6)}>
+            <circle cx="158" cy="186" r="19" fill="#c92a2a"/>
+            <text x="158" y="192" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">6</text>
+          </g>
+        </g>
+
+        <g class="route-group ${hl(5)}">
+          <g ${linkAttr(5)}>
+            <circle cx="242" cy="214" r="19" fill="#c92a2a"/>
+            <text x="242" y="220" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">5</text>
+          </g>
+        </g>
+        <g class="route-group ${hl(4)}">
+          <g ${linkAttr(4)}>
+            <circle cx="294" cy="214" r="19" fill="#6c7a1e"/>
+            <text x="294" y="220" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">4</text>
+            <rect x="270" y="237" width="48" height="24" rx="6" fill="#fff3bf" stroke="#d9480f" stroke-width="1.35"/>
+            <text x="294" y="254" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">禱告</text>
+          </g>
+        </g>
+
+        <g class="route-group ${hl(3)}">
+          <g ${linkAttr(3)}>
+            <circle cx="378" cy="186" r="19" fill="#0066cc"/>
+            <text x="378" y="192" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">3</text>
+          </g>
+        </g>
+        <g class="route-group ${hl(2)}">
+          <g ${linkAttr(2)}>
+            <circle cx="424" cy="186" r="19" fill="#0066cc"/>
+            <text x="424" y="192" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">2</text>
+          </g>
+        </g>
+        <rect x="362" y="208" width="78" height="24" rx="6" fill="#e7f5ff" stroke="#1971c2" stroke-width="1.3"/>
+        <text x="401" y="225" text-anchor="middle" font-size="14" font-weight="700" fill="#0066cc">推聖餐桌</text>
+
+        <g class="route-group ${hl(1)}">
+          <g ${linkAttr(1)}>
+            <circle cx="470" cy="186" r="19" fill="#0066cc"/>
+            <text x="470" y="192" text-anchor="middle" font-size="16" font-weight="700" fill="#ffffff">1</text>
+            <text x="470" y="222" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">確認</text>
+          </g>
+        </g>
+
+        <text x="275" y="296" text-anchor="middle" font-size="22" font-weight="800" letter-spacing="2" fill="#1d1d1f">
+          晚崇聖餐動線
+        </text>
+
+        <rect x="36" y="318" width="96" height="58" rx="6" fill="#f1f3f5" stroke="#374151" stroke-width="1.5"/>
+        <text x="84" y="343" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">講員</text>
+        <text x="84" y="362" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">休息室</text>
+
+        <rect x="132" y="318" width="290" height="58" rx="6" fill="#f8f9fa" stroke="#374151" stroke-width="1.5"/>
+        <text x="277" y="352" text-anchor="middle" font-size="16" font-weight="700" fill="#1d1d1f">舞台</text>
+
+        ${drawChairBlock(62, 378, 6, 4, 15, 7, 3, 6, 30)}
+
+        <rect x="172" y="394" width="32" height="54" rx="4" fill="#adb5bd"/>
+        <rect x="332" y="394" width="32" height="54" rx="4" fill="#adb5bd"/>
+        ${drawChairBlock(212, 396, 4, 6, 16, 8, 3, 5)}
+        <rect x="238" y="408" width="60" height="36" rx="6" fill="rgba(255, 255, 255, 0.95)"/>
+        <text x="268" y="424" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">C1區</text>
+        <text x="268" y="440" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">38位</text>
+
+        ${drawChairBlock(380, 396, 4, 2, 16, 8, 3, 5)}
+
+        ${drawChairBlock(42, 466, 9, 4, 16, 9, 3, 6)}
+        <rect x="62" y="474" width="60" height="36" rx="6" fill="rgba(255, 255, 255, 0.95)"/>
+        <text x="92" y="490" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">A區</text>
+        <text x="92" y="506" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">71位</text>
+
+        ${drawChairBlock(154, 492, 7, 2, 16, 9, 3, 6)}
+        <rect x="146" y="530" width="54" height="36" rx="6" fill="rgba(255, 255, 255, 0.95)"/>
+        <text x="173" y="546" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">B區</text>
+        <text x="173" y="562" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">28位</text>
+
+        ${drawChairBlock(212, 492, 7, 6, 16, 9, 3, 6)}
+        <rect x="238" y="520" width="60" height="36" rx="6" fill="rgba(255, 255, 255, 0.95)"/>
+        <text x="268" y="536" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">C2區</text>
+        <text x="268" y="552" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">63位</text>
+
+        ${drawChairBlock(346, 492, 6, 3, 16, 9, 3, 6)}
+        <rect x="344" y="514" width="58" height="36" rx="6" fill="rgba(255, 255, 255, 0.95)"/>
+        <text x="373" y="530" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">D區</text>
+        <text x="373" y="546" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">30位</text>
+
+        <rect x="466" y="454" width="44" height="106" rx="8" fill="#f8f9fa" stroke="#374151" stroke-width="1.5"/>
+        <text x="488" y="482" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f" writing-mode="tb">大親子室</text>
+
+        <rect x="196" y="606" width="122" height="26" rx="5" fill="#fff4e6" stroke="#c92a2a" stroke-width="1.45"/>
+        <text x="257" y="624" text-anchor="middle" font-size="14" font-weight="700" fill="#d9480f">回程隊伍</text>
+
+        ${drawChairBlock(82, 636, 2, 4, 16, 9, 3, 5)}
+        <rect x="80" y="632" width="78" height="24" rx="4" fill="rgba(255, 255, 255, 0.95)"/>
+        <text x="119" y="649" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">E區 25位</text>
+
+        <rect x="36" y="664" width="116" height="34" rx="6" fill="#f1f3f5" stroke="#374151" stroke-width="1.5"/>
+        <text x="94" y="686" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">音控台</text>
+
+        <rect x="184" y="636" width="54" height="62" rx="6" fill="#f1f3f5" stroke="#374151" stroke-width="1.5"/>
+        <text x="211" y="664" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">影音</text>
+
+        <rect x="328" y="636" width="48" height="24" rx="4" fill="#f1f3f5" stroke="#374151" stroke-width="1.35"/>
+        <text x="352" y="653" text-anchor="middle" font-size="14" font-weight="700" fill="#495057">影音</text>
+
+        <rect x="328" y="662" width="96" height="36" rx="6" fill="#fff4e6" stroke="#d9480f" stroke-width="1.45"/>
+        <text x="376" y="685" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">親子室</text>
+
+        ${drawChairBlock(184, 704, 14, 3, 16, 9, 3, 5)}
+        <rect x="182" y="756" width="56" height="38" rx="6" fill="rgba(255, 255, 255, 0.95)"/>
+        <text x="210" y="773" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">F區</text>
+        <text x="210" y="789" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">84位</text>
+
+        ${drawChairBlock(278, 704, 15, 4, 16, 9, 3, 5)}
+        <rect x="286" y="756" width="60" height="38" rx="6" fill="rgba(255, 255, 255, 0.95)"/>
+        <text x="316" y="773" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">F區</text>
+        <text x="316" y="789" text-anchor="middle" font-size="14" font-weight="700" fill="#e03131">115位</text>
+
+        <line x1="258" y1="660" x2="258" y2="965" stroke="#e03131" stroke-width="2" stroke-dasharray="6,5"/>
+
+        <g class="route-group ${hl(1)}">
+          <g ${linkAttr(1)}>
+            <circle cx="372" cy="378" r="14" fill="#1d1d1f"/>
+            <text x="372" y="383" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">1</text>
+          </g>
+          <path d="M 398 394 L 384 394 L 384 452" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+          <path d="M 378 480 L 410 480 L 410 534" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+        </g>
+
+        <g class="route-group ${hl(2)}">
+          <g ${linkAttr(2)}>
+            <circle cx="312" cy="396" r="14" fill="#1d1d1f"/>
+            <text x="312" y="401" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">2</text>
+          </g>
+          <path d="M 302 414 L 324 414" fill="none" stroke="#1d1d1f" stroke-width="2.2"/>
+          <path d="M 313 414 L 313 456" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+          <path d="M 284 480 L 324 480 L 324 534" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+        </g>
+
+        <g class="route-group ${hl(3)}">
+          <g ${linkAttr(3)}>
+            <circle cx="216" cy="396" r="14" fill="#1d1d1f"/>
+            <text x="216" y="401" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">3</text>
+          </g>
+          <path d="M 206 414 L 228 414" fill="none" stroke="#1d1d1f" stroke-width="2.2"/>
+          <path d="M 217 414 L 217 456" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+          <path d="M 244 480 L 206 480 L 206 534" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+        </g>
+
+        <g class="route-group ${hl(4)}">
+          <g ${linkAttr(4)}>
+            <circle cx="158" cy="396" r="14" fill="#1d1d1f"/>
+            <text x="158" y="401" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">4</text>
+          </g>
+          <path d="M 140 426 L 122 412" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+          <path d="M 148 424 L 124 456" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+          <path d="M 116 480 L 142 480" fill="none" stroke="#1d1d1f" stroke-width="2.2"/>
+          <path d="M 129 480 L 129 534" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+        </g>
+
+        <g class="route-group ${hl(5)}">
+          <g ${linkAttr(5)}>
+            <circle cx="268" cy="648" r="14" fill="#1d1d1f"/>
+            <text x="268" y="653" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">5</text>
+          </g>
+          <path d="M 248 666 L 266 666" fill="none" stroke="#1d1d1f" stroke-width="2.2"/>
+          <path d="M 251 666 L 251 702" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+        </g>
+
+        <g class="route-group ${hl(6)}">
+          <g ${linkAttr(6)}>
+            <circle cx="274" cy="942" r="14" fill="#1d1d1f"/>
+            <text x="274" y="947" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">6</text>
+          </g>
+          <path d="M 270 924 L 270 886" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+        </g>
+
+        <g class="route-group ${hl(7)}">
+          <g ${linkAttr(7)}>
+            <circle cx="232" cy="942" r="14" fill="#1d1d1f"/>
+            <text x="232" y="947" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">7</text>
+          </g>
+          <path d="M 226 928 L 244 928 L 244 886" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+        </g>
+
+        <g class="route-group ${hl(8)}">
+          <g ${linkAttr(8)}>
+            <circle cx="418" cy="618" r="14" fill="#1d1d1f"/>
+            <text x="418" y="623" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">8</text>
+          </g>
+          <path d="M 438 602 L 438 512 L 460 512" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+          <path d="M 438 634 L 438 680 L 426 680" fill="none" stroke="#1d1d1f" stroke-width="2.2" marker-end="url(#arr-dark)"/>
+        </g>
+
+        <rect x="198" y="974" width="120" height="30" rx="6" fill="#fff4e6" stroke="#c92a2a" stroke-width="1.5"/>
+        <text x="258" y="994" text-anchor="middle" font-size="14" font-weight="700" fill="#d9480f">回程隊伍</text>
+
+        <path d="M 140 1032 L 126 1032 L 126 994" fill="none" stroke="#c92a2a" stroke-width="2.4" marker-end="url(#arr-red)"/>
+        <path d="M 376 1032 L 390 1032 L 390 994" fill="none" stroke="#c92a2a" stroke-width="2.4" marker-end="url(#arr-red)"/>
+
+        ${[5, 6, 7, 8, 1, 2, 3, 4].map((num, idx) => {
+          const cx = 160 + idx * 28;
+          return `
+            <g class="route-group ${hl(num)}">
+              <g ${linkAttr(num)}>
+                <circle cx="${cx}" cy="1032" r="13" fill="#c92a2a"/>
+                <text x="${cx}" y="1037" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">${num}</text>
+              </g>
+            </g>
+          `;
+        }).join('')}
+        <text x="258" y="1068" text-anchor="middle" font-size="14" font-weight="700" fill="#495057">
+          回程整隊順序：5 → 6 → 7 → 8 → 1 → 2 → 3 → 4
+        </text>
+      </svg>`;
+    }
+
+    function buildSisterSVG(highlightCode = null, interactive = true) {
+      const hl = (code) => (!highlightCode || highlightCode === code ? '1' : '0.24');
+      const linkAttr = (code) => interactive
+        ? `class="map-hotlink" onclick="openReceptionByCode('${code}', false)" role="button" tabindex="0"`
+        : '';
+
+      return `
+      <svg viewBox="0 0 560 790" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-pink" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d93865"/>
+          </marker>
+          <marker id="arr-teal" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0ca678"/>
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="560" height="790" rx="16" fill="#ffffff"/>
+
+        <rect x="14" y="14" width="532" height="382" rx="16" fill="#fff9fb" stroke="#e64980" stroke-width="1.7"/>
+
+        <text x="26" y="46" font-size="16" font-weight="800" fill="#1d1d1f">8:30 集合</text>
+        <text x="26" y="68" font-size="15" font-weight="700" fill="#d93865">9:20 招待就定位</text>
+
+        <rect x="176" y="26" width="356" height="356" rx="12" fill="#ffffff" stroke="#6b7280" stroke-width="1.6"/>
+
+        <rect x="184" y="34" width="66" height="44" rx="6" fill="#f1f3f5" stroke="#374151" stroke-width="1.35"/>
+        <text x="217" y="53" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">講員</text>
+        <text x="217" y="70" text-anchor="middle" font-size="14" font-weight="700" fill="#1d1d1f">休息室</text>
+
+        <rect x="254" y="34" width="234" height="44" rx="6" fill="#f8f9fa" stroke="#374151" stroke-width="1.35"/>
+        <text x="371" y="53" text-anchor="middle" font-size="15" font-weight="800" fill="#1d1d1f">舞臺</text>
+        <text x="371" y="71" text-anchor="middle" font-size="14" font-weight="700" fill="#495057">主會堂</text>
+
+        ${drawChairBlock(204, 84, 6, 4, 11, 5, 2, 4, 30)}
+        <rect x="284" y="92" width="20" height="38" rx="3" fill="#adb5bd"/>
+        <rect x="404" y="92" width="20" height="38" rx="3" fill="#adb5bd"/>
+        ${drawChairBlock(310, 92, 4, 6, 12, 6, 2, 4)}
+        ${drawChairBlock(432, 92, 4, 2, 12, 6, 2, 4)}
+
+        ${drawChairBlock(188, 152, 6, 4, 12, 6, 2, 5)}
+        ${drawChairBlock(264, 152, 6, 2, 12, 6, 2, 5)}
+        ${drawChairBlock(310, 152, 6, 6, 12, 6, 2, 5)}
+        ${drawChairBlock(410, 152, 6, 3, 12, 6, 2, 5)}
+
+        <g opacity="${hl('女1')}">
+          <g ${linkAttr('女1')}>
+            <rect x="358" y="96" width="118" height="27" rx="8" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.7"/>
+            <text x="417" y="114" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">女1（報到）</text>
+            <circle cx="414" cy="142" r="15" fill="#d93865"/>
+            <text x="414" y="147" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">女1</text>
+          </g>
+        </g>
+
+        <g opacity="${hl('女3')}">
+          <g ${linkAttr('女3')}>
+            <circle cx="222" cy="292" r="15" fill="#d93865"/>
+            <text x="222" y="297" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">女3</text>
+            <rect x="190" y="314" width="80" height="26" rx="7" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.45"/>
+            <text x="230" y="332" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">女3 ↑</text>
+          </g>
+          <path d="M 252 308 L 252 268" fill="none" stroke="#d93865" stroke-width="3" marker-end="url(#arr-pink)"/>
+        </g>
+
+        <g opacity="${hl('女4')}">
+          <g ${linkAttr('女4')}>
+            <circle cx="316" cy="292" r="15" fill="#d93865"/>
+            <text x="316" y="297" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">女4</text>
+            <rect x="348" y="314" width="84" height="26" rx="7" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.45"/>
+            <text x="390" y="332" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">← 女4 ↓</text>
+          </g>
+          <path d="M 346 328 L 314 328" fill="none" stroke="#d93865" stroke-width="3" marker-end="url(#arr-pink)"/>
+        </g>
+
+        <g opacity="${hl('女2')}">
+          <g ${linkAttr('女2')}>
+            <circle cx="496" cy="292" r="15" fill="#d93865"/>
+            <text x="496" y="297" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">女2</text>
+            <rect x="446" y="314" width="78" height="26" rx="7" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.45"/>
+            <text x="485" y="332" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">女2 ↑</text>
+          </g>
+          <path d="M 466 308 L 466 268" fill="none" stroke="#d93865" stroke-width="3" marker-end="url(#arr-pink)"/>
+        </g>
+
+        <rect x="14" y="410" width="532" height="366" rx="16" fill="#f8f9fa" stroke="#6b7280" stroke-width="1.7"/>
+        <text x="28" y="440" font-size="17" font-weight="800" fill="#1d1d1f">受洗中招待站位圖（姊妹組）</text>
+
+        ${drawUnifiedStageFront(454)}
+
+        <g opacity="${hl('女4')}">
+          <g ${linkAttr('女4')}>
+            <rect x="34" y="462" width="186" height="46" rx="8" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.6"/>
+            <text x="127" y="481" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">女4｜講員休息室前接應</text>
+            <text x="127" y="499" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">引導至後走廊</text>
+            <circle cx="152" cy="566" r="15" fill="#d93865"/>
+            <text x="152" y="571" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">女4</text>
+          </g>
+        </g>
+
+        <path d="M 224 522 L 152 522" fill="none" stroke="#0ca678" stroke-width="3.2" marker-end="url(#arr-teal)"/>
+
+        <g opacity="${hl('女3')}">
+          <g ${linkAttr('女3')}>
+            <rect x="228" y="462" width="174" height="46" rx="8" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.6"/>
+            <text x="315" y="481" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">女3｜扶受洗者起來</text>
+            <text x="315" y="499" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">引導給女4</text>
+            <circle cx="256" cy="586" r="15" fill="#d93865"/>
+            <text x="256" y="591" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">女3</text>
+          </g>
+        </g>
+
+        <g opacity="${hl('女1')}">
+          <g ${linkAttr('女1')}>
+            <rect x="336" y="544" width="188" height="30" rx="8" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.6"/>
+            <text x="430" y="564" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">女1｜扶受洗者下受洗池</text>
+            <circle cx="342" cy="588" r="15" fill="#d93865"/>
+            <text x="342" y="593" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">女1</text>
+          </g>
+        </g>
+
+        <g opacity="${hl('女2')}">
+          <g ${linkAttr('女2')}>
+            <rect x="366" y="582" width="158" height="44" rx="8" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.6"/>
+            <text x="445" y="600" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">女2｜</text>
+            <text x="445" y="618" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">引導受洗者上舞台</text>
+            <circle cx="496" cy="636" r="15" fill="#d93865"/>
+            <text x="496" y="641" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">女2</text>
+          </g>
+        </g>
+      </svg>`;
+    }
+
+    function buildBrotherSVG(highlightCode = null, interactive = true) {
+      const hl = (code) => {
+        if (!highlightCode) return '1';
+        if (['男6', '男7', '男8'].includes(highlightCode) && code === '男678') return '1';
+        return highlightCode === code ? '1' : '0.24';
+      };
+      const linkAttr = (code) => interactive
+        ? `class="map-hotlink" onclick="openReceptionByCode('${code}', false)" role="button" tabindex="0"`
+        : '';
+
+      return `
+      <svg viewBox="0 0 560 790" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arr-teal-b" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0ca678"/>
+          </marker>
+          <marker id="arr-blue-b" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto">
+            <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0066cc"/>
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="560" height="790" rx="16" fill="#ffffff"/>
+
+        <rect x="14" y="14" width="532" height="382" rx="16" fill="#f8f9fa" stroke="#6b7280" stroke-width="1.7"/>
+        <text x="26" y="44" font-size="17" font-weight="800" fill="#1d1d1f">受洗中招待站位圖（弟兄組）</text>
+
+        <g opacity="${hl('男2')}">
+          <g ${linkAttr('男2')}>
+            <circle cx="240" cy="42" r="15" fill="#0066cc"/>
+            <text x="240" y="47" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">男2</text>
+            <rect x="262" y="20" width="272" height="42" rx="8" fill="#e7f5ff" stroke="#1864ab" stroke-width="1.6"/>
+            <text x="398" y="38" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">男2｜後走廊</text>
+            <text x="398" y="55" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">引導受洗者到更衣室</text>
+          </g>
+          <path d="M 268 66 L 312 66" fill="none" stroke="#0066cc" stroke-width="2.8" marker-end="url(#arr-blue-b)"/>
+        </g>
+
+        ${drawUnifiedStageFront(72)}
+
+        <g opacity="0.88">
+          <g ${linkAttr('女4')}>
+            <rect x="34" y="80" width="186" height="46" rx="8" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.45"/>
+            <text x="127" y="99" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">女4｜講員休息室前接應</text>
+            <text x="127" y="117" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">引導至後走廊</text>
+          </g>
+        </g>
+
+        <path d="M 224 140 L 152 140" fill="none" stroke="#0ca678" stroke-width="3.2" marker-end="url(#arr-teal-b)"/>
+
+        <g opacity="${hl('男5')}">
+          <g ${linkAttr('男5')}>
+            <rect x="228" y="80" width="174" height="46" rx="8" fill="#e7f5ff" stroke="#1864ab" stroke-width="1.6"/>
+            <text x="315" y="99" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">男5｜扶受洗者起來</text>
+            <text x="315" y="117" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">引導給女4</text>
+            <circle cx="256" cy="204" r="15" fill="#0066cc"/>
+            <text x="256" y="209" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">男5</text>
+          </g>
+        </g>
+
+        <g opacity="${hl('男1')}">
+          <g ${linkAttr('男1')}>
+            <rect x="336" y="162" width="188" height="30" rx="8" fill="#e7f5ff" stroke="#1864ab" stroke-width="1.6"/>
+            <text x="430" y="182" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">男1｜扶受洗者下受洗池</text>
+            <circle cx="342" cy="206" r="15" fill="#0066cc"/>
+            <text x="342" y="211" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">男1</text>
+          </g>
+        </g>
+
+        <g opacity="0.88">
+          <g ${linkAttr('女2')}>
+            <rect x="366" y="200" width="158" height="44" rx="8" fill="#ffe3ec" stroke="#a61e4d" stroke-width="1.45"/>
+            <text x="445" y="218" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">女2｜</text>
+            <text x="445" y="236" text-anchor="middle" font-size="14" font-weight="800" fill="#a61e4d">引導受洗者上舞台</text>
+          </g>
+        </g>
+
+        <rect x="14" y="410" width="532" height="366" rx="16" fill="#f8f9fa" stroke="#6b7280" stroke-width="1.7"/>
+        <text x="26" y="440" font-size="17" font-weight="800" fill="#1d1d1f">保持地板乾燥（拖地分工）</text>
+
+        <g opacity="${hl('男678')}">
+          <g ${linkAttr('男6')}>
+            <circle cx="222" cy="436" r="14.5" fill="#0066cc"/>
+            <text x="222" y="441" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">男6</text>
+          </g>
+          <g ${linkAttr('男7')}>
+            <circle cx="254" cy="436" r="14.5" fill="#0066cc"/>
+            <text x="254" y="441" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">男7</text>
+          </g>
+          <g ${linkAttr('男8')}>
+            <circle cx="286" cy="436" r="14.5" fill="#0066cc"/>
+            <text x="286" y="441" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">男8</text>
+          </g>
+
+          <g ${linkAttr('男6')}>
+            <rect x="306" y="414" width="230" height="44" rx="8" fill="#e7f5ff" stroke="#1864ab" stroke-width="1.6"/>
+            <text x="421" y="432" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">男6、7、8｜後走廊確認乾燥</text>
+            <text x="421" y="450" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">及引導受洗者至更衣室</text>
+          </g>
+          <path d="M 314 464 L 364 464" fill="none" stroke="#0066cc" stroke-width="2.8" marker-end="url(#arr-blue-b)"/>
+        </g>
+
+        ${drawUnifiedStageFront(468)}
+
+        <g opacity="${hl('男4')}">
+          <g ${linkAttr('男4')}>
+            <rect x="34" y="480" width="178" height="30" rx="8" fill="#e7f5ff" stroke="#1864ab" stroke-width="1.6"/>
+            <text x="123" y="500" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">男4｜鋼琴後方拖地</text>
+            <circle cx="112" cy="576" r="15" fill="#0066cc"/>
+            <text x="112" y="581" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">男4</text>
+          </g>
+        </g>
+
+        <g opacity="${hl('男3')}">
+          <g ${linkAttr('男3')}>
+            <rect x="220" y="480" width="188" height="30" rx="8" fill="#e7f5ff" stroke="#1864ab" stroke-width="1.6"/>
+            <text x="314" y="500" text-anchor="middle" font-size="14" font-weight="800" fill="#1864ab">男3｜舞台靠左側拖地</text>
+            <circle cx="174" cy="596" r="15" fill="#0066cc"/>
+            <text x="174" y="601" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">男3</text>
+          </g>
+        </g>
+      </svg>`;
+    }
+
+    // =========================================================================
+    // 4. THEME SWITCHER
+    // =========================================================================
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      const iconEl = document.getElementById("themeIcon");
+      const textEl = document.getElementById("themeText");
+      if (theme === "dark") {
+        iconEl.textContent = "☀️";
+        textEl.textContent = "淺色模式";
+      } else {
+        iconEl.textContent = "🌙";
+        textEl.textContent = "深色模式";
+      }
+      try {
+        localStorage.setItem("clc-baptism-theme", theme);
+      } catch (e) {}
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(current === "light" ? "dark" : "light");
+    }
+
+    function initTheme() {
+      let saved = null;
+      try {
+        saved = localStorage.getItem("clc-baptism-theme");
+      } catch (e) {}
+      if (saved === "dark" || saved === "light") {
+        applyTheme(saved);
+      } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        applyTheme("dark");
+      } else {
+        applyTheme("light");
+      }
+    }
+
+    // =========================================================================
+    // 5. UI RENDERING & INTERACTIONS
+    // =========================================================================
+    function createWorkerCard(worker, type) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "worker-card";
+      card.dataset.name = worker.name;
+      card.setAttribute("data-search", `${worker.position} ${worker.name} ${worker.summary}`);
+      card.onclick = () => openWorkerModal(worker, type);
+
+      const dual = findDualRole(worker.name, type);
+      const dualBadge = dual
+        ? `<span class="dual-tag">${dual.type === "communion" ? "+聖餐" : "+招待"}</span>`
+        : "";
+
+      card.innerHTML = `
+        <div>
+          <div class="card-badge-row">
+            <span class="pos-pill ${worker.pillClass}">${worker.position}</span>
+            ${dualBadge}
+          </div>
+          <div class="worker-name" style="margin-top:8px;">${worker.name}</div>
+        </div>
+        <div class="worker-preview">${worker.summary}</div>
+      `;
+      return card;
+    }
+
+    function renderAll() {
+      const communionGrid = document.getElementById("communion-grid");
+      communionWorkers.forEach(w => communionGrid.appendChild(createWorkerCard(w, "communion")));
+
+      const sisterGrid = document.getElementById("sister-grid");
+      const brotherGrid = document.getElementById("brother-grid");
+      receptionWorkers.forEach(w => {
+        if (w.category === "sister") {
+          sisterGrid.appendChild(createWorkerCard(w, "reception"));
+        } else {
+          brotherGrid.appendChild(createWorkerCard(w, "reception"));
+        }
+      });
+
+      document.getElementById("main-communion-svg-container").innerHTML = buildCommunionSVG('all', true);
+      document.getElementById("main-sister-svg-container").innerHTML = buildSisterSVG(null, true);
+      document.getElementById("main-brother-svg-container").innerHTML = buildBrotherSVG(null, true);
+      renderReceptionChips();
+    }
+
+    function renderReceptionChips() {
+      [["sister", "sister-map-filter"], ["brother", "brother-map-filter"]].forEach(([cat, id]) => {
+        const box = document.getElementById(id);
+        const allBtn = document.createElement("button");
+        allBtn.className = "map-chip active";
+        allBtn.textContent = "全部";
+        allBtn.onclick = () => highlightReceptionMap(cat, null, allBtn);
+        box.appendChild(allBtn);
+        receptionWorkers.filter(w => w.category === cat).forEach(w => {
+          const b = document.createElement("button");
+          b.className = "map-chip";
+          b.textContent = `${w.code} ${w.name}`;
+          b.onclick = () => highlightReceptionMap(cat, w.code, b);
+          box.appendChild(b);
+        });
+      });
+    }
+
+    function highlightReceptionMap(cat, code, btnEl) {
+      document.querySelectorAll(`#${cat}-map-filter .map-chip`).forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      document.getElementById(`main-${cat}-svg-container`).innerHTML =
+        cat === "sister" ? buildSisterSVG(code, true) : buildBrotherSVG(code, true);
+    }
+
+    function highlightCommunionRoute(num, btnEl) {
+      document.querySelectorAll("#communion-map-filter .map-chip").forEach(b => b.classList.remove("active"));
+      if (btnEl) btnEl.classList.add("active");
+      document.getElementById("main-communion-svg-container").innerHTML = buildCommunionSVG(num, true);
+    }
+
+    function switchTab(tabName) {
+      ["reception", "communion", "rollcall", "baptism", "baptizer"].forEach(name => {
+        const isActive = name === tabName;
+        const tab = document.getElementById(`tab-${name}`);
+        const panel = document.getElementById(`panel-${name}`);
+        tab.classList.toggle("active", isActive);
+        tab.setAttribute("aria-selected", isActive ? "true" : "false");
+        panel.classList.toggle("active", isActive);
+      });
+      try { localStorage.setItem("clc-baptism-tab", tabName); } catch (e) {}
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    // =========================================================================
+    // 7. 受洗名單
+    // =========================================================================
+    const baptismGroups = [
+      { title: "1. 點水禮 4 位", pastor: "振華牧師", people: [
+        ["1", "張麗珠", "姊妹", "11/12 修改"], ["2", "吳烟村", "弟兄", "11/12 新增"],
+        ["3", "徐毓萱", "姊妹", ""], ["22", "徐向邑", "弟兄", "由 3-4 移至此"] ] },
+      { title: "2. 兒主牧區 13 位", pastor: "季瑜牧師", people: [
+        ["4", "洪宣", "姊妹"], ["5", "闞睿妍", "姊妹"], ["6", "林千甯", "姊妹"], ["7", "鄒忻圓", "姊妹"],
+        ["8", "陳宣穎", "姊妹"], ["9", "呂亮瑩", "姊妹"], ["10", "吳以柔", "姊妹"], ["11", "張恩綦", "弟兄"],
+        ["12", "陳錫恩", "弟兄"], ["13", "李陳天語", "弟兄"], ["14", "莊騏華", "弟兄"], ["15", "吳以樂", "弟兄"],
+        ["16", "潘辰洋", "弟兄"] ] },
+      { title: "3-1. 學青國中牧區 1 位", pastor: "彥蒲傳道", people: [["17", "楊千嬅", "姊妹"]] },
+      { title: "3-2. 學青高中牧區 2 位", pastor: "羅華牧師", people: [["18", "吳家誠", "弟兄"], ["19", "蘇家祥", "弟兄"]] },
+      { title: "3-3. 學青大專牧區 1 位", pastor: "冠綸長老", people: [["20", "侯冠銘", "弟兄"]] },
+      { title: "3-4. 小社青牧區 2 位", pastor: "湘文牧師", people: [["21", "黃隸", "弟兄"], ["23", "魏知儀", "姊妹"]] },
+      { title: "4-1. 社青牧區 1 位", pastor: "名君牧師", people: [["24", "林家帆", "姊妹"]] },
+      { title: "4-2. 社青牧區 1 位", pastor: "欣芳區牧", people: [["25", "鄭惠中", "姊妹"]] },
+      { title: "4-3. 社青牧區 1 位", pastor: "栗育仁牧師", people: [["26", "徐子晉", "弟兄"]] },
+      { title: "5-1. 家庭姊妹牧區 1 位", pastor: "Sophie 區長", people: [["27", "談玉鈴", "姊妹"]] },
+      { title: "5-2. 家庭姊妹牧區 5 位", pastor: "雁鴻區牧", people: [
+        ["28", "謝美芬", "姊妹"], ["29", "許安安", "姊妹"], ["30", "郭湘筠", "姊妹"], ["31", "陳宛伶", "姊妹"], ["32", "許榴容", "姊妹"] ] },
+      { title: "5-3. 家庭姊妹牧區 1 位", pastor: "玉燕區長", people: [["33", "黃嘉慧", "姊妹"]] },
+      { title: "5-4. 家庭姊妹牧區 1 位", pastor: "德蘭區長", people: [["34", "林玉芳", "姊妹"]] },
+      { title: "5-5. 家庭姊妹牧區 1 位", pastor: "尹遴區長", people: [["35", "武芸慧", "姊妹", "11/13 新增"]] },
+      { title: "6-1. 家庭弟兄牧區 2 位", pastor: "瑞賢傳道", people: [["36", "鍾昇達", "弟兄"], ["37", "辜健維", "弟兄"]] },
+      { title: "6-2. 家庭弟兄牧區 1 位", pastor: "智康區長", people: [["38", "陳綏揚", "弟兄"]] },
+      { title: "6-3. 家庭弟兄牧區 2 位", pastor: "永健牧師", people: [["39", "林尚儒", "弟兄"], ["40", "伍仁傑", "弟兄"]] }
+    ];
+
+    const REP_KEY = "clc-baptism-reps-2026-11-14";
+    let baptismReps = [];
+    try { baptismReps = JSON.parse(localStorage.getItem(REP_KEY)) || []; } catch (e) {}
+
+    function toggleBaptismRep(name) {
+      baptismReps = baptismReps.includes(name)
+        ? baptismReps.filter(n => n !== name)
+        : [...baptismReps, name];
+      try { localStorage.setItem(REP_KEY, JSON.stringify(baptismReps)); } catch (e) {}
+      renderBaptismList();
+      handleSearch(document.getElementById("searchInput").value);
+    }
+
+    // 牧區小組：名字 → "牧區-小組"，取得資料後填入即可
+    const baptismDistricts = {};
+
+    function bapRowHtml(num, name, gender, note, extra, searchText) {
+      const isRep = baptismReps.includes(name);
+      const district = baptismDistricts[name] || "牧區小組：待補";
+      return `
+        <div class="bap-row ${isRep ? "is-rep" : ""}" data-search="${num} ${name} ${gender} ${baptismDistricts[name] || ""} ${searchText}">
+          <span class="bap-num">${num}</span>
+          <span class="bap-main">
+            <span class="bap-name">${name}</span>
+            <span class="bap-district">${district}${note ? ` · ${note}` : ""}</span>
+          </span>
+          ${extra}
+          <span class="pos-pill ${gender === "姊妹" ? "pink" : "blue"}">${gender}</span>
+          <button type="button" class="bap-rep-btn" onclick="toggleBaptismRep('${name}')">${isRep ? "★ 代表" : "選代表"}</button>
+        </div>`;
+    }
+
+    function renderBaptismList() {
+      const all = baptismGroups.flatMap(g => g.people.map(p => ({ p, g })));
+      const reps = baptismReps.map(n => all.find(x => x.p[1] === n)).filter(Boolean);
+      const repHtml = reps.length ? `
+        <div class="bap-group bap-rep-card">
+          <h3 class="bap-group-title">⭐ 受洗代表（${reps.length} 位）</h3>
+          <div class="bap-rows">
+            ${reps.map(({ p: [num, name, gender], g }) =>
+              bapRowHtml(num, name, gender, g.title.replace(/^[\d-]+\.\s*/, "").replace(/\s*\d+\s*位$/, ""), "", "受洗代表")).join("")}
+          </div>
+        </div>` : "";
+      document.getElementById("baptism-list").innerHTML = repHtml + baptismGroups.map(g => `
+        <div class="bap-group">
+          <h3 class="bap-group-title">${g.title} <span>· 請${g.pastor}施洗</span></h3>
+          <div class="bap-rows">
+            ${g.people.map(([num, name, gender, note]) =>
+              bapRowHtml(num, name, gender, note, "", `${g.title} ${g.pastor}`)).join("")}
+          </div>
+        </div>`).join("");
+    }
+
+    // =========================================================================
+    // 6. ROLL CALL (點名) — 依姓名記錄，同一人兼任兩組時自動同步
+    // =========================================================================
+    const ROLL_KEY = "clc-baptism-rollcall-2026-11-14";
+    let rollState = {};
+
+    function loadRollState() {
+      try {
+        rollState = JSON.parse(localStorage.getItem(ROLL_KEY)) || {};
+      } catch (e) {
+        rollState = {};
+      }
+    }
+
+    function saveRollState() {
+      try { localStorage.setItem(ROLL_KEY, JSON.stringify(rollState)); } catch (e) {}
+    }
+
+    function getAllRollNames() {
+      const names = [];
+      [...receptionWorkers, ...communionWorkers].forEach(w => {
+        if (!names.includes(w.name)) names.push(w.name);
+      });
+      return names;
+    }
+
+    function getRolesForName(name) {
+      const roles = [];
+      receptionWorkers.filter(w => w.name === name)
+        .forEach(w => roles.push({ label: w.code, pillClass: w.pillClass }));
+      communionWorkers.filter(w => w.name === name)
+        .forEach(w => roles.push({ label: `聖餐 ${w.num}`, pillClass: w.pillClass }));
+      return roles;
+    }
+
+    function createRollRow(worker) {
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "roll-row";
+      row.dataset.name = worker.name;
+      const roles = getRolesForName(worker.name);
+      row.setAttribute("data-search", `${worker.name} ${roles.map(r => r.label).join(" ")} ${worker.position}`);
+      row.setAttribute("aria-pressed", "false");
+      row.innerHTML = `
+        <span class="roll-check" aria-hidden="true">✓</span>
+        <span class="roll-info">
+          <span class="roll-name">${worker.name}</span>
+          <span class="roll-roles">
+            ${roles.map(r => `<span class="pos-pill ${r.pillClass}">${r.label}</span>`).join("")}
+          </span>
+        </span>
+        <span class="roll-time"></span>
+      `;
+      row.onclick = () => toggleArrival(worker.name);
+      return row;
+    }
+
+    function renderRollCall() {
+      const sister = document.getElementById("roll-sister");
+      const brother = document.getElementById("roll-brother");
+      const communion = document.getElementById("roll-communion");
+      receptionWorkers.forEach(w => {
+        (w.category === "sister" ? sister : brother).appendChild(createRollRow(w));
+      });
+      communionWorkers.forEach(w => communion.appendChild(createRollRow(w)));
+      updateRollUI();
+    }
+
+    function updateRollUI() {
+      document.querySelectorAll(".roll-row").forEach(row => {
+        const t = rollState[row.dataset.name];
+        row.classList.toggle("arrived", !!t);
+        row.setAttribute("aria-pressed", t ? "true" : "false");
+        row.querySelector(".roll-time").textContent = t ? `${t} 抵達` : "未到";
+      });
+      document.querySelectorAll(".worker-card").forEach(card => {
+        card.classList.toggle("arrived", !!rollState[card.dataset.name]);
+      });
+      const names = getAllRollNames();
+      const arrived = names.filter(n => rollState[n]).length;
+      document.getElementById("rollCount").innerHTML = `${arrived} / ${names.length}<small>已抵達</small>`;
+      document.getElementById("rollProgressBar").style.width = `${(arrived / names.length) * 100}%`;
+    }
+
+    function toggleArrival(name) {
+      if (rollState[name]) {
+        delete rollState[name];
+      } else {
+        const now = new Date();
+        rollState[name] = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      }
+      saveRollState();
+      updateRollUI();
+    }
+
+    function resetRollCall() {
+      if (!Object.keys(rollState).length) return;
+      if (!confirm("確定要清除所有點名紀錄嗎？")) return;
+      rollState = {};
+      saveRollState();
+      updateRollUI();
+    }
+
+    function showRollToast(msg) {
+      const el = document.getElementById("rollToast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showRollToast._t);
+      showRollToast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function copyRollSummary() {
+      const names = getAllRollNames();
+      const arrived = names.filter(n => rollState[n]);
+      const missing = names.filter(n => !rollState[n]);
+      const label = n => `${n}（${getRolesForName(n).map(r => r.label).join("、")}）`;
+      const text = [
+        `11/14 受洗禮拜同工點名：已到 ${arrived.length} / ${names.length}`,
+        "",
+        `✅ 已到：`,
+        ...(arrived.length ? arrived.map(n => `${label(n)} ${rollState[n]}`) : ["（無）"]),
+        "",
+        `⏳ 未到：`,
+        ...(missing.length ? missing.map(label) : ["（全員到齊 🙌）"])
+      ].join("\n");
+
+      const done = () => showRollToast("已複製，可貼到 LINE");
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+
+    function fallbackCopy(text, done) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) { alert(text); }
+      document.body.removeChild(ta);
+    }
+
+    function filterReception(category, btnEl) {
+      document.querySelectorAll(".filter-pill").forEach(p => p.classList.remove("active"));
+      btnEl.classList.add("active");
+
+      const sisterSec = document.getElementById("sister-section");
+      const brotherSec = document.getElementById("brother-section");
+
+      if (category === "all") {
+        sisterSec.style.display = "block";
+        brotherSec.style.display = "block";
+      } else if (category === "sister") {
+        sisterSec.style.display = "block";
+        brotherSec.style.display = "none";
+      } else {
+        sisterSec.style.display = "none";
+        brotherSec.style.display = "block";
+      }
+    }
+
+    function handleSearch(query) {
+      const q = query.trim().toLowerCase();
+      document.querySelectorAll(".worker-card, .roll-row, .bap-row").forEach(card => {
+        const text = card.getAttribute("data-search").toLowerCase();
+        card.style.display = text.includes(q) ? "flex" : "none";
+      });
+    }
+
+    function openWorkerModal(worker, type, showMap = true) {
+      const modal = document.getElementById("detailModal");
+      const badgeBar = document.getElementById("modalBadgeBar");
+      const nameEl = document.getElementById("modalWorkerName");
+      const subEl = document.getElementById("modalRoleSubtitle");
+      const bodyEl = document.getElementById("modalBody");
+
+      const dual = findDualRole(worker.name, type);
+      let switchBtnHtml = "";
+      if (dual) {
+        const label = dual.type === "communion"
+          ? `🍞 聖餐服事（${dual.worker.position}）`
+          : `🤝 招待服事（${dual.worker.position}）`;
+        switchBtnHtml = `<button type="button" class="cross-role-btn" id="crossRoleSwitchBtn">${label}</button>`;
+      }
+
+      badgeBar.innerHTML = `
+        <span class="pos-pill ${worker.pillClass}">${worker.position}</span>
+        ${switchBtnHtml}
+      `;
+
+      if (dual) {
+        const btn = document.getElementById("crossRoleSwitchBtn");
+        if (btn) {
+          btn.onclick = () => {
+            openWorkerModal(dual.worker, dual.type, showMap);
+            document.querySelector(".modal-card").scrollTo({ top: 0, behavior: "smooth" });
+          };
+        }
+      }
+
+      nameEl.textContent = worker.name;
+      subEl.textContent = worker.group;
+
+      if (type === "communion") {
+        const tasksHtml = worker.tasks.map(t => `<li>${t}</li>`).join("");
+        bodyEl.innerHTML = `
+          <div class="detail-block">
+            <div class="detail-label">聖餐服事內容</div>
+            <ul class="detail-list">${tasksHtml}</ul>
+          </div>
+          <div class="detail-block">
+            <div class="detail-label">現場原則</div>
+            <div class="detail-value">${worker.note}</div>
+          </div>
+          ${showMap ? `<div class="modal-svg-box">
+            <div class="modal-svg-inner">${buildCommunionSVG(worker.num, false)}</div>
+          </div>` : ""}
+        `;
+      } else {
+        const mapSvg = !showMap ? "" : worker.category === "sister"
+          ? buildSisterSVG(worker.code, false)
+          : buildBrotherSVG(worker.code, false);
+
+        let multiPickerHtml = "";
+        if (["男6", "男7", "男8"].includes(worker.code)) {
+          const corridorGroup = receptionWorkers.filter(w => ["男6", "男7", "男8"].includes(w.code));
+          multiPickerHtml = `
+            <div class="multi-worker-tabs">
+              ${corridorGroup.map(w => `
+                <button type="button" class="multi-worker-btn ${w.code === worker.code ? 'active' : ''}"
+                  onclick="openReceptionByCode('${w.code}', ${showMap})">
+                  ${w.code} ${w.name}
+                </button>
+              `).join('')}
+            </div>
+          `;
+        }
+
+        bodyEl.innerHTML = `
+          ${multiPickerHtml}
+          <div class="detail-block">
+            <div class="detail-label">第一階段 · 報到 / 場地預備</div>
+            <div class="detail-value">${worker.stage1}</div>
+          </div>
+          <div class="detail-block">
+            <div class="detail-label">第二階段 · 受洗開始後任務</div>
+            <div class="detail-value">${worker.stage2}</div>
+          </div>
+          ${showMap ? `<div class="modal-svg-box">
+            <div class="modal-svg-inner">${mapSvg}</div>
+          </div>` : ""}
+        `;
+      }
+
+      document.querySelector(".modal-card").classList.toggle("compact", !showMap);
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeModal() {
+      const modal = document.getElementById("detailModal");
+      modal.classList.remove("open");
+      modal.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+    }
+
+    function closeModalOnBackdrop(e) {
+      if (e.target.id === "detailModal") closeModal();
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+    });
+
+    initTheme();
+    renderAll();
+    loadRollState();
+    renderRollCall();
+    renderBaptismList();
+  </script>
+</body>
+</html>
