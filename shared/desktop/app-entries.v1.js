@@ -215,7 +215,10 @@
     section.style.cssText = 'position:fixed;inset-inline:0;bottom:0;z-index:30;display:flex;flex-direction:column;background:var(--bg,Canvas);color:var(--text,CanvasText)';
     let closeButton;
     // 同網域的 LF 頁面（QT、小組教材）不放「在瀏覽器另開／關閉」那一條：它們有自己的上方列，用返回鍵關（2026-11-30 Henry 回報多一條）
-    const sameSite = new URL(destination.href).origin === location.origin;
+    // 自家站台（Hymn System 等）：和同網域一樣不放那一條，登入與 Header 照常（2026-12-07 Henry：不要再出現「在瀏覽器另開」）
+    const FIRST_PARTY = ['https://hymn-system.pages.dev', 'https://clc-ya-portal.pages.dev', 'https://clc-sr-portal.pages.dev', 'https://linfamily.pages.dev', 'https://clc-dx04.pages.dev'];
+    const destOrigin = new URL(destination.href).origin;
+    const sameSite = destOrigin === location.origin || FIRST_PARTY.includes(destOrigin);
     if (!useHeaderMenu && !sameSite) {
       const tools = document.createElement('div');
       tools.style.cssText = 'display:flex;justify-content:flex-end;gap:14px;padding:6px 14px;border-bottom:1px solid #8a8a8a44';
