@@ -22,7 +22,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '22';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '30';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
@@ -47,6 +47,10 @@
     '.cab-main:focus-visible{' + CAB_REVEAL + 'outline:2px solid #fff;box-shadow:0 0 0 4px #ff3b84}' +
     '@media (hover:hover){.cab-main:hover{' + CAB_REVEAL + '}}' +
     '.cab-main.cab-lift{transition:transform .15s;--cab-peek:none;--cab-head-opacity:1;width:' + W + 'px;border-radius:' + H / 2 + 'px;transform:scale(1.1);--cab-shadow:0 6px 18px rgba(0,0,0,.3)}' +
+    // 貼邊展開＝只有底座色塊、沒有陰影；離開邊（浮動或被拖著）＝沒有色塊，只有一點點陰影，像飄在空中
+    '.cab-main.cab-open .cab-eve,.cab-main.cab-press .cab-eve{filter:none}@media (hover:hover){.cab-main.cab-l:hover .cab-eve,.cab-main.cab-r:hover .cab-eve{filter:none}}' +
+    '.cab-main.cab-free,.cab-main.cab-lift{--cab-bg:transparent;--cab-blur:none;--cab-shadow:none}' +
+    '.cab-main.cab-free .cab-eve,.cab-main.cab-lift .cab-eve{filter:drop-shadow(0 4px 5px rgba(0,0,0,.22))}' +
     // 頭比標籤大一點、往上提，耳朵破格露出標籤上緣；整顆頭輕輕飄（同原型），打開／hover 時開心晃
     '.cab-eve{width:54px;height:48px;margin-top:-9px;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.22));transform:scaleX(var(--cab-facing,1));animation:cabFloat 3.4s ease-in-out infinite}' +
     '@keyframes cabFloat{0%,100%{transform:scaleX(var(--cab-facing,1)) translateY(0) rotate(0)}50%{transform:scaleX(var(--cab-facing,1)) translateY(-2px) rotate(1.2deg)}}' +
@@ -59,15 +63,16 @@
     'background:rgba(28,28,28,.9);color:#fff;' + FONT + 'box-shadow:0 4px 14px rgba(0,0,0,.3);white-space:nowrap;-webkit-tap-highlight-color:transparent}' +
     '.cab-ctx svg{width:18px;height:18px}.cab-ctx:disabled{opacity:.6;cursor:default}.cab-ctx:focus-visible{outline:2px solid #fff;outline-offset:2px}' +
     // 弧形子按鈕：從頭像中心彈出來（--fx/--fy＝頭像中心相對這顆的位置）
-    '.cab-item{position:fixed;z-index:2147483001;display:flex;align-items:center;gap:8px;min-height:44px;border:0;margin:0;padding:0;background:none;cursor:pointer;color:#fff;' +
+    '.cab-item{touch-action:none;position:fixed;z-index:2147483001;display:flex;align-items:center;gap:8px;min-height:44px;border:0;margin:0;padding:0;background:none;cursor:pointer;color:#fff;' +
     FONT + '-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;' +
     'opacity:0;transform:rotate(var(--rot,-50deg)) scale(.5);transition:transform .45s cubic-bezier(.22,1.12,.36,1),opacity .22s ease}' +
-    '.cab-item.cab-in{opacity:1;transform:none}.cab-item.cab-rr{flex-direction:row-reverse}.cab-item:focus-visible{outline:none}' +
+    '.cab-item.cab-in{opacity:var(--o,1);transform:none}.cab-item.cab-far .cab-lab{opacity:0!important}.cab-item.cab-far{pointer-events:none}.cab-item.cab-snap{transition:top .28s cubic-bezier(.22,1,.36,1),left .28s cubic-bezier(.22,1,.36,1),right .28s cubic-bezier(.22,1,.36,1),opacity .28s ease,transform .28s ease}.cab-item.cab-rr{flex-direction:row-reverse}.cab-item:focus-visible{outline:none}' +
     '.cab-dot{width:' + B + 'px;height:' + B + 'px;border-radius:50%;display:grid;place-items:center;flex:none;box-sizing:border-box;border:1px solid rgba(255,255,255,.24);' +
     'background:rgba(88,88,94,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:0 3px 10px rgba(0,0,0,.18);transition:transform .2s,background .2s,border-color .2s}.cab-dot svg{width:18px;height:18px}' +
-    '.cab-lab{padding:5px 11px;border-radius:999px;background:rgba(62,62,68,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.14);white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.16);font-size:13px}' +
+    '.cab-lab{position:absolute;top:50%;left:calc(100% + 6px);transform:translateY(-50%);padding:3px 8px;border-radius:999px;background:rgba(62,62,68,.88);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.14);font-size:11px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .15s ease}.cab-rr .cab-lab{left:auto;right:calc(100% + 6px)}' +
+    '.cab-item:focus-visible .cab-lab{opacity:1}' +
     '.cab-item:focus-visible .cab-dot{outline:2px solid #fff;outline-offset:2px;border-color:#ff8ab6}' +
-    '@media (hover:hover){.cab-item:hover .cab-dot{background:rgba(65,65,72,.95);border-color:#ff8ab6;transform:scale(1.08)}.cab-item:hover .cab-lab{background:rgba(42,42,48,.96)}}' +
+    '@media (hover:hover){.cab-item:hover .cab-dot{background:rgba(65,65,72,.95);border-color:#ff8ab6;transform:scale(1.08)}.cab-item:hover .cab-lab{opacity:1;background:rgba(42,42,48,.96)}}' +
     '.cab-item:active .cab-dot{transform:scale(.94)}' +
     '@media (prefers-reduced-motion:reduce){.cab-main,.cab-main::after,.cab-main>*,.cab-item{transition:none}.cab-eve{animation:none!important}}';
 
@@ -194,7 +199,23 @@
     var DEF_EDGE = o.side === 'right' ? 'right' : 'left';
     var hoverMode = /^\/lf(?:\/|$)/.test(location.pathname) || location.hostname === 'linfamily.pages.dev';
     var hoverTimer = null, hoverOpened = false;
-    var items = [], active = false, hidden = false, isOpen = false, nodes = [];
+    var items = [{ id: 'copy-link', order: 90, label: '複製網址', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>', onSelect: copyLink }], active = false, hidden = false, isOpen = false, nodes = [], extra = [], off = 0, swiped = false;
+    var MAXV = 4;   // 一次最多顯示 4 格，其餘像滑軌（carousel）往上滑才看得見
+    function pageUrl() {
+      var raw = (document.body && document.body.dataset.lfShareUrl) || window.CLC_SHARE_URL || location.href;
+      try { var r = window.CLCShareURL && window.CLCShareURL.resolve(raw, location.href); if (r) return r; } catch (_) {}
+      try { return new URL(raw, location.href).href; } catch (_) { return location.href; }
+    }
+    function copyLink() {
+      var u = pageUrl();
+      function ok() { eve.emote('happy', 1200); }
+      if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(u).then(ok, fallback); } else fallback();
+      function fallback() {
+        var a = document.createElement('textarea'); a.value = u; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select();
+        var done = false; try { done = document.execCommand('copy'); } catch (_) {} a.remove();
+        if (done) ok(); else window.prompt('請手動複製網址', u);
+      }
+    }
     var sb = safeBottom();
     function defBottom() { var b = o.bottom; return b == null ? 130 + sb : typeof b === 'function' ? b() : b; }   // 130：展開的弧形整條放得下，最下面那顆不會貼底
     // pos：edge＝'left'|'right'（吸邊）或 ''（浮動，用 x）；y＝圓心高度占畫面比例；y＝null＝預設高度
@@ -217,6 +238,7 @@
     function centerY() { return pos.y == null ? innerHeight - defBottom() : pos.y * innerHeight; }
     function place() {
       main.classList.toggle('cab-l', pos.edge === 'left');
+      main.classList.toggle('cab-free', pos.edge === '');
       main.classList.toggle('cab-r', pos.edge === 'right');
       main.style.top = Math.min(innerHeight - H - 8, Math.max(8, centerY() - H / 2)) + 'px';
       if (pos.edge === 'left') { main.style.left = '0px'; main.style.right = ''; }
@@ -224,7 +246,13 @@
       else { main.style.right = ''; main.style.left = Math.min(innerWidth - W - 8, Math.max(8, pos.x * innerWidth - W / 2)) + 'px'; }
     }
 
-    function shown() { return items.filter(function (it) { return !it.hidden; }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); }
+    // 「複製網址」是每頁都有的內建選項：只有頁面還有別的選項時才出現，不單獨撐出 Pinky 頭像
+    function shown() {
+      var RK = { dump: 1, music: 2, 'pinky-ai': 3, home: 4, 'copy-link': 5 };
+      function rk(it) { return RK[it.id] || 10 + (it.order || 0); }
+      var v = items.filter(function (it) { return !it.hidden; }).sort(function (a, b) { return rk(a) - rk(b); });
+      return v.every(function (it) { return it.id === 'copy-link'; }) ? [] : v;
+    }
     function choices() { return shown(); }
     function render() {
       var v = shown();
@@ -242,78 +270,145 @@
     }
 
     // ---------- 展開選單：子按鈕排成弧形圍著頭像，朝畫面中間；靠上／靠下時整條弧轉向，避免超出畫面 ----------
-    function clear() { nodes.forEach(function (n) { n.remove(); }); nodes = []; }
+    function clear() { wheel = null; nodes.forEach(function (n) { n.remove(); }); nodes = []; extra.forEach(function (n) { n.remove(); }); extra = []; }
     function center() {   // 用最後位置算（展開動畫中量 rect 會量到一半）
       var r = main.getBoundingClientRect(), my = r.top + r.height / 2;
       if (pos.edge === 'left') return { x: W / 2, y: my, side: 'left' };
       if (pos.edge === 'right') return { x: innerWidth - W / 2, y: my, side: 'right' };
       var mx = r.left + r.width / 2; return { x: mx, y: my, side: mx < innerWidth / 2 ? 'left' : 'right' };
     }
+    // ---------- 弧形滾輪：項目沿弧線排，沿弧拖動（手機）／滾輪（桌機）轉動；超出的在邊緣淡出露一點，表示還有 ----------
+    var VIS = 4, MAXN = 8, wheel = null;   // 一次顯示 4 格；最多 8 個項目
+    function wrapRel(rel, N) {   // 7 個以上才繞一整圈：把相對位置折進 [1.5-N/2, 1.5+N/2)
+      var lo = 1.5 - N / 2; return rel - Math.floor((rel - lo) / N) * N;
+    }
+    function wheelPlace(animate) {
+      if (!wheel) return;
+      var N = wheel.list.length, loop = N >= 7, W2 = wheel;
+      W2.nodes.forEach(function (b, i) {
+        var rel = i - off; if (loop) rel = wrapRel(rel, N);
+        var d = Math.max(0, -rel, rel - (VIS - 1));   // 超出 4 格視窗的距離
+        var ang = (W2.a0 + rel * W2.th) * Math.PI / 180;   // 一律沿圓弧排：圓心到圓心的弧距相等
+        var x = W2.cc.x + W2.dir * W2.R * Math.cos(ang), y = W2.cc.y + W2.R * Math.sin(ang);
+        var vis = d < 1.2;
+        b.style.setProperty('--o', vis ? Math.max(0, 1 - d * 0.6).toFixed(2) : '0');
+        b.style.setProperty('--s', vis ? (1 - Math.min(d, 1) * 0.2).toFixed(2) : '.6');
+        b.classList.toggle('cab-far', !vis || d > 0.5);
+        b.tabIndex = d > 0.5 ? -1 : 0;
+        b.classList.toggle('cab-snap', !!animate);
+        b.style.top = (y - 22) + 'px';
+        if (W2.c.side === 'left') b.style.left = (x - B / 2) + 'px'; else b.style.right = (innerWidth - x - B / 2) + 'px';
+      });
+    }
     function layout() {
       clear();
-      var c = center(), dir = c.side === 'left' ? 1 : -1, list = choices(), n = list.length;
-      // 弧上固定至少 3 格（上、中、下），從最上面一格開始放；只有 2 個時下面那格空著，弧形才看得出來
-      var N = Math.max(3, n), R = N > 3 ? 88 : 75, span = Math.min(140, 55 * (N - 1)), lo = B / 2 + 16, hi = innerHeight - B / 2 - 32 - sb;   // 底部多留一點（含 iPhone 安全區），太貼底不自然
-      // 角度：0＝水平朝畫面中間，正＝往下；order 大的在最上面（Brain Dump、音樂、🏠 由上往下）
-      var angs = list.map(function (_, i) { return -span / 2 + (n - 1 - i) * span / (N - 1); });
-      // 等高的列：上下間距一樣（純等角度時中間兩顆會隔得比較開，看起來不平均）。
-      // 頭像靠上／靠下放不下時，整排一起往畫面中間平移，弧的半徑跟著放大、圓心仍是頭像，不再整條轉歪。
-      var G = 2 * R * Math.sin(span / 2 * Math.PI / 180) / (N - 1), bias = 0;
-      var dys = angs.map(function (a) { return R * Math.sin(a * Math.PI / 180); });
-      var top = Math.min.apply(null, dys), bot = Math.max.apply(null, dys);
-      dys = dys.map(function (_, j) { return bot - j * G; });   // j＝0（order 最小，🏠）在最下面，一列一列往上
-      top = dys[n - 1]; bot = dys[0];
-      var shift = Math.min(0, hi - (c.y + bot)) || Math.max(0, lo - (c.y + top));
-      dys = dys.map(function (d) { return d + shift; });
-      R = Math.max(R, Math.max.apply(null, dys.map(Math.abs)) / 0.92);
-      angs = dys.map(function (d) { return Math.asin(d / R) * 180 / Math.PI; });
+      var c = center(), dir = c.side === 'left' ? 1 : -1, list = choices().slice(0, MAXN), n = list.length;
+      if (!n) return;
+      off = Math.max(0, Math.min(Math.max(0, n - VIS), off));
+      var lo = B / 2 + 16, hi = innerHeight - B / 2 - 32 - sb;   // 底部多留一點（含 iPhone 安全區）
+      var slots = Math.max(3, Math.min(n, VIS));   // 弧上至少 3 格（上、中、下），從最上面開始放；少於 4 個時下面留空
+      // 圓弧距離照 Henry 調好的舊版（f8ea055）：3 格 R=75、相鄰 55°（弦長 69）；4 格 R=88、同樣弦長 69
+      var R = slots > 3 ? 88 : 75, th = 2 * Math.asin(69 / (2 * R)) * 180 / Math.PI, a0 = -(slots - 1) / 2 * th;
+      var top = R * Math.sin(a0 * Math.PI / 180), bot = R * Math.sin((a0 + (slots - 1) * th) * Math.PI / 180);
+      var shift = Math.min(0, hi - (c.y + bot)) || Math.max(0, lo - (c.y + top));   // 靠上／靠下放不下時，整個圓弧平移（不轉歪）
+      var cc = { x: c.x, y: c.y + shift };
+      var nodesNew = [];
       list.forEach(function (it, i) {
-        var a = (angs[i] + bias) * Math.PI / 180;
-        var x = c.x + dir * R * Math.cos(a), y = Math.max(lo, Math.min(hi, c.y + R * Math.sin(a)));
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'cab-item' + (c.side === 'right' ? ' cab-rr' : ''); b.setAttribute('role', 'menuitem');
-        b.innerHTML = '<span class="cab-dot">' + it.icon + '</span><span class="cab-lab"></span>';
+        b.setAttribute('aria-label', it.label); b.innerHTML = '<span class="cab-dot">' + it.icon + '</span><span class="cab-lab"></span>';
         b.querySelector('.cab-lab').textContent = it.label;
-        b.style.top = (y - 22) + 'px';
-        if (c.side === 'left') b.style.left = (x - B / 2) + 'px'; else b.style.right = (innerWidth - x - B / 2) + 'px';
-        b.style.setProperty('--rot', (-dir * 55) + 'deg');   // 繞著頭像中心從上面沿弧線滑下來
+        var rot0 = -dir * (115 + a0 + i * th);   // 從畫面邊緣（圓弧延長線 115°）沿弧滑進來；收起走同一條路反向
+        b.style.setProperty('--rot', rot0 + 'deg');
         if (hoverMode) {
-          // Begin above Pinky and sweep around its center as a single radial fan.
-          b.style.setProperty('--rot', (-dir * 85) + 'deg');
           b.style.transform = 'rotate(var(--rot)) scale(.82)';
           b.style.transition = 'transform .48s cubic-bezier(.25,.75,.25,1),opacity .32s ease';
           b.style.transitionDelay = '120ms';
-          if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            b.style.transition = 'none'; b.style.transitionDelay = '0ms';
-          }
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) { b.style.transition = 'none'; b.style.transitionDelay = '0ms'; }
           b.addEventListener('pointerenter', cancelHoverClose);
           b.addEventListener('pointerleave', scheduleHoverClose);
-        } else b.style.transitionDelay = ((n - 1 - i) * 45) + 'ms';   // 由上往下依序
-        b.addEventListener('click', function () { close(); if (it.onSelect) it.onSelect(); });
-        document.body.appendChild(b); nodes.push(b);
-        b.style.transformOrigin = (c.x - b.offsetLeft) + 'px ' + (c.y - b.offsetTop) + 'px';   // offset＝未旋轉前的位置
+        } else b.style.transitionDelay = (i * 45) + 'ms';
+        b.addEventListener('click', function () { if (swiped) { swiped = false; return; } close(); if (it.onSelect) it.onSelect(); });
+        b.addEventListener('pointerdown', function (e) { startSwipe(e); });
+        document.body.appendChild(b); nodes.push(b); nodesNew.push(b);
       });
-      requestAnimationFrame(function () { requestAnimationFrame(function () { nodes.forEach(function (n) { n.classList.add('cab-in'); if (hoverMode) n.style.transform = 'none'; }); }); });
+      wheel = { list: list, nodes: nodesNew, c: c, cc: cc, dir: dir, R: R, th: th, a0: a0, D: 69 };
+      wheelPlace(false);
+      nodes.forEach(function (b) { b.style.transformOrigin = (cc.x - b.offsetLeft) + 'px ' + (cc.y - b.offsetTop) + 'px'; });
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        nodes.forEach(function (n) { n.classList.add('cab-in'); if (hoverMode) n.style.transform = 'none'; });
+        setTimeout(function () { wheelPlace(true); }, 700 + nodes.length * 45);   // 進場動畫跑完後才開啟滑動動畫
+      }); });
     }
+    function scroll(d) {   // d＝+1：往下轉一格（露出後面的項目）
+      var n = nodes.length; if (n <= VIS) return;
+      var loop = n >= 7, nx = off + d;
+      if (loop) nx = ((nx % n) + n) % n; else nx = Math.max(0, Math.min(n - VIS, nx));
+      if (nx === off) return; off = nx; wheelPlace(true);
+    }
+    var sw = null;
+    function startSwipe(e) { if (!wheel || nodes.length <= VIS) return; sw = { y: e.clientY, off0: off, moved: false }; }
+    function swipeEnd() {
+      if (!sw) return; var s = sw; sw = null;
+      if (!s.moved) return;
+      var n = nodes.length, loop = n >= 7, t = Math.round(off);
+      off = loop ? ((t % n) + n) % n : Math.max(0, Math.min(n - VIS, t));
+      wheelPlace(true); setTimeout(function () { swiped = false; }, 350);
+    }
+    document.addEventListener('pointermove', function (e) {
+      if (!sw || !isOpen || !wheel) return;
+      var dy = sw.y - e.clientY;   // 往上拖＝往後面的項目走
+      if (!sw.moved && Math.abs(dy) < 8) return;
+      sw.moved = true; swiped = true;
+      var n = nodes.length, v = sw.off0 + dy / wheel.D;
+      if (n >= 7) v = ((v % n) + n) % n; else v = Math.max(-0.3, Math.min(n - VIS + 0.3, v));
+      off = v; wheelPlace(false);
+    });
+    document.addEventListener('pointerup', swipeEnd);
+    document.addEventListener('pointercancel', swipeEnd);
+    document.addEventListener('wheel', function (e) {
+      if (!isOpen || !nodes.some(function (n) { return n.contains(e.target); })) return;
+      e.preventDefault(); scroll(e.deltaY > 0 ? 1 : -1);
+    }, { passive: false });
+    // 展開後 8 秒沒人碰（沒有點、拖、滾、按鍵，滑鼠也不在選單上）就自動收回
+    var idleTimer = null, IDLE_MS = 8000;
+    function armIdle() {
+      clearTimeout(idleTimer); if (!isOpen) return;
+      idleTimer = setTimeout(function () {
+        if (!isOpen) return;
+        if (sw || main.matches(':hover') || nodes.some(function (n) { return n.matches(':hover'); })) return armIdle();
+        close();
+      }, IDLE_MS);
+    }
+    ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart'].forEach(function (t) {
+      document.addEventListener(t, function (e) { if (isOpen && e.target && e.target.closest && (e.target === main || main.contains(e.target) || e.target.closest('.cab-item'))) armIdle(); }, { passive: true, capture: true });
+    });
     function open(focusFirst) {
       if (isOpen || main.hidden) return;
-      isOpen = true; main.classList.add('cab-open'); main.setAttribute('aria-expanded', 'true');
+      isOpen = true; off = 0; main.classList.add('cab-open'); main.setAttribute('aria-expanded', 'true');
       eve.emote('happy', 1500);
+      armIdle();
       render();
-      if (focusFirst && nodes.length) nodes[nodes.length - 1].focus();
+      if (focusFirst && nodes.length) nodes[0].focus();
     }
     function close() {
-      cancelHoverClose(); hoverOpened = false;
+      cancelHoverClose(); hoverOpened = false; clearTimeout(idleTimer);
       if (!isOpen) return;
       var had = nodes.indexOf(document.activeElement) >= 0;
       isOpen = false; main.classList.remove('cab-open'); main.setAttribute('aria-expanded', 'false');
-      if (hoverMode && nodes.length) {
-        var outgoing = nodes; nodes = [];
-        outgoing.forEach(function (n) {
-          n.style.pointerEvents = 'none'; n.tabIndex = -1; n.style.transitionDelay = '0ms';
-          n.style.transform = 'rotate(var(--rot)) scale(.82)'; n.classList.remove('cab-in');
+      extra.forEach(function (n) { n.remove(); }); extra = [];
+      if (nodes.length) {   // 收起：沿進場同一條弧反向滑回頭像（順序也反過來）
+        var outgoing = nodes, cc = wheel && wheel.cc, n = outgoing.length; nodes = []; wheel = null;
+        extra.forEach(function (x) { x.remove(); }); extra = [];
+        outgoing.forEach(function (b, i) {
+          if (cc) b.style.transformOrigin = (cc.x - b.offsetLeft) + 'px ' + (cc.y - b.offsetTop) + 'px';
+          b.style.pointerEvents = 'none'; b.tabIndex = -1;
+          b.classList.remove('cab-snap');
+          if (hoverMode) b.style.transition = 'transform .48s cubic-bezier(.25,.75,.25,1),opacity .32s ease';
+          b.style.transitionDelay = ((n - 1 - i) * 45) + 'ms';
+          b.style.transform = 'rotate(var(--rot)) scale(.5)'; b.classList.remove('cab-in');
         });
-        setTimeout(function () { outgoing.forEach(function (n) { n.remove(); }); }, 500);
+        setTimeout(function () { outgoing.forEach(function (b) { b.remove(); }); }, 600 + n * 45);
       } else clear();
       render();
       if (had) main.focus();
@@ -324,7 +419,7 @@
     }
     function cancelHoverClose() { clearTimeout(hoverTimer); hoverTimer = null; }
     function scheduleHoverClose(e) {
-      if (!hoverMode || !hoverOpened || (e && e.pointerType !== 'mouse')) return;
+      return;   // 選單展開後不因為滑鼠離開就縮回，只有點外面、Esc 或選了項目才收（要來得及點選單）
       cancelHoverClose();
       hoverTimer = setTimeout(function () {
         if (hold || lifted) return;
@@ -414,7 +509,8 @@
     // 點外面就收起（不擋住被點的東西）；Esc 收起；方向鍵在選項間移動
     document.addEventListener('pointerdown', function (e) {
       if (ctx && e.target !== ctx && !ctx.contains(e.target)) hideCtx();
-      if (isOpen && e.target !== main && nodes.indexOf(e.target.closest && e.target.closest('.cab-item')) < 0) close();
+      var ci = e.target.closest && e.target.closest('.cab-item');
+      if (isOpen && e.target !== main && nodes.indexOf(ci) < 0 && extra.indexOf(ci) < 0) close();
     }, true);
     // 點到頁面裡的 iframe（影片、嵌入的頁面）時，點擊不會傳到這一頁；焦點跑進 iframe 也算點外面
     addEventListener('blur', function () {
@@ -427,7 +523,8 @@
       var i = nodes.indexOf(document.activeElement);
       if (i < 0 || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
       e.preventDefault();
-      var step = e.key === 'ArrowUp' ? 1 : -1;   // 弧上 order 小的在下面
+      var step = e.key === 'ArrowUp' ? -1 : 1;
+      var j = i + step; if (j >= 0 && j < nodes.length && nodes[j].tabIndex < 0) { scroll(step); }
       nodes[(i + step + nodes.length) % nodes.length].focus();
     });
     addEventListener('resize', function () { hideCtx(); place(); if (isOpen) layout(); });
