@@ -417,13 +417,26 @@
     });
     document.addEventListener('pointerup', swipeEnd);
     document.addEventListener('pointercancel', swipeEnd);
-    var lastWheel = 0;
+    // 滾輪：整個選單範圍（貓／頭像＋所有選項外圍再多 36px）都能轉；連續平滑滑動，停下來才靠到最近的一格
+    var wheelSnapT = null;
+    function wheelZone(x, y) {
+      var r = main.getBoundingClientRect(), L = r.left, T = r.top, R = r.right, Bm = r.bottom;
+      nodes.forEach(function (n) { var q = n.getBoundingClientRect(); L = Math.min(L, q.left); T = Math.min(T, q.top); R = Math.max(R, q.right); Bm = Math.max(Bm, q.bottom); });
+      return x >= L - 36 && x <= R + 36 && y >= T - 36 && y <= Bm + 36;
+    }
     document.addEventListener('wheel', function (e) {
-      // 滑鼠在選項上、或在貓／頭像本體上，都可以用滾輪上下轉選單（觸控板連續滾動每 140ms 才轉一格）
-      if (!isOpen || !(e.target === main || main.contains(e.target) || nodes.some(function (n) { return n.contains(e.target); }))) return;
+      if (!isOpen || !nodes.length || !wheelZone(e.clientX, e.clientY)) return;
       e.preventDefault();
-      var now = Date.now(); if (now - lastWheel < 140 || !e.deltaY) return; lastWheel = now;
-      scroll(e.deltaY > 0 ? 1 : -1);
+      var n = nodes.length; if (n <= VIS || !e.deltaY) return;
+      var dy = Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode === 1 ? 33 : 1)));
+      off += dy / 320;   // 一格滾輪約轉 0.3 個項目；觸控板的小幅度會連續累加
+      off = n >= 7 ? ((off % n) + n) % n : Math.max(0, Math.min(n - VIS, off));
+      wheelPlace(false);
+      clearTimeout(wheelSnapT);
+      wheelSnapT = setTimeout(function () {
+        off = Math.round(off); off = n >= 7 ? ((off % n) + n) % n : Math.max(0, Math.min(n - VIS, off));
+        wheelPlace(true);
+      }, 160);
     }, { passive: false });
     // 展開後 8 秒沒人碰（沒有點、拖、滾、按鍵，滑鼠也不在選單上）就自動收回
     var idleTimer = null, IDLE_MS = 8000;
