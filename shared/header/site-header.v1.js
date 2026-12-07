@@ -735,7 +735,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const ORIGINAL_HOSTS = {
     lf: 'https://linfamily.pages.dev',
     ya: 'https://clc-ya-portal.pages.dev',
-    sr: 'https://clc-sr-portal.pages.dev'
+    sr: 'https://clc-sr-portal.pages.dev',
+    hymn: 'https://hymn-system.pages.dev'
   };
   const DX_HOST = 'clc-dx04.pages.dev';
   function originalUrl(href) {
@@ -746,7 +747,7 @@ document.addEventListener('DOMContentLoaded', () => {
         ((/^\/(?:lf\/?)?(?:index(?:\.html)?)?$/.test(u.pathname) && u.searchParams.has('app')) ||
          /^\/(?:lf\/)?open(?:\.html)?\/?$/.test(u.pathname) ||
          (u.origin === 'https://clc-dx04.pages.dev' && /^\/sites(?:\/index(?:\.html)?)?\/?$/.test(u.pathname)))) return null;
-    const site = u.hostname === DX_HOST && u.pathname.match(/^\/(lf|ya|sr)(\/.*)?$/i);
+    const site = u.hostname === DX_HOST && u.pathname.match(/^\/(lf|ya|sr|hymn)(\/.*)?$/i);
     if (site || u.hostname === DX_HOST || Object.values(ORIGINAL_HOSTS).includes(u.origin)) {
       // 分享的連結不帶 LF App 的返回狀態。
       if (u.searchParams.has('lfhome')) u.searchParams.delete('lfhome');
