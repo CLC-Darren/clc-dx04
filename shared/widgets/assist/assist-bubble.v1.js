@@ -417,9 +417,13 @@
     });
     document.addEventListener('pointerup', swipeEnd);
     document.addEventListener('pointercancel', swipeEnd);
+    var lastWheel = 0;
     document.addEventListener('wheel', function (e) {
-      if (!isOpen || !nodes.some(function (n) { return n.contains(e.target); })) return;
-      e.preventDefault(); scroll(e.deltaY > 0 ? 1 : -1);
+      // 滑鼠在選項上、或在貓／頭像本體上，都可以用滾輪上下轉選單（觸控板連續滾動每 140ms 才轉一格）
+      if (!isOpen || !(e.target === main || main.contains(e.target) || nodes.some(function (n) { return n.contains(e.target); }))) return;
+      e.preventDefault();
+      var now = Date.now(); if (now - lastWheel < 140 || !e.deltaY) return; lastWheel = now;
+      scroll(e.deltaY > 0 ? 1 : -1);
     }, { passive: false });
     // 展開後 8 秒沒人碰（沒有點、拖、滾、按鍵，滑鼠也不在選單上）就自動收回
     var idleTimer = null, IDLE_MS = 8000;
