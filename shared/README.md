@@ -17,6 +17,7 @@
 | `home/clc-slot-grid.v1.js` | 首頁 App 格子（長按晃動、拖曳、互換、＋／−；`onManage`、`dragIcon`、`reserveEmptyRow`、`addOnClick`…；各站舊 `js/clc-slot-grid.js` 留轉接） | v1（YA、SR；LF 只用 `clcSlotGridNormalize`） |
 | `home/home-apps.v1.js` | 首頁 App 格子（清單在 Firestore `system_config/home_apps`；新增／編輯 App、`minRole`、大字名稱最多兩行、訪客「尚未開放」）。SR 版為底；各站只設 `CLC_HOME_APPS_DEFAULT`、`CLC_HOME_APPS_ADDITION`、`CLC_HOME_APPS_SOON`，舊 `js/home-apps.js` 留轉接。回歸：`node tests/home/home-pages.test.js` | v1（YA、SR） |
 | `admin-shell/admin-shell.v1.js` `.css` | YA/SR 後台外框（手機「‹ 返回」、滑出面板；`AdminShell.navTo/navBack/onShow`），舊 `js/admin-shell.*` 留轉接 | v1（YA、SR） |
+| `home/home-shared-apps.v1.js`＋`platform/shared-apps.v1.mjs` | DX App 櫃「開放站台」：DX 每個 App 的站台下拉勾 YA／SR（存 `openSites`），那站首頁格子自動出現；DX Worker `/api/shared-apps?site=`（快取 60 秒）提供清單，各站只存位置 `{id:'dx:…',ref:'dx',pos}`。由 `home-apps.v1.js` 自動載入，各站不用改 | v1（DX→YA、SR） |
 | `home/home-appearance.v1.js` | 首頁背景影片＋編輯面板（YA 版為底；各站 `js/home-appearance.js` 只設 `CLC_HOME_APPEARANCE={folder,overlayOpacity,maxOpacity,maxDuration,allowUndecodable,prepend,cacheKey}`；CSS 仍在各站） | v1（YA、SR） |
 | `widgets/music/` | YouTube 音樂播放器：吸附把手（`music-dock`；交給小助理鈕打開時用 `anchor` 參數，不建把手）、清單資料（`music-lists`，存哪裡由各站傳入）、播放器畫面（`music-player` `.css`）；`test.html` 是測試頁（用法寫在 js 檔頭） | v1（LF） |
 | `widgets/assist/assist-bubble.v1.js` | 小助理鈕（浮動快捷選單）：一顆貼邊半圓鈕，點了冒出圓形選項（`CLCAssist.get(opts).add({id,label,icon,onSelect})`）；只有一項時直接執行；按住拖曳吸邊，拖回虛線框或右鍵／長按選單「回到預設位置」；`test.html` 測試頁 | v1（LF 🏠＋🎵、各站 `lf-back.js`） |

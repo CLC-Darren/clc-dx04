@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=1">
   <script src="/shared/desktop/desktop.v1.js?v=37"></script>
   <script src="/shared/desktop/app-entries.v1.js?v=10"></script>
-  <script src="/shared/desktop/app-cabinet.v1.js?v=1"></script>
+  <script src="/shared/desktop/app-cabinet.v1.js?v=2"></script>
   <script src="/shared/platform/platform-ui.v1.js?v=1" data-platform-site="dx"></script>
   <script src="/shared/toolbar/toolbar.v1.js?v=1"></script>
   <script src="/reorder.js?v=shared-todo-4"></script>
@@ -188,6 +188,8 @@
     #dxCabinetList .dx-cab-row > button { flex:none; border:0; border-radius:9999px; padding:6px 14px; font-size:13px; font-weight:700; line-height:1.5; white-space:nowrap; background:var(--pine); color:#fff; }
     #dxCabinetList .dx-cab-row > button:disabled { background:var(--btn); color:var(--muted); opacity:.7; cursor:default; }
     @media (max-width:430px) { #dxCabinetList .dx-cab-row, #dxCabinetList .dx-cab-row > .dx-app { gap:8px; } #dxCabinetList .dx-cab-row > button { padding:6px 10px; } }
+    /* 手機：名稱留整行，「開放站台」下拉和加到主畫面排第二行（對齊名稱） */
+    @media (max-width:430px) { #dxCabinetList .dx-cab-row:has(.clc-cab-sites) { flex-wrap:wrap; row-gap:6px; } #dxCabinetList .dx-cab-row:has(.clc-cab-sites) > .dx-app { flex-basis:100%; } #dxCabinetList .dx-cab-row > .clc-cab-sites { margin-left:calc(var(--clc-desk-cabinet-icon-size,40px) + 8px); } }
     /* DX 5×2 clock: use saved grid span, not the shell's reduced content-box height.
        Retain the approved f5d3f90 shell and full weather; leave LF and smaller cards alone. */
     #dxDesk .grid-stack-item[gs-w="5"][gs-h="2"] .dkc-clock-inner { grid-template-columns:minmax(0,1.14fr) minmax(0,.86fr); align-items:end; gap:0; transform:translateY(-7px); }
@@ -1273,12 +1275,13 @@
       function renderCabinet() {
         if (tb.tab() !== 'all') return;
         const box = find('dxCabinetList'); box.replaceChildren();
-        find('dxCabinetNote').textContent = !isAdmin() ? '僅供管理員使用。' : !cabinet ? 'App 櫃尚未載入，請重新整理。' : 'App 櫃的全部 App。從 Home 移除後仍可加回；長按（電腦右鍵）可編輯或永久刪除。';
+        find('dxCabinetNote').textContent = !isAdmin() ? '僅供管理員使用。' : !cabinet ? 'App 櫃尚未載入，請重新整理。' : 'App 櫃的全部 App。站台下拉可勾選開放給 YA、SR（那兩站首頁會自動出現）；從 Home 移除後仍可加回；長按（電腦右鍵）可編輯或永久刪除。';
         if (!isAdmin() || !cabinet) return;
         cabinet.closeMenu();
         for (const a of apps.filter(a=>cabinet.matches(a,tb.value()))) {
           const row=document.createElement('div'); row.className='dx-cab-row';
           row.append(renderTile(a));
+          if(cabinet.siteButton)row.append(cabinet.siteButton(a,async list=>{try{await persist(cabinet.setSites(apps,a.id,list));}catch(err){alert(errorText(err));throw err;}}));
           row.append(cabinet.addButton(a.homeVisible!==false,async()=>{try{await persist(setHome(apps,a.id,true));}catch(err){alert(errorText(err));}}));
           cabinet.bindRowMenu(row,()=>isAdmin()?[{label:'編輯 App',run:()=>openEdit(a.id)},{label:'新增選項',run:()=>openEntries(a.id)},...(window.clcPlatformUI?.canPublish(a)? [{label:'跨站發布',run:()=>window.clcPlatformUI.openForApp(a)}]:[]),{label:'刪除',danger:true,run:async()=>{
             if(!await cabinet.confirmDelete('確認從 App 櫃永久刪除「'+a.name+'」？'))return;
