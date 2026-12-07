@@ -90,6 +90,17 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
       const c = await p.$('.cab-ctx'); if (c) await c.click(); await p.waitForTimeout(400);
       ok(tag, '右鍵還原位置', !(await p.evaluate(() => localStorage.getItem('clc_assist'))));
     }
+    // D2. 拖到畫面中間＝不吸附、變全身貓（零件圖要上線後才載得到）；拖回邊緣＝變回小頭
+    if (!mobile) {
+      await p.evaluate(() => localStorage.removeItem('clc_assist')); await p.reload(); await p.waitForTimeout(1200);
+      const q = await p.$eval('.cab-main', e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+      await p.mouse.move(q.x, q.y); await p.mouse.down(); for (let i = 1; i <= 10; i++) await p.mouse.move(q.x + (600 - q.x) * i / 10, q.y - 200 * i / 10); await p.mouse.up(); await p.waitForTimeout(1500);
+      ok(tag, '拖到中間不吸附並變全身貓', await p.evaluate(() => /"edge":""/.test(localStorage.getItem('clc_assist') || '') && !!document.querySelector('.cab-main .cab-cat-svg')));
+      const q2 = await p.$eval('.cab-main', e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+      await p.mouse.move(q2.x, q2.y); await p.mouse.down(); for (let i = 1; i <= 10; i++) await p.mouse.move(q2.x - (q2.x - 30) * i / 10, q2.y); await p.mouse.up(); await p.waitForTimeout(800);
+      ok(tag, '拖回邊緣吸邊並變回小頭', await p.evaluate(() => /"edge":"left"/.test(localStorage.getItem('clc_assist') || '') && !document.querySelector('.cab-main .cab-cat-svg')));
+      await p.evaluate(() => localStorage.removeItem('clc_assist'));
+    }
     // E. 返回鍵：開框→返回→再開框→返回，一次就回 LF 桌面（不能先停在白頁，2026-11-30 回報）
     await p.goto(H + '/lf/t.html'); await p.waitForTimeout(1000);
     for (let i = 1; i <= 2; i++) {
