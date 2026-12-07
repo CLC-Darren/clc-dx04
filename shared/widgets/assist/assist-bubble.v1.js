@@ -10,7 +10,8 @@
  *   - 還原預設：拖的時候，預設位置會出現虛線圓框，拖到框附近放開就吸回原位。
  *     另外電腦按右鍵、手機長按不動放開，會跳出小選單「回到預設位置」（長按後一移動就變拖曳，同 iPhone 主畫面圖示）。
  *
- *   const ab = CLCAssist.get({ key, side: 'left', bottom, color });  // 同一頁只有一顆；之後再呼叫回傳同一個（以第一次的設定為準）
+ *   圖示只有「從 LinFamily 進來」才會出現（見 fromLF）；其他地方就算有加選項也不顯示（隱藏功能）。
+ *   const ab = CLCAssist.get({ key, side: 'left', bottom, color, always });  // always: true＝不管從哪進來都顯示（測試頁用）  // 同一頁只有一顆；之後再呼叫回傳同一個（以第一次的設定為準）
  *     key：位置存在 localStorage 的名字（預設 clc_assist）；side：預設貼哪邊；bottom：預設時圓鈕中心離畫面底部幾 px（數字或函式，預設 130＋安全區）
  *   ab.add({ id, label, icon: '<svg…>', onSelect() {}, order: 0, hidden: false })   ab.update(id, { hidden: true, … })   ab.remove(id)
  *   ab.setActive(true|false)   // 音樂播放中：EVE 跟著節奏點頭
@@ -196,6 +197,17 @@
 
   function create(o) {
     var key = o.key || 'clc_assist';
+    // 規則（Darren 2026-12-07）：PINKY-L 圖示只有「從 LinFamily 進來」才會出現；其他地方（例如直接開 DX）就算頁面有加選項，也是隱藏功能，不顯示。
+    // 判斷方式同 lf-back.js：在 LF 自己的網站、網址帶 ?lfhome=、或這個分頁記得從 LF 進來。測試頁可傳 always: true。
+    function fromLF() {
+      if (o.always === true) return true;
+      try {
+        if (location.hostname === 'linfamily.pages.dev' || /^\/lf(?:\/|$)/.test(location.pathname)) return true;
+        if (new URLSearchParams(location.search).get('lfhome')) return true;
+        if (sessionStorage.getItem('lfHome') || sessionStorage.getItem('clc_entry_site') === 'lf') return true;
+      } catch (_) {}
+      return false;
+    }
     var DEF_EDGE = o.side === 'right' ? 'right' : 'left';
     var hoverMode = /^\/lf(?:\/|$)/.test(location.pathname) || location.hostname === 'linfamily.pages.dev';
     var hoverTimer = null, hoverOpened = false;
@@ -256,7 +268,7 @@
     function choices() { return shown(); }
     function render() {
       var v = shown();
-      main.hidden = hidden || !v.length;
+      main.hidden = hidden || !v.length || !fromLF();
       if (!v.length && isOpen) close();
       var one = false;   // 一律顯示 PINKY-L（以前只有一個選項時會改成那個圖示、點了直接執行，看起來像舊版的淡淡小鈕）
       if (one) { if (oneIcon !== v[0].icon) { main.innerHTML = oneIcon = v[0].icon; eveOn = false; } }   // 只有一個選項：顯示那個圖示
