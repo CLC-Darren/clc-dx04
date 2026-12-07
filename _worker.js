@@ -1,10 +1,12 @@
 import { handlePlatform } from './shared/platform/platform-worker.v1.mjs';
+import { handleSharedApps } from './shared/platform/shared-apps.v1.mjs';
 /*
   CLC DX04 總控台 - 轉送 Worker（Cloudflare Pages Advanced mode）
   讓各分站掛在 DX04 同一個網域底下，共用登入及站內導覽：
     /ya/*  → https://clc-ya-portal.pages.dev/*
     /sr/*  → https://clc-sr-portal.pages.dev/*
     /api/site-info → 讀取任一網站的名稱與 App 圖示（見下方）
+    /api/shared-apps?site=ya｜sr → DX App 櫃勾了「開放站台」的 App（YA、SR 首頁格子自動顯示；shared/platform/shared-apps.v1.mjs）
     /api/yt-search → YouTube 搜歌（金鑰 YT_API_KEY_LF／YT_API_KEY_YA，快取 KV 繫結 YT_CACHE＝namespace yt-cache）
     其他   → DX04 自己的靜態檔
   轉送時會拿掉 /ya、/sr 前綴，分站自己的 _worker.js（/api/...）不用修改。
@@ -699,6 +701,7 @@ export default {
 
     if (url.pathname === '/api/platform/v1') return handlePlatform(request, env);
     if (url.pathname === '/api/site-info') return handleSiteInfo(request, ctx);
+    if (url.pathname === '/api/shared-apps') return handleSharedApps(request, ctx);
     if (url.pathname === '/api/site-card') return handleSiteCard(request, env);
     if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
     if (url.pathname === '/api/yt-search') return handleYtSearch(request, env, ctx);

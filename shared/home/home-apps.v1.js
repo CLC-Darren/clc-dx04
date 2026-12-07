@@ -9,6 +9,7 @@
  *   window.CLC_HOME_APPS_DEFAULT  = [{ id, name, icon, url }]  // Firestore 尚未存過時的預設清單
  *   window.CLC_HOME_APPS_ADDITION = { id, name, icon, url }    // 選填：新 App 自動補進清單一次
  *   window.CLC_HOME_APPS_ADDITIONS = [{ id, name, icon, url }] // 選填：獨立的一次性追加項目（保留舊追加設定）
+ * DX App 櫃勾了「開放站台」的 App 會自動排進格子（home-shared-apps.v1.js），只能在 DX 修改或取消。
  *   window.CLC_HOME_APPS_SOON     = ['members']                // 選填：訪客看得到但點了顯示「尚未開放」的 App id
  */
 (function () {
@@ -17,6 +18,11 @@
   const grid = document.getElementById('homeApps');
   if (!grid) return;
   const SITE = grid.dataset.site || 'site';
+  // DX App 櫃「開放站台」：DX 勾了本站的 App 自動出現在格子裡（home-shared-apps.v1.js；本站只存位置）
+  if (!window.clcSharedApps && document.currentScript) { const s = document.createElement('script'); s.src = new URL('home-shared-apps.v1.js?v=1', document.currentScript.src).href; s.onload = () => window.dispatchEvent(new CustomEvent('clc-shared-apps', { detail: { site: SITE } })); document.head.appendChild(s); }
+  const H = () => window.clcSharedApps;
+  const isDxRef = a => !!a && (a.ref === 'dx' || String(a.id || '').startsWith('dx:'));
+  const view = () => H() ? H().merge(apps, H().items(SITE)) : apps.filter(a => !isDxRef(a));
   const CACHE_KEY = 'clc_' + SITE + '_home_apps';
   const MAX_APPS = 24, MIN_SLOTS = 6;
   const DEFAULT_APPS = Array.isArray(window.CLC_HOME_APPS_DEFAULT) ? window.CLC_HOME_APPS_DEFAULT : [];
@@ -61,6 +67,7 @@
 
     #homeApps .ha-tile { width:100%; height:100%; box-sizing:border-box; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:13px; background:none; color:var(--text,#1e293b); text-decoration:none; padding:0; border:0; cursor:pointer; -webkit-tap-highlight-color:transparent; -webkit-touch-callout:none; user-select:none; font:inherit; overflow:visible; }
     .dark #homeApps .ha-tile { color:var(--text,#f1f5f9); }
+    #homeApps .ha-cell:has(.ha-tile[data-from-dx]) .slot-remove { display:none; }
     #homeApps .ha-soon .ha-icon { filter:grayscale(.85); opacity:.5; }
     #homeApps .ha-soon .ha-name { opacity:.55; }
     #homeApps .ha-tile:focus-visible { outline:2px solid #2dd4bf; outline-offset:4px; }
@@ -207,7 +214,7 @@
       t.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200;padding:12px 20px;border-radius:999px;background:rgba(15,23,42,.92);color:#fff;font-weight:800;font-size:16px;letter-spacing:.04em;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .25s;pointer-events:none';
       document.body.append(t);
     }
-    t.textContent = '「' + (tile.title || '') + '」尚未開放，登入會員後才能使用';
+    t.textContent = typeof tile === 'string' ? tile : '「' + (tile.title || '') + '」尚未開放，登入會員後才能使用';
     t.style.opacity = '1';
     clearTimeout(showSoon.timer); showSoon.timer = setTimeout(() => { t.style.opacity = '0'; }, 2600);
   }
@@ -234,6 +241,7 @@
     }
     tile.className = 'ha-tile';
     tile.dataset.appId = app.id;
+    if (app.fromDx) tile.dataset.fromDx = '1';
     tile.title = app.name;
     tile.innerHTML = iconHtml(app) + label;
     if (hasMenu) window.clcAppEntries?.badge(tile.querySelector('.ha-icon'));
@@ -244,7 +252,7 @@
     minSlots: MIN_SLOTS, cellClass: 'ha-cell', emptyClass: 'ha-slot', removeClass: 'ha-remove',
     canEdit: isAdmin,
     // App 櫃門檻 minRole：Superuser 看全部（編輯用）；其他人只看夠格的（shared/auth/app-gate.v1.js 還沒載入時先藏有門檻的）
-    getItems: () => isAdmin() ? apps : apps.filter(a => isSoon(a) || !a.minRole || a.minRole === 'public' || (window.CLCAppGate && CLCAppGate.visible(a, window.clcGuestView ? null : window.clcSiteUser))),
+    getItems: () => isAdmin() ? view() : view().filter(a => isSoon(a) || !a.minRole || a.minRole === 'public' || (window.CLCAppGate && CLCAppGate.visible(a, window.clcGuestView ? null : window.clcSiteUser))),
     renderTile,
     dragIcon: '.ha-icon',
     save: persist,
@@ -253,6 +261,7 @@
     onEdit: id => openDialog(id),
     onManage: window.clcAppEntries ? (cell, touch) => {
       const app = apps.find(item => item.id === cell.dataset.id);
+      if (isDxRef({ id: cell.dataset.id }) && isAdmin()) { dxHint(); return; }
       if (!app || !isAdmin()) return;
       closeEntryMenu(false);
       window.clcAppEntries.manage({
@@ -310,7 +319,7 @@
     if (soonTile) { e.preventDefault(); showSoon(soonTile); return; }
     const tile = e.target.closest('.ha-tile[aria-expanded]');
     if (!tile) return;
-    const app = apps.find(item => item.id === tile.dataset.appId);
+    const app = view().find(item => item.id === tile.dataset.appId);
     if (!app) return;
     e.preventDefault();
     const wasOpen = openEntryMenu?.tile === tile;
@@ -360,6 +369,8 @@
   }
   async function persist(next) {
     if (!window.db || !window.firebase) throw new Error('資料庫尚未載入');
+    // DX 開放的 App 只存位置；共用檔還沒載入時保留原本存的位置
+    next = H() ? H().strip(next) : next.concat(apps.filter(isDxRef));
     await settingsRef().set({
       items: next,
       ...(addition ? { addedAppId: addition.id } : {}),
@@ -371,7 +382,8 @@
     cacheApps({ addedAppId: addition?.id, addedAppIds: extraAdditions.map(a => a.id) });
     render();
   }
-  const withPos = () => window.clcSlotGridNormalize(apps);
+  const withPos = () => window.clcSlotGridNormalize(view());
+  const dxHint = () => showSoon('這個 App 由 DX App 櫃開放，請到 DX 的 App 櫃修改或取消開放');
   function errorText(err) {
     return err && err.code === 'permission-denied'
       ? '權限不足：請確認已用管理員登入。'
@@ -379,6 +391,7 @@
   }
   async function removeApp(id) {
     if (!isAdmin()) return;
+    if (isDxRef({ id })) return dxHint();
     const app = apps.find(a => a.id === id);
     if (!app) return; // 編輯模式下按「−」直接移除，不再二次確認（下方有「完成」）
     try { await persist(withPos().filter(a => a.id !== id)); }
@@ -424,6 +437,7 @@
   function preview() { $('preview').innerHTML = iconHtml({ name: $('name').value, icon: uploadedIcon || $('icon').value, url: $('url').value }); }
   function openDialog(id) {
     if (!isAdmin()) return;
+    if (id && isDxRef({ id })) return dxHint();
     const app = id ? apps.find(a => a.id === id) : null;
     if (id && !app) return;
     editingId = id;
@@ -512,13 +526,14 @@
   render();
   window.addEventListener('clc-admin-changed', render);
   window.addEventListener('clc-site-user', render);
+  window.addEventListener('clc-shared-apps', e => { if (!e.detail || e.detail.site === SITE) render(); });
   const finish = window.clcVerseWait?.();
   try {
     settingsRef().onSnapshot(snap => {
       finish?.();
       const config = snap.exists ? snap.data() : {};
       const items = Array.isArray(config.items) ? config.items : DEFAULT_APPS;
-      apps = includeNewApp(items.filter(a => a && a.id && a.name), config);
+      apps = includeNewApp(items.filter(a => a && a.id && (a.name || isDxRef(a))), config);
       cacheApps(config);
       render();
     }, err => { finish?.(); console.warn('首頁圖示讀取失敗（沿用快取或預設）', err); });
