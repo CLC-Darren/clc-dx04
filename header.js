@@ -85,6 +85,8 @@ window.isViewer = false;
 window.canViewAdmin = false;
 
 function renderHeaderComponent() {
+  // 視窗標題列（安裝成 App 時）顏色＝Header 底色：標籤貼齊上緣、不再和同色（青色）的標題列連成一塊。DX、YA、SR、Hymn 一致（2026-12-07）。
+  (function () { var m = document.querySelector('meta[name="theme-color"]'); if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); } m.content = '#090A0F'; })();
   const headerContainer = document.getElementById('clc-header');
   if (!headerContainer) return;
 

@@ -38,3 +38,10 @@ test('登入：Hymn（/hymn/ App）打開時跟著所在入口的登入；入口
   assert.match(h, /clc_sso_google/);
   assert.match(h, /\/\^\\\/hymn\(\\\/\|\$\)\/\.test\(location\.pathname\)/);
 });
+
+test('標題列顏色：App 視窗標題列＝Header 底色（#090A0F），不能是和 Logo 標籤同色的青色', () => {
+  for (const f of ['header.js', 'shared/header/site-header.v1.js']) {
+    assert.match(read(f), /m\.content = '#090A0F'/, f + ' 要把 theme-color 設成 Header 底色');
+  }
+  for (const f of ['index.html', 'open.html']) assert.match(read(f), /name="theme-color" content="#090A0F"/, f);
+});
