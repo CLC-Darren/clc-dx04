@@ -30,3 +30,11 @@ test('Worker：/hymn/ 轉送到 hymn-system.pages.dev，只插登入保管箱（
   assert.match(s, /pathname\.startsWith\('\/hymn\/'\)\) return proxyApp\(request, 'hymn', url\)/);
   assert.match(s, /if \(!location\) return injectVault\(upstream\)/);
 });
+
+test('登入：Hymn（/hymn/ App）打開時跟著所在入口的登入；入口由打開它的站台決定', () => {
+  const v = read('shared/auth/vault.v1.js');
+  assert.match(v, /\/\^\\\/hymn\(\\\/\|\$\)\/\.test\(path\) && PARENT\.hasOwnProperty\(stored\)\) return stored/);
+  const h = read('shared/header/site-header.v1.js');
+  assert.match(h, /clc_sso_google/);
+  assert.match(h, /\/\^\\\/hymn\(\\\/\|\$\)\/\.test\(location\.pathname\)/);
+});

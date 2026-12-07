@@ -80,6 +80,17 @@ const ok = (c, m) => { if (!c) fail.push(m); };
   await sr2.evaluate(k => sessionStorage.removeItem(k), K);
   ok(await sr2.evaluate(() => !!localStorage.getItem('clc_vault_sr')), '移除不存在的登入被當成登出');
 
+  // 7. Hymn System（/hymn/，App）：屬於打開它的入口（同一個分頁裡的 iframe 共用 sessionStorage）；直接開才當 DX
+  const hostSR = await open('/sr/');
+  const inner = await hostSR.evaluate(async () => {
+    const f = document.createElement('iframe'); f.src = '/hymn/hymn-lyrics.html'; document.body.append(f);
+    await new Promise(r => f.addEventListener('load', r));
+    return f.contentWindow.CLCVault.entry;
+  });
+  ok(inner === 'sr', '從 SR 打開的 Hymn（/hymn/）入口應是 sr，實際是 ' + inner);
+  const hymnDirect = await open('/hymn/hymn-lyrics.html');
+  ok((await st(hymnDirect)).entry === 'dx', '直接開 /hymn/ 入口應是 dx');
+
   await b.close();
   if (fail.length) { console.error('✗ ' + fail.join('\n✗ ')); process.exit(1); }
   console.log('✓ 登入保管箱：入口判斷、同入口共用、不同入口互不影響、登出只清自己的入口');
