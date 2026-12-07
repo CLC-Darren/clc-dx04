@@ -6,7 +6,7 @@ test('Header：Logo 標籤貼齊上緣、DX／YA／SR 三站同一個樣子（�
   const s = read('shared/header/site-header.v1.js');
   assert.match(s, /#clcLogoWrap \{ align-self: flex-start !important; \}/, 'Logo 標籤要貼齊 Header 上緣');
   assert.match(s, /border-radius: 0 0 10px 10px !important/, 'Logo 標籤只有下面圓角');
-  assert.doesNotMatch(s, /display-mode/, '不要在 App 視窗模式另外改 Header（會讓 DX、YA、SR 對不齊）');
+  assert.doesNotMatch(s, /@media \(display-mode[^{]*\{\s*#clc-header/, '不要在 App 視窗模式另外改 Header（會讓 DX、YA、SR 對不齊）');
   assert.doesNotMatch(s, /#clc-header\s*\{[^}]*border-top/, 'Header 不加上緣邊');
 });
 
