@@ -15,3 +15,18 @@ test('App 開啟：自家站台不顯示「在瀏覽器另開／關閉」那一�
   assert.match(s, /FIRST_PARTY = \[[^\]]*hymn-system\.pages\.dev/, 'Hymn System 要在自家站台名單');
   assert.match(s, /if \(!useHeaderMenu && !sameSite\)/);
 });
+
+test('複製連結：Hymn System 掛在 /hymn/ 底下也要複製原始網址（hymn-system.pages.dev），不是 DX 的轉送網址', () => {
+  for (const f of ['header.js', 'shared/header/site-header.v1.js']) {
+    const s = read(f);
+    assert.match(s, /hymn: 'https:\/\/hymn-system\.pages\.dev'/, f + ' 要登記 hymn 的原始網域');
+    assert.match(s, /\(lf\|ya\|sr\|hymn\)/, f + ' 要認得 /hymn/ 路徑');
+  }
+});
+
+test('Worker：/hymn/ 轉送到 hymn-system.pages.dev，只插登入保管箱（App 跟著站台登入）', () => {
+  const s = read('_worker.js');
+  assert.match(s, /APP_PROXIES = \{ hymn: 'https:\/\/hymn-system\.pages\.dev' \}/);
+  assert.match(s, /pathname\.startsWith\('\/hymn\/'\)\) return proxyApp\(request, 'hymn', url\)/);
+  assert.match(s, /if \(!location\) return injectVault\(upstream\)/);
+});

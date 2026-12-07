@@ -35,6 +35,28 @@ function rewriteLocation(location, upstreamUrl, prefix, ownOrigin) {
   return ownOrigin + prefix + target.pathname + target.search + target.hash;
 }
 
+/* ---------- /hymn/*：Hymn System（App，不是站台）掛在 DX04 同網域底下（2026-12-07）
+  Hymn System 在 hymn-system.pages.dev，是另一個網域，瀏覽器不讓它讀到 DX、YA、SR 的登入（登入資料按網域保存），
+  所以從站台打開還要再登入一次。轉送到 DX04 同網域後才能「登入跟著站台」。
+  只插登入保管箱（同 /events/christmas-2026：App 跟著站台登入登出），不插換站與 SSO。
+  分享、複製連結一律用原始網址 https://hymn-system.pages.dev/（shared/header/site-header.v1.js 的 ORIGINAL_HOSTS）。 */
+const APP_PROXIES = { hymn: 'https://hymn-system.pages.dev' };
+async function proxyApp(request, key, url) {
+  const upstreamBase = APP_PROXIES[key], prefix = '/' + key;
+  const upstreamUrl = upstreamBase + (url.pathname.slice(prefix.length) || '/') + url.search;
+  const headers = new Headers(request.headers);
+  headers.delete('host');
+  if (headers.get('origin') === url.origin) headers.set('origin', upstreamBase); // App 的 API 會檢查 Origin 必須是自己的網域
+  const init = { method: request.method, headers, redirect: 'manual' };
+  if (request.method !== 'GET' && request.method !== 'HEAD') init.body = request.body;
+  const upstream = await fetch(upstreamUrl, init);
+  const location = upstream.headers.get('location');
+  if (!location) return injectVault(upstream);
+  const outHeaders = new Headers(upstream.headers);
+  outHeaders.set('location', rewriteLocation(location, upstreamUrl, prefix, url.origin));
+  return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: outHeaders });
+}
+
 async function proxy(request, site, url, env) {
   const upstreamBase = SITES[site.key];
   const upstreamUrl = upstreamBase + site.rest + url.search;
@@ -706,6 +728,8 @@ export default {
     if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
     if (url.pathname === '/api/yt-search') return handleYtSearch(request, env, ctx);
     if (url.pathname === '/api/dump' || url.pathname.startsWith('/api/dump/')) return handleDump(request, env, url);
+    if (url.pathname === '/hymn') return Response.redirect(url.origin + '/hymn/' + url.search, 301);
+    if (url.pathname.startsWith('/hymn/')) return proxyApp(request, 'hymn', url);
     const site = matchSite(url.pathname);
 
     if (site) {
