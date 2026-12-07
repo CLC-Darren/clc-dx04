@@ -10,7 +10,8 @@
  *   - 還原預設：拖的時候，預設位置會出現虛線圓框，拖到框附近放開就吸回原位。
  *     另外電腦按右鍵、手機長按不動放開，會跳出小選單「回到預設位置」（長按後一移動就變拖曳，同 iPhone 主畫面圖示）。
  *
- *   const ab = CLCAssist.get({ key, side: 'left', bottom, color });  // 同一頁只有一顆；之後再呼叫回傳同一個（以第一次的設定為準）
+ *   圖示只有「從 LinFamily 進來」才會出現（見 fromLF）；其他地方就算有加選項也不顯示（隱藏功能）。
+ *   const ab = CLCAssist.get({ key, side: 'left', bottom, color, always });  // always: true＝不管從哪進來都顯示（測試頁用）  // 同一頁只有一顆；之後再呼叫回傳同一個（以第一次的設定為準）
  *     key：位置存在 localStorage 的名字（預設 clc_assist）；side：預設貼哪邊；bottom：預設時圓鈕中心離畫面底部幾 px（數字或函式，預設 130＋安全區）
  *   ab.add({ id, label, icon: '<svg…>', onSelect() {}, order: 0, hidden: false })   ab.update(id, { hidden: true, … })   ab.remove(id)
  *   ab.setActive(true|false)   // 音樂播放中：EVE 跟著節奏點頭
@@ -25,7 +26,8 @@
   var inst = null, BUILD = '30';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
-  var W = 60, H = 48, B = 40;   // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
+  var W = 60, H = 48, B = 40, CW = 150, CH = 209;   // CW/CH：浮動時全身貓的大小（頭約是貼邊小頭的兩倍）
+     // PINKY-L 主鈕寬高（貼邊展開時的標籤）、子按鈕圓直徑
   var FONT = 'font:500 14px/1.2 "CLC Arial",Arial,"Microsoft JhengHei","PingFang TC",sans-serif;';
   var CAB_REVEAL = 'width:' + W + 'px;--cab-head-opacity:1;--cab-peek:none;--cab-bg:rgba(102,102,108,.86);' +
     '--cab-blur:blur(10px);--cab-shadow:0 4px 14px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.24);';
@@ -56,6 +58,10 @@
     '@keyframes cabFloat{0%,100%{transform:scaleX(var(--cab-facing,1)) translateY(0) rotate(0)}50%{transform:scaleX(var(--cab-facing,1)) translateY(-2px) rotate(1.2deg)}}' +
     '.cab-main.cab-open .cab-eve,.cab-main.cab-press .cab-eve{animation:cabBob .9s ease-in-out infinite}@media (hover:hover){.cab-main:hover .cab-eve{animation:cabBob .9s ease-in-out infinite}}' +
     '@keyframes cabBob{0%,100%{transform:scaleX(var(--cab-facing,1)) translateY(0) scale(1.03)}50%{transform:scaleX(var(--cab-facing,1)) translateY(-2.5px) scale(1.05)}}' +
+    // 浮動時變全身貓：不要底座色塊、不隨 hover／展開變寬，陰影是貓腳下那圈
+    '.cab-main.cab-cat{width:' + CW + 'px!important;height:' + CH + 'px!important;border-radius:0!important;transition:left .25s ease,top .25s ease,transform .15s!important}' +
+    '.cab-main.cab-cat.cab-lift{transition:transform .15s!important}' +
+    '.cab-main.cab-cat::after{display:none}.cab-main.cab-cat>.cab-cat-svg{width:100%;height:100%;overflow:visible;margin:0;filter:none}.cab-main.cab-cat:focus-visible{box-shadow:none;outline:none}' +
     '.cab-ghost{position:fixed;z-index:2147482999;width:' + W + 'px;height:' + H + 'px;box-sizing:border-box;border-radius:' + H / 2 + 'px;border:2px dashed rgba(120,120,120,.75);' +
     'background:rgba(255,255,255,.18);pointer-events:none;opacity:0;transition:opacity .15s,transform .15s,border-color .15s}' +
     '.cab-ghost.cab-show{opacity:1}.cab-ghost.cab-near{transform:scale(1.15);border-color:#ff3b84;background:rgba(255,59,132,.12)}' +
@@ -77,6 +83,10 @@
     '@media (prefers-reduced-motion:reduce){.cab-main,.cab-main::after,.cab-main>*,.cab-item{transition:none}.cab-eve{animation:none!important}}';
 
   // ---------- PINKY-L 的臉：貓耳 EVE（插畫 pinky-l.webp＋SVG 眼睛／耳朵動畫） ----------
+  var BASE = (function () {
+    var s = document.currentScript && document.currentScript.src;
+    try { return new URL('./', s || 'https://clc-dx04.pages.dev/shared/widgets/assist/').href; } catch (_) { return 'https://clc-dx04.pages.dev/shared/widgets/assist/'; }
+  })();
   var ART = (function () {
     var s = document.currentScript && document.currentScript.src;
     try { return new URL('pinky-l.webp?v=1', s || 'https://clc-dx04.pages.dev/shared/widgets/assist/').href; } catch (_) { return 'https://clc-dx04.pages.dev/shared/widgets/assist/pinky-l.webp?v=1'; }
@@ -196,6 +206,17 @@
 
   function create(o) {
     var key = o.key || 'clc_assist';
+    // 規則（Darren 2026-12-07）：PINKY-L 圖示只有「從 LinFamily 進來」才會出現；其他地方（例如直接開 DX）就算頁面有加選項，也是隱藏功能，不顯示。
+    // 判斷方式同 lf-back.js：在 LF 自己的網站、網址帶 ?lfhome=、或這個分頁記得從 LF 進來。測試頁可傳 always: true。
+    function fromLF() {
+      if (o.always === true) return true;
+      try {
+        if (location.hostname === 'linfamily.pages.dev' || /^\/lf(?:\/|$)/.test(location.pathname)) return true;
+        if (new URLSearchParams(location.search).get('lfhome')) return true;
+        if (sessionStorage.getItem('lfHome') || sessionStorage.getItem('clc_entry_site') === 'lf') return true;
+      } catch (_) {}
+      return false;
+    }
     var DEF_EDGE = o.side === 'right' ? 'right' : 'left';
     var hoverMode = /^\/lf(?:\/|$)/.test(location.pathname) || location.hostname === 'linfamily.pages.dev';
     var hoverTimer = null, hoverOpened = false;
@@ -208,7 +229,7 @@
     }
     function copyLink() {
       var u = pageUrl();
-      function ok() { eve.emote('happy', 1200); }
+      function ok() { fx.emote('happy', 1200); }
       if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(u).then(ok, fallback); } else fallback();
       function fallback() {
         var a = document.createElement('textarea'); a.value = u; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select();
@@ -235,15 +256,44 @@
     document.body.appendChild(main);
     var eve = makeEve(), eveOn = false, oneIcon = null;
 
+    // ---------- 浮動（不貼邊）時換成全身貓：pinky-l-cat.v1.js 第一次需要時才載入，載好前先用小頭 ----------
+    var cat = null, catOn = false, catLoading = false;
+    function wantCat() { return pos.edge === '' && !!cat; }
+    function mw() { return wantCat() ? CW : W; }
+    function mh() { return wantCat() ? CH : H; }
+    var fx = {
+      emote: function (t, ms) { eve.emote(t, ms); if (cat) cat.emote(t, ms); },
+      hold: function (t) { eve.hold(t); if (cat) cat.hold(t); },
+      talk: function (v) { eve.talk(v); if (cat) cat.talk(v); },
+      music: function (v) { eve.music(v); if (cat) cat.music(v); }
+    };
+    function loadCat() {
+      if (cat || catLoading) return; catLoading = true;
+      function done() { if (root.PinkyCat) { cat = root.PinkyCat.make(BASE); cat.music(active); place(); if (isOpen) layout(); } }
+      if (root.PinkyCat) return done();
+      var sc = document.createElement('script'); sc.src = BASE + 'pinky-l-cat.v1.js?v=1'; sc.onload = done; sc.onerror = function () { catLoading = false; };
+      document.head.appendChild(sc);
+    }
+    function syncBody() {
+      if (pos.edge === '') loadCat();
+      var c = wantCat();
+      main.classList.toggle('cab-cat', c);
+      // 小頭和全身貓都留在按鈕裡、只切換顯示（拿掉再放回去，Safari 會把頭殼圖畫成透明、只剩眼睛）
+      if (!eveOn) { main.innerHTML = ''; main.appendChild(eve.el); eveOn = true; oneIcon = null; }
+      if (c && cat.el.parentNode !== main) main.appendChild(cat.el);
+      eve.el.style.display = c ? 'none' : ''; if (cat) cat.el.style.display = c ? '' : 'none'; catOn = c;
+      if (catOn && !main.hidden) cat.wake(); else if (eveOn && !main.hidden) eve.wake();
+    }
     function centerY() { return pos.y == null ? innerHeight - defBottom() : pos.y * innerHeight; }
     function place() {
       main.classList.toggle('cab-l', pos.edge === 'left');
       main.classList.toggle('cab-free', pos.edge === '');
       main.classList.toggle('cab-r', pos.edge === 'right');
-      main.style.top = Math.min(innerHeight - H - 8, Math.max(8, centerY() - H / 2)) + 'px';
+      syncBody();
+      main.style.top = Math.min(innerHeight - mh() - 8, Math.max(8, centerY() - mh() / 2)) + 'px';
       if (pos.edge === 'left') { main.style.left = '0px'; main.style.right = ''; }
       else if (pos.edge === 'right') { main.style.left = ''; main.style.right = '0px'; }
-      else { main.style.right = ''; main.style.left = Math.min(innerWidth - W - 8, Math.max(8, pos.x * innerWidth - W / 2)) + 'px'; }
+      else { main.style.right = ''; main.style.left = Math.min(innerWidth - mw() - 8, Math.max(8, pos.x * innerWidth - mw() / 2)) + 'px'; }
     }
 
     // 「複製網址」是每頁都有的內建選項：只有頁面還有別的選項時才出現，不單獨撐出 Pinky 頭像
@@ -256,13 +306,12 @@
     function choices() { return shown(); }
     function render() {
       var v = shown();
-      main.hidden = hidden || !v.length;
+      main.hidden = hidden || !v.length || !fromLF();
       if (!v.length && isOpen) close();
       var one = false;   // 一律顯示 PINKY-L（以前只有一個選項時會改成那個圖示、點了直接執行，看起來像舊版的淡淡小鈕）
       if (one) { if (oneIcon !== v[0].icon) { main.innerHTML = oneIcon = v[0].icon; eveOn = false; } }   // 只有一個選項：顯示那個圖示
-      else if (!eveOn) { main.innerHTML = ''; main.appendChild(eve.el); eveOn = true; oneIcon = null; }
-      if (eveOn && !main.hidden) eve.wake();
-      eve.music(active);
+      else syncBody();
+      fx.music(active);
       main.setAttribute('aria-label', isOpen ? '收起 PINKY-L 選單' : one ? v[0].label : 'PINKY-L 快捷選單');
       main.title = main.getAttribute('aria-label');
       if (one) main.removeAttribute('aria-haspopup'); else main.setAttribute('aria-haspopup', 'menu');
@@ -275,7 +324,9 @@
       var r = main.getBoundingClientRect(), my = r.top + r.height / 2;
       if (pos.edge === 'left') return { x: W / 2, y: my, side: 'left' };
       if (pos.edge === 'right') return { x: innerWidth - W / 2, y: my, side: 'right' };
-      var mx = r.left + r.width / 2; return { x: mx, y: my, side: mx < innerWidth / 2 ? 'left' : 'right' };
+      var mx = r.left + r.width / 2, sd = mx < innerWidth / 2 ? 'left' : 'right';
+      if (wantCat()) mx += (sd === 'left' ? 1 : -1) * (CW - W) / 2;   // 全身貓比小頭寬：弧形圓心往外推，選項才不會疊在貓身上
+      return { x: mx, y: my, side: sd };
     }
     // ---------- 弧形滾輪：項目沿弧線排，沿弧拖動（手機）／滾輪（桌機）轉動；超出的在邊緣淡出露一點，表示還有 ----------
     var VIS = 4, MAXN = 8, wheel = null;   // 一次顯示 4 格；最多 8 個項目
@@ -386,7 +437,7 @@
     function open(focusFirst) {
       if (isOpen || main.hidden) return;
       isOpen = true; off = 0; main.classList.add('cab-open'); main.setAttribute('aria-expanded', 'true');
-      eve.emote('happy', 1500);
+      fx.emote('happy', 1500);
       armIdle();
       render();
       if (focusFirst && nodes.length) nodes[0].focus();
@@ -430,7 +481,7 @@
       if (e.pointerType !== 'mouse' || lifted || hold || ctx) return;
       cancelHoverClose();
       if (!isOpen && hoverMode) { hoverOpened = true; open(false); }
-      else if (!isOpen) eve.emote('happy', 1300);
+      else if (!isOpen) fx.emote('happy', 1300);
     });
     main.addEventListener('pointerleave', scheduleHoverClose);
     // ---------- 拖曳：手機按住 0.3 秒、電腦直接拖 ----------
@@ -466,9 +517,12 @@
       sx = e.clientX; sy = e.clientY; dx = sx - (r.left + r.width / 2); dy = sy - (r.top + r.height / 2);
       lifted = false; moved = false; dragged = false; hideCtx(); main.classList.add('cab-press');
       try { main.setPointerCapture(e.pointerId); } catch (_) {}
+      if (cat && wantCat()) cat.press(e.clientX, e.clientY);
       hold = e.pointerType === 'mouse' ? 'mouse' : setTimeout(lift, 300);
     });
     main.addEventListener('pointermove', function (e) {
+      if (cat && wantCat() && !lifted && e.pointerType === 'mouse') cat.hover(e.clientX, e.clientY);
+      if (lifted && moved && cat && wantCat()) cat.sway(e.movementX || 0);
       if (!hold) return;
       var d = Math.hypot(e.clientX - sx, e.clientY - sy);
       if (hold === 'mouse' && !lifted && d > 6) lift();
@@ -476,28 +530,29 @@
       if (!moved && d < 10) return;   // 長按後還沒移動：先不動（放開＝跳出小選單）
       moved = true; e.preventDefault();
       main.classList.remove('cab-l', 'cab-r');
-      var cx = Math.min(innerWidth - W / 2, Math.max(W / 2, e.clientX - dx)), cy = Math.min(innerHeight - H / 2, Math.max(H / 2, e.clientY - dy));
-      main.style.right = ''; main.style.left = (cx - W / 2) + 'px'; main.style.top = (cy - H / 2) + 'px';
+      var cx = Math.min(innerWidth - mw() / 2, Math.max(mw() / 2, e.clientX - dx)), cy = Math.min(innerHeight - mh() / 2, Math.max(mh() / 2, e.clientY - dy));
+      main.style.right = ''; main.style.left = (cx - mw() / 2) + 'px'; main.style.top = (cy - mh() / 2) + 'px';
       var h = home(), n = Math.hypot(cx - h.x, cy - h.y) < 56;
       if (n !== near) { near = n; ghost.classList.toggle('cab-near', n); if (n && navigator.vibrate) navigator.vibrate(8); }
     });
     function drop() {
-      main.classList.remove('cab-press');
+      main.classList.remove('cab-press'); if (cat) { cat.pet(false); cat.sway(0); }
       if (hold && hold !== 'mouse') clearTimeout(hold);
       hold = null;
       if (!lifted) return;
       lifted = false; dragged = true; main.classList.remove('cab-lift'); ghost.classList.remove('cab-show', 'cab-near'); ghost.remove();
       if (!moved) { near = false; place(); showCtx(); return; }   // 長按不動放開：小選單
       var r = main.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      // 拖到虛線框附近＝回預設；其他一律吸到最近的一邊
-      pos = near ? { edge: DEF_EDGE, y: null } : { edge: cx < innerWidth / 2 ? 'left' : 'right', y: cy / innerHeight };
+      // 拖到虛線框附近＝回預設；靠近左右邊（SNAP 內）＝吸邊；放在畫面中間＝不吸附，變成全身貓飄在那裡
+      var SNAP = 90;
+      pos = near ? { edge: DEF_EDGE, y: null } : (cx < SNAP || cx > innerWidth - SNAP) ? { edge: cx < innerWidth / 2 ? 'left' : 'right', y: cy / innerHeight } : { edge: '', x: cx / innerWidth, y: cy / innerHeight };
       near = false; save(); place(); render();
     }
     main.addEventListener('pointerup', drop);
     main.addEventListener('pointercancel', drop);
     main.addEventListener('contextmenu', function (e) { e.preventDefault(); if (ptype !== 'touch' && ptype !== 'pen') showCtx(); });   // 電腦右鍵
     // 快速回首頁（只限電腦）：滑鼠雙擊頭像，或按 Alt＋H；執行選單裡的「回主畫面」（沒有這一項＝已經在首頁，就只開心一下）
-    function goHome() { var h = items.filter(function (it) { return it.id === 'home' && !it.hidden; })[0]; close(); if (h && h.onSelect) h.onSelect(); else eve.emote('happy', 1200); }
+    function goHome() { var h = items.filter(function (it) { return it.id === 'home' && !it.hidden; })[0]; close(); if (h && h.onSelect) h.onSelect(); else fx.emote('happy', 1200); }
     main.addEventListener('dblclick', function (e) { if (ptype !== 'mouse' || dragged) return; e.preventDefault(); goHome(); });
     document.addEventListener('keydown', function (e) {
       if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyH' || main.hidden) return;
@@ -537,9 +592,9 @@
       update: function (id, patch) { var i = find(id); if (i >= 0) { Object.assign(items[i], patch); render(); } return this; },
       remove: function (id) { var i = find(id); if (i >= 0) { items.splice(i, 1); render(); } return this; },
       setActive: function (v) { active = !!v; render(); return this; },
-      setTalking: function (v) { eve.talk(v); return this; },
-      emote: function (type, ms) { eve.emote(type, ms); return this; },
-      mood: function (type) { eve.hold(type); return this; },
+      setTalking: function (v) { fx.talk(v); return this; },
+      emote: function (type, ms) { fx.emote(type, ms); return this; },
+      mood: function (type) { fx.hold(type); return this; },
       faces: function () { return eve.list(); },
       hide: function (v) { hidden = !!v; if (hidden) close(); render(); return this; },
       open: function () { open(false); }, close: close,
