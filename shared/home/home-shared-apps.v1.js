@@ -3,7 +3,7 @@
  * 由 home-apps.v1.js 自動載入；資料來自 DX Worker /api/shared-apps?site=（邊緣快取 60 秒）。
  * - 本站清單（system_config/home_apps）只存 DX App 的「位置」：{ id:'dx:<DX 的 id>', ref:'dx', pos }，
  *   名稱、網址、圖示一律以 DX 為準；DX 取消開放後，這一格自動消失。
- * - DX App 不能在本站編輯或移除（到 DX App 櫃取消勾選）。
+ * - DX App 不能在本站移除（到 DX App 櫃取消勾選）；但本站可以只改「名稱（含換行）」，存成 name 覆蓋 DX 的名稱，清空就回到 DX 的名稱。
  * 用法：clcSharedApps.items(site) 取目前清單（先用本機快取）；更新時發出 window 事件 'clc-shared-apps'。
  */
 (function (root) {
@@ -22,14 +22,14 @@
       const src = byId.get(a.id);
       if (!src || used.has(a.id)) continue;
       used.add(a.id);
-      out.push(Object.assign({}, src, { id: a.id, fromDx: true }, Number.isInteger(a.pos) ? { pos: a.pos } : {}));
+      out.push(Object.assign({}, src, { id: a.id, fromDx: true }, a.name ? { name: a.name, ownName: a.name } : {}, Number.isInteger(a.pos) ? { pos: a.pos } : {}));
     }
     for (const [id, src] of byId) if (!used.has(id)) out.push(Object.assign({}, src, { id, fromDx: true }));
     return out;
   }
   // 存檔前：DX App 只留 id 與位置
   function strip(items) {
-    return (items || []).map(a => !isRef(a) ? a : Object.assign({ id: a.id, ref: 'dx' }, Number.isInteger(a.pos) ? { pos: a.pos } : {}));
+    return (items || []).map(a => !isRef(a) ? a : Object.assign({ id: a.id, ref: 'dx' }, a.ownName ? { name: a.ownName } : {}, Number.isInteger(a.pos) ? { pos: a.pos } : {}));
   }
 
   const api = { PREFIX, isRef, merge, strip };

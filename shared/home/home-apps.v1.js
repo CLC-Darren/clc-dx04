@@ -19,7 +19,7 @@
   if (!grid) return;
   const SITE = grid.dataset.site || 'site';
   // DX App 櫃「開放站台」：DX 勾了本站的 App 自動出現在格子裡（home-shared-apps.v1.js；本站只存位置）
-  if (!window.clcSharedApps && document.currentScript) { const s = document.createElement('script'); s.src = new URL('home-shared-apps.v1.js?v=1', document.currentScript.src).href; s.onload = () => window.dispatchEvent(new CustomEvent('clc-shared-apps', { detail: { site: SITE } })); document.head.appendChild(s); }
+  if (!window.clcSharedApps && document.currentScript) { const s = document.createElement('script'); s.src = new URL('home-shared-apps.v1.js?v=2', document.currentScript.src).href; s.onload = () => window.dispatchEvent(new CustomEvent('clc-shared-apps', { detail: { site: SITE } })); document.head.appendChild(s); }
   const H = () => window.clcSharedApps;
   const isDxRef = a => !!a && (a.ref === 'dx' || String(a.id || '').startsWith('dx:'));
   const view = () => H() ? H().merge(apps, H().items(SITE)) : apps.filter(a => !isDxRef(a));
@@ -261,7 +261,7 @@
     onEdit: id => openDialog(id),
     onManage: window.clcAppEntries ? (cell, touch) => {
       const app = apps.find(item => item.id === cell.dataset.id);
-      if (isDxRef({ id: cell.dataset.id }) && isAdmin()) { dxHint(); return; }
+      if (isDxRef({ id: cell.dataset.id }) && isAdmin()) { openDialog(cell.dataset.id); return; }
       if (!app || !isAdmin()) return;
       closeEntryMenu(false);
       window.clcAppEntries.manage({
@@ -435,11 +435,14 @@
   function showError(msg) { $('err').textContent = msg; $('err').hidden = !msg; }
   function status(msg) { $('status').textContent = msg; $('status').hidden = !msg; }
   function preview() { $('preview').innerHTML = iconHtml({ name: $('name').value, icon: uploadedIcon || $('icon').value, url: $('url').value }); }
+  let dxMode = false;
   function openDialog(id) {
     if (!isAdmin()) return;
-    if (id && isDxRef({ id })) return dxHint();
-    const app = id ? apps.find(a => a.id === id) : null;
+    const dxApp = !!(id && isDxRef({ id }));
+    const app = id ? (dxApp ? view().find(a => a.id === id) : apps.find(a => a.id === id)) : null;
     if (id && !app) return;
+    dxMode = dxApp;
+    for (const k of ['url', 'icon', 'minRole']) $(k).disabled = dxApp;
     editingId = id;
     if (id) addPos = null;
     const hasMenu = !!(app && Array.isArray(app.menu) && app.menu.length);
@@ -448,8 +451,8 @@
     $('url').readOnly = hasMenu;
     modeField?.parentElement.remove();
     modeField = hasMenu ? null : window.clcAppEntries?.modeField(dialog.querySelector('form'), app, $('urlNote'));
-    $('urlNote').hidden = !hasMenu;
-    $('urlNote').textContent = hasMenu ? '這一格是選單：' + app.menu.map(m => m.name).join('、') : '';
+    $('urlNote').hidden = !hasMenu && !dxApp;
+    $('urlNote').textContent = dxApp ? '這個 App 由 DX App 櫃開放，本站只能改名稱（清空＝用 DX 的名稱）。' : hasMenu ? '這一格是選單：' + app.menu.map(m => m.name).join('、') : '';
     $('name').value = app ? app.name : '';
     $('minRole').value = (app && app.minRole) || 'public';
     const curIcon = app && !isGoogleIcon(app.icon) ? (app.icon || '') : '';
@@ -492,9 +495,16 @@
     e.preventDefault();
     const old = editingId ? apps.find(a => a.id === editingId) : null;
     const hasMenu = !!(old && Array.isArray(old.menu) && old.menu.length);
-    if (!hasMenu && safeUrl($('url').value) !== auto.url) { clearTimeout(fetchTimer); await fetchInfo(); }
+    if (!dxMode && !hasMenu && safeUrl($('url').value) !== auto.url) { clearTimeout(fetchTimer); await fetchInfo(); }
     const nameLines = $('name').value.split('\n').map(line => line.trim()).filter(Boolean);
     if (nameLines.length > 2) return showError('App 名稱最多兩行。');
+    if (dxMode) {
+      $('save').disabled = true;
+      const own = nameLines.join('\n');
+      try { await persist(withPos().map(a => a.id === editingId ? Object.assign({}, a, { ownName: own || undefined }) : a)); dialog.close(); }
+      catch (err) { showError(errorText(err)); $('save').disabled = false; }
+      return;
+    }
     let name = nameLines.join('\n');
     const url = hasMenu ? (old.url || '') : safeUrl($('url').value);
     const icon = uploadedIcon || $('icon').value.trim();
