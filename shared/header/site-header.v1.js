@@ -111,6 +111,22 @@ try {
   console.error(window.CLC_HEADER_SITE + ' Firebase 初始化失敗:', e);
 }
 
+// Hymn System（App，掛在 DX 的 /hymn/）：打開時沒登入、所在站台（入口）有登入 → 用站台登入時存的 Google 憑證自動登入。
+// App 自己登出不影響站台；站台登出時保管箱會把 App 的登入一起清掉（vault.v1.js）。規則同 shared/auth/app-auth.v1.js 的 'google' 分支（這裡用 compat SDK）。
+if (window.auth && window.CLCVault && /^\/hymn(\/|$)/.test(location.pathname)) {
+  const stop = window.auth.onAuthStateChanged(user => {
+    stop();
+    if (user) return;
+    try {
+      const o = JSON.parse(localStorage.getItem('clc_sso_google') || 'null');
+      const siteLogin = Object.keys(sessionStorage).some(k => k.indexOf('firebase:authUser:') === 0 && /:\[DEFAULT\]$/.test(k));
+      if (!o || !o.t || o.noshare || !(o.exp > Date.now() + 60000) || !siteLogin) return;
+      window.auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(o.t))
+        .catch(err => console.warn('[CLC App] 用站台憑證登入失敗', err && (err.code || err.message)));
+    } catch (_) {}
+  });
+}
+
 window.isAdmin = false;
 window.currentAdminEmail = "";
 window.currentAdminRole = "";

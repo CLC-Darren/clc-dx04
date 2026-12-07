@@ -35,6 +35,8 @@
       try { if (window.top !== window && window.top.CLCVault?.entry === 'lf' && /^\/lf(?:\/|$)/.test(window.top.location.pathname)) return 'lf'; } catch (_) {}
       return 'dx';
     }
+    // Hymn System（App，掛在 /hymn/）：屬於「打開它的入口」，LF、DX、YA、SR 都可能；沒有入口記錄（直接開）時照 DX。
+    if (/^\/hymn(\/|$)/.test(path) && PARENT.hasOwnProperty(stored)) return stored;
     if (PARENT.hasOwnProperty(stored) && within(pageSite, stored)) return stored;
     return pageSite; // 不在原入口底下（或新分頁）＝另一個 App
   }
