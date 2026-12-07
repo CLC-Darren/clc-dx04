@@ -266,8 +266,10 @@
       if (pos.edge === '') loadCat();
       var c = wantCat();
       main.classList.toggle('cab-cat', c);
-      if (c && !catOn) { main.innerHTML = ''; main.appendChild(cat.el); catOn = true; eveOn = false; oneIcon = null; }
-      else if (!c && (catOn || !eveOn)) { main.innerHTML = ''; main.appendChild(eve.el); eveOn = true; catOn = false; oneIcon = null; }
+      // 小頭和全身貓都留在按鈕裡、只切換顯示（拿掉再放回去，Safari 會把頭殼圖畫成透明、只剩眼睛）
+      if (!eveOn) { main.innerHTML = ''; main.appendChild(eve.el); eveOn = true; oneIcon = null; }
+      if (c && cat.el.parentNode !== main) main.appendChild(cat.el);
+      eve.el.style.display = c ? 'none' : ''; if (cat) cat.el.style.display = c ? '' : 'none'; catOn = c;
       if (catOn && !main.hidden) cat.wake(); else if (eveOn && !main.hidden) eve.wake();
     }
     function centerY() { return pos.y == null ? innerHeight - defBottom() : pos.y * innerHeight; }
@@ -503,10 +505,12 @@
       sx = e.clientX; sy = e.clientY; dx = sx - (r.left + r.width / 2); dy = sy - (r.top + r.height / 2);
       lifted = false; moved = false; dragged = false; hideCtx(); main.classList.add('cab-press');
       try { main.setPointerCapture(e.pointerId); } catch (_) {}
-      if (cat && wantCat()) cat.pet(true);
+      if (cat && wantCat()) cat.press(e.clientX, e.clientY);
       hold = e.pointerType === 'mouse' ? 'mouse' : setTimeout(lift, 300);
     });
     main.addEventListener('pointermove', function (e) {
+      if (cat && wantCat() && !lifted && e.pointerType === 'mouse') cat.hover(e.clientX, e.clientY);
+      if (lifted && moved && cat && wantCat()) cat.sway(e.movementX || 0);
       if (!hold) return;
       var d = Math.hypot(e.clientX - sx, e.clientY - sy);
       if (hold === 'mouse' && !lifted && d > 6) lift();
@@ -520,7 +524,7 @@
       if (n !== near) { near = n; ghost.classList.toggle('cab-near', n); if (n && navigator.vibrate) navigator.vibrate(8); }
     });
     function drop() {
-      main.classList.remove('cab-press'); if (cat) cat.pet(false);
+      main.classList.remove('cab-press'); if (cat) { cat.pet(false); cat.sway(0); }
       if (hold && hold !== 'mouse') clearTimeout(hold);
       hold = null;
       if (!lifted) return;

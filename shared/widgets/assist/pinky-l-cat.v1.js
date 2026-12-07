@@ -14,10 +14,11 @@
     star = 'M0 -43 L12 -14 44 -13 19 7 27 39 0 20 -27 39 -19 7 -44 -13 -12 -14Z';
   var EYES = ['neutral', 'left', 'right', 'up', 'down', 'upLeft', 'upRight', 'downLeft', 'downRight', 'blink', 'doubleBlink', 'winkL', 'winkR', 'happy', 'sad', 'wide', 'sleepy', 'heart', 'star', 'scan'];
   var EARS = ['idle', 'twitch', 'perk', 'fold', 'wiggle', 'listen'], HANDS = ['idle', 'wave', 'raise', 'reach', 'tap', 'curl'],
-    TAILS = ['idle', 'wag', 'curl', 'lift', 'sway', 'flick'], HEADS = ['idle', 'tiltL', 'tiltR', 'nod', 'shake', 'bounce'];
-  var DEF = { eyes: 'happy', earL: 'idle', earR: 'idle', handL: 'idle', handR: 'idle', tailMode: 'idle', headMode: 'idle' };
-  var CAT = { eyes: EYES, earL: EARS, earR: EARS, handL: HANDS, handR: HANDS, tailMode: TAILS, headMode: HEADS };
+    TAILS = ['idle', 'wag', 'curl', 'lift', 'sway', 'flick', 'tickle'], BODIES = ['idle', 'wiggle', 'shake'], HEADS = ['idle', 'tiltL', 'tiltR', 'nod', 'shake', 'bounce'];
+  var DEF = { eyes: 'happy', earL: 'idle', earR: 'idle', handL: 'idle', handR: 'idle', tailMode: 'idle', headMode: 'idle', bodyMode: 'idle' };
+  var CAT = { eyes: EYES, earL: EARS, earR: EARS, handL: HANDS, handR: HANDS, tailMode: TAILS, headMode: HEADS, bodyMode: BODIES };
   var MV = 1.7, DIRS = { left: [-26, 0], right: [26, 0], up: [0, -20], down: [0, 20], upLeft: [-22, -16], upRight: [22, -16], downLeft: [-22, 16], downRight: [22, 16] };
+  var swing = 0, swingT = 0;
   var sin = function (t, f) { return Math.sin(t * Math.PI * 2 * (f || 1)); };
 
   function make(base) {
@@ -104,18 +105,24 @@
       var tt = el_('tailMode'), a = 0, tx = 0, ty = 0;
       switch (state.tailMode) {
         case 'wag': a = 12 * sin(tt, 1.4); break; case 'curl': a = -15; tx = -8; break; case 'lift': a = -12; ty = -5; break;
-        case 'sway': a = 8 * sin(tt, .55); break; case 'flick': a = 17 * sin(tt, 2.5) * Math.exp(-tt * 1.2); break;
+        case 'sway': a = 8 * sin(tt, .55); break; case 'tickle': a = 20 * sin(tt, 4.2) * Math.min(1, Math.max(0, 1.6 - tt * .5) * 1.2); tx = 4 * sin(tt, 4.2); break; case 'flick': a = 17 * sin(tt, 2.5) * Math.exp(-tt * 1.2); break;
       }
-      rot(N.tail, a, 700, 1050, tx, ty);
+      rot(N.tail, a - swing * .9, 700, 1050, tx, ty);
       var h = el_('headMode'), ha = 0, hy = 0, hx = 0;
       switch (state.headMode) {
         case 'tiltL': ha = -8; break; case 'tiltR': ha = 8; break; case 'nod': hy = 6 * sin(h, 1.5); break;
         case 'shake': ha = 6 * sin(h, 2.5); hx = 7 * sin(h, 2.5); break; case 'bounce': hy = -17 * Math.abs(sin(h, 1)); break;
       }
-      rot(N.head, ha + point[0] * .12, 493, 720, hx + point[0] * .25, hy + 2 * sin(clock, .52));
+      var bt = el_('bodyMode'), ba = 0, bx = 0;   // 身體：被摸會扭動（wiggle＝像被搔癢）、shake＝左右搖
+      switch (state.bodyMode) {
+        case 'wiggle': ba = 5 * sin(bt, 5) * Math.max(0, 1 - bt * .45); bx = 3 * sin(bt, 5) * Math.max(0, 1 - bt * .45); break;
+        case 'shake': ba = 3 * sin(bt, 3.2) * Math.max(0, 1 - bt * .6); bx = 6 * sin(bt, 3.2) * Math.max(0, 1 - bt * .6); break;
+      }
+      swing += (swingT - swing) * .12;   // 被拖著走時整隻貓像被提著晃（慣性）
+      rot(N.head, ha + point[0] * .12 + swing * .5, 493, 720, hx + point[0] * .25 + bx * .6, hy + 2 * sin(clock, .52));
       var bob = 5 * sin(clock, .42);
-      rot(N.rig, 0, 540, 700, 0, bob);
-      var sq = squish(); rot(N.bodyRig, 0, 540, 1270, 0, 0, 1 + sq * .05, 1 - sq * .07);
+      rot(N.rig, swing, 540, 360, 0, bob);
+      var sq = squish(); rot(N.bodyRig, ba, 540, 1270, bx, 0, 1 + sq * .05, 1 - sq * .07);
       N.hover.setAttribute('rx', 190 + bob * 1.7); N.ground.setAttribute('rx', 380 + bob * 3.4);
     }
     function frame(now) {
@@ -132,12 +139,37 @@
       point = [Math.max(-26, Math.min(26, (e.clientX - b.left - b.width / 2) / 200 * 26)), Math.max(-20, Math.min(20, (e.clientY - b.top - b.height * .33) / 200 * 20))];
       touch();
     }, { passive: true });
+    // ---------- 摸到哪裡：用零件的大概範圍判斷（座標＝SVG viewBox），前面的零件優先 ----------
+    function partAt(cx, cy) {
+      var b = svg.getBoundingClientRect(); if (!b.width) return '';
+      var x = 40 + (cx - b.left) / b.width * 1006, y = 30 + (cy - b.top) / b.height * 1400;
+      var inE = function (ex, ey, rx, ry) { return Math.pow((x - ex) / rx, 2) + Math.pow((y - ey) / ry, 2) <= 1; };
+      if (inE(490, 455, 372, 295)) return 'head';
+      if (x > 121 && x < 421 && y > 99 && y < 330) return 'earL';
+      if (x > 558 && x < 858 && y > 99 && y < 330) return 'earR';
+      if (inE(318, 930, 100, 90)) return 'pawL';   // 畫面左邊的手
+      if (inE(662, 930, 100, 90)) return 'pawR';
+      if (x > 770 && x < 1030 && y > 600 && y < 1100) return 'tail';
+      if (x > 193 && x < 784 && y > 762 && y < 1276) return 'body';
+      return '';
+    }
+    var cools = {};
+    function cool(k, ms) { var n = Date.now(); if (cools[k] && n - cools[k] < ms) return false; cools[k] = n; return true; }
+    function touchPart(p, hard) {   // hard＝按下／點（反應大），否則只是滑鼠移過去（輕輕反應）
+      if (!p) return; touch();
+      if (p === 'tail') { if (cool('t', hard ? 400 : 1500)) { react({ tailMode: 'tickle', bodyMode: 'wiggle', eyes: 'happy', headMode: 'tiltR' }, 2600); } }
+      else if (p === 'pawL' || p === 'pawR') { if (cool(p, hard ? 400 : 1500)) { var h = p === 'pawL' ? 'handL' : 'handR', o = { eyes: 'happy', bodyMode: 'wiggle' }; o[h] = hard ? 'tap' : 'wave'; react(o, 1800); } }
+      else if (p === 'earL' || p === 'earR') { if (cool(p, hard ? 400 : 1200)) { var e = {}; e[p] = hard ? 'wiggle' : 'twitch'; e.headMode = p === 'earL' ? 'tiltL' : 'tiltR'; react(e, 1500); } }
+      else if (p === 'body') { if (cool('b', hard ? 500 : 1800)) { sqT = clock; react({ eyes: hard ? 'heart' : 'happy', bodyMode: 'wiggle', headMode: 'bounce' }, 1800); } }
+      else if (p === 'head') { if (cool('h', hard ? 500 : 3000)) { react({ eyes: 'happy', earL: 'perk', earR: 'perk', headMode: hard ? 'nod' : 'tiltL' }, 1600); } }
+    }
     // 閒著時不時做不同的動作（全部動作都會出現）
     var IDLE = [
       { eyes: 'blink' }, { eyes: 'doubleBlink' }, { eyes: 'left' }, { eyes: 'right' }, { eyes: 'up' }, { eyes: 'winkL' }, { eyes: 'winkR' }, { eyes: 'heart', headMode: 'bounce' }, { eyes: 'star', headMode: 'bounce', earL: 'perk', earR: 'perk' },
       { earL: 'twitch' }, { earR: 'twitch' }, { earL: 'wiggle', earR: 'wiggle' }, { earL: 'perk', earR: 'perk', eyes: 'wide' }, { earL: 'listen', earR: 'listen', headMode: 'tiltL' }, { earL: 'fold', earR: 'fold', eyes: 'sad' },
       { tailMode: 'sway' }, { tailMode: 'wag', eyes: 'happy' }, { tailMode: 'flick' }, { tailMode: 'curl' }, { tailMode: 'lift' },
       { handL: 'wave' }, { handR: 'wave' }, { handL: 'raise', eyes: 'happy' }, { handR: 'raise', eyes: 'happy' }, { handL: 'tap' }, { handR: 'tap' }, { handL: 'reach', handR: 'reach' }, { handL: 'curl', handR: 'curl' },
+      { bodyMode: 'wiggle', eyes: 'happy' }, { bodyMode: 'shake' }, { tailMode: 'tickle', bodyMode: 'wiggle' },
       { headMode: 'tiltL' }, { headMode: 'tiltR' }, { headMode: 'nod', eyes: 'happy' }, { headMode: 'shake', eyes: 'sad' }, { eyes: 'scan' }
     ];
     var iv = setInterval(function () {
@@ -162,6 +194,9 @@
     set(DEF);
     return {
       el: svg, wake: wake, set: set, react: react, pet: pet,
+      hover: function (cx, cy) { touchPart(partAt(cx, cy), false); },
+      press: function (cx, cy) { var p = partAt(cx, cy); if (p === 'head') pet(true); touchPart(p, true); },
+      sway: function (vx) { swingT = Math.max(-16, Math.min(16, vx * .9)); if (!vx) swingT = 0; },
       emote: function (t, ms) { touch(); sqT = (t === 'happy' || t === 'love') ? clock : sqT; react(EMO[t] || EMO.happy, ms || 1500); },
       hold: function (t) { holdMood = t || ''; rest(); },
       talk: function (v) { talking = !!v; rest(); }, music: function (v) { musicOn = !!v; rest(); },
