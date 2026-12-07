@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=1">
   <script src="/shared/desktop/desktop.v1.js?v=37"></script>
   <script src="/shared/desktop/app-entries.v1.js?v=10"></script>
-  <script src="/shared/desktop/app-cabinet.v1.js?v=2"></script>
+  <script src="/shared/desktop/app-cabinet.v1.js?v=3"></script>
   <script src="/shared/platform/platform-ui.v1.js?v=1" data-platform-site="dx"></script>
   <script src="/shared/toolbar/toolbar.v1.js?v=1"></script>
   <script src="/reorder.js?v=shared-todo-4"></script>
@@ -26,6 +26,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <script src="clc-site-enter.js?v=20261201k"></script>
+  <script>window.flatName = function (n) { return String(n || "").replace(/\s*\r?\n\s*/g, " "); };</script><!-- App 名稱可含換行（給 YA、SR 斷句），DX 本站顯示成一行 -->
   <script>document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive:false });</script><!-- iPhone／iPad 雙指縮放（主頁鎖縮放，同 LF） -->
   <style>html { touch-action:manipulation; } @media (pointer:coarse) { input, textarea, select { font-size:16px !important; } }</style><!-- 關雙擊放大；觸控裝置輸入框 16px，iPhone 點輸入框才不會自動放大 -->
   <title>CLC DX04 | 總控台</title>
@@ -894,7 +895,7 @@
         <input id="appUrl" autocomplete="off" inputmode="url" class="app-input" placeholder="https://…">
       </label>
       <label class="flex flex-col gap-1.5 text-sm font-bold text-slate-600 dark:text-slate-300">名稱
-        <input id="appName" data-ha="name" maxlength="30" autocomplete="off" class="app-input" placeholder="貼上網址後自動抓取，可修改">
+        <textarea id="appName" data-ha="name" rows="2" maxlength="30" autocomplete="off" class="app-input" placeholder="貼上網址後自動抓取，可修改；Enter 或 Shift＋Enter 換行（在其他站會依此斷句，本站顯示成一行）" style="resize:none;min-height:56px"></textarea>
       </label>
       <div class="flex flex-col gap-1.5">
         <label for="appIcon" class="text-sm font-bold text-slate-600 dark:text-slate-300">圖示</label>
@@ -952,7 +953,7 @@
       apps: {
         add: cell => appApi.openAdd(cell),
         menu: id => [{ label: '編輯 App', run: () => appApi.openEdit(id) }, { label: '新增選項', run: () => appApi.openEntries(id) }],
-        label: id => appApi.name?.(id),
+        label: id => flatName(appApi.name?.(id)),
         remove: id => appApi.remove(id)
       },
       onChange: () => tb?.refresh()
@@ -1253,8 +1254,8 @@
           a.href = link.href;
           if (link.newTab) { a.target = '_blank'; a.rel = 'noopener'; }
         }
-        a.title = app.name;
-        a.setAttribute('aria-label', app.name);
+        a.title = flatName(app.name);
+        a.setAttribute('aria-label', flatName(app.name));
         const icon = document.createElement('span');
         icon.className = 'app-tile';
         icon.setAttribute('data-dk-app-icon', '');
@@ -1263,9 +1264,9 @@
         const name = document.createElement('span');
         name.className = 'dx-name';
         name.setAttribute('data-dk-app-name', '');
-        name.textContent = app.name;
+        name.textContent = flatName(app.name);
         a.append(icon, name);
-        return window.clcAppEntries?.mount(a, rows, app.name) || a;
+        return window.clcAppEntries?.mount(a, rows, flatName(app.name)) || a;
       }
       let addPos = null, shown = new Set(), cabinetOnly = false;
       const cabinet = window.clcAppCabinet;
@@ -1284,7 +1285,7 @@
           if(cabinet.siteButton)row.append(cabinet.siteButton(a,async list=>{try{await persist(cabinet.setSites(apps,a.id,list));}catch(err){alert(errorText(err));throw err;}}));
           row.append(cabinet.addButton(a.homeVisible!==false,async()=>{try{await persist(setHome(apps,a.id,true));}catch(err){alert(errorText(err));}}));
           cabinet.bindRowMenu(row,()=>isAdmin()?[{label:'編輯 App',run:()=>openEdit(a.id)},{label:'新增選項',run:()=>openEntries(a.id)},...(window.clcPlatformUI?.canPublish(a)? [{label:'跨站發布',run:()=>window.clcPlatformUI.openForApp(a)}]:[]),{label:'刪除',danger:true,run:async()=>{
-            if(!await cabinet.confirmDelete('確認從 App 櫃永久刪除「'+a.name+'」？'))return;
+            if(!await cabinet.confirmDelete('確認從 App 櫃永久刪除「'+flatName(a.name)+'」？'))return;
             try{await persist(apps.filter(x=>x.id!==a.id));}catch(err){alert(errorText(err));}
           }}]:[]);
           box.append(row);
@@ -1294,7 +1295,7 @@
         const visible = homeApps(apps);
         const keep = new Set(visible.map(a => a.id));
         shown.forEach(id => { if (!keep.has(id)) desk.drop(id); });
-        visible.forEach(app => desk.put(app.id, renderTile(app), { type: 'app', searchText: () => app.name + ' ' + (app.url || '') }));
+        visible.forEach(app => desk.put(app.id, renderTile(app), { type: 'app', searchText: () => flatName(app.name) + ' ' + (app.url || '') }));
         renderCabinet();
         shown = keep;
         tb.refresh();
@@ -1465,7 +1466,7 @@
         if (!url) return showError('網址格式不正確，例如 https://example.com');
         if (!uploadedIcon && fIcon.value.trim() && !icon) return showError('圖示網址格式不正確。');
         if (!old && apps.length >= MAX_APPS) return showError('最多 ' + MAX_APPS + ' 個 App。');
-        let name = fName.value.trim().slice(0, 30);
+        let name = fName.value.split(/\r?\n/).map(l => l.trim()).filter(Boolean).join('\n').slice(0, 30);
         if (!name) { try { name = new URL(url).hostname.replace(/^www\./, '').slice(0, 30); } catch (_) { name = url.slice(0, 30); } }
         const iconMode = uploadedIcon ? 'manual' : (!icon || icon === auto.icon ? 'auto' : 'manual');
         if (iconMode === 'auto' && auto.icon && safeUrl(url)) {

@@ -103,7 +103,7 @@
           const prev=chosen;
           chosen=c.checked?[...chosen,s.id]:chosen.filter(x=>x!==s.id);paint();
           c.disabled=true;holdMenu=true;
-          try{await onSave(chosen);saved();}catch(_){chosen=prev;c.checked=prev.includes(s.id);paint();}finally{c.disabled=false;holdMenu=false;}
+          try{await onSave(chosen);saved();}catch(_){chosen=prev;c.checked=prev.includes(s.id);paint();}finally{c.disabled=false;holdMenu=true;setTimeout(()=>{holdMenu=false;},3000);}
         });
       }
       document.body.append(m);
