@@ -1,6 +1,8 @@
 // Desktop assistant must not mount a modal while the DX entry gate is locked.
 (function () {
   'use strict';
+  // 從 LF 外殼開在框裡時，上層已經有 PINKY-L，這頁不再加自己的「小秘書」選項（否則框裡會多冒出第二隻貓）
+  if (window.top !== window) return;
   function init() {
     const root = document.documentElement;
     let mounted = false;
