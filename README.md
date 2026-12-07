@@ -153,6 +153,7 @@ DX `header.js` 與 YA/SR 共用 `shared/header/site-header.v1.js` 已接 LF 正�
 ---
 
 ## 7. 待處理／已知事項
+- **下次大改 DX 時先問 Darren（DX-000001）**：要不要把 DX 首頁 `header.js` 併入共用 `shared/header/site-header.v1.js`（目前 YA、SR、Hymn 已共用，DX、LF 各有一份，改 Header 要改兩處以上）。見 `core-ai/records/DX-000001-header-single-source.md`、`AGENTS.md`。
 
 - [ ] GitHub 曾對 `clc-sr-portal`、`2026clc-christmas` 發出「Possible valid secrets detected」警告：檢查是哪個檔案、撤銷外洩的金鑰並換新。
 - [ ] 公開的 repo（`clc-dx04`、`clc-sr-portal`）考慮改為 Private。
