@@ -208,11 +208,6 @@ function renderHeaderComponent() {
         #hymnPageDropdown > a,
         #hymnPageDropdown > button { font-size: 15px !important; }
       }
-      /* 安裝成 App（PWA）時，視窗標題列和 Logo 標籤都是同一個青色，貼齊上緣的標籤會和標題列連成一塊。
-         只在 App 視窗模式：Header 最上面加一條 4px 深色邊，把標籤和標題列隔開（標籤仍貼齊 Header 上緣）。瀏覽器分頁不受影響。 */
-      @media (display-mode: standalone), (display-mode: minimal-ui), (display-mode: window-controls-overlay) {
-        #clc-header { border-top: 4px solid #090A0F !important; }
-      }
       /* 四站共用左右邊距（02 準則 §4-3）：手機 16、≥640 起 24，大螢幕不再加大。header 與各頁內容（.clc-pad）都用它，logo、皇冠才會和內容切齊。 */
       :root { --clc-pad: 16px; }
       @media (min-width: 640px) { :root { --clc-pad: 24px; } }
