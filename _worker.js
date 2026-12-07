@@ -470,7 +470,7 @@ async function geminiAudio(apiKey, audioBase64, mime, prompt, opt = {}) {
 /* ---------- /api/yt-search：YouTube 搜歌（LF 播放器、YA 歌名推薦） ----------
    金鑰只在這裡：site=lf 用 YT_API_KEY_LF；site=ya 用 YT_API_KEY_YA（沒設就退回 LF 那把）。
    搜一次 100 單位、每天免費 1 萬，所以同一個關鍵字快取 30 天（各站分開），只接受自家網站呼叫。 */
-const YT_ORIGINS = ['https://clc-dx04.pages.dev', 'https://linfamily.pages.dev', 'https://clc-ya-portal.pages.dev', 'https://clc-sr-portal.pages.dev'];
+const YT_ORIGINS = ['https://clc-dx04.pages.dev', 'https://linfamily.pages.dev', 'https://clc-ya-portal.pages.dev', 'https://clc-sr-portal.pages.dev', 'https://hymn-system.pages.dev'];
 async function handleYtSearch(request, env, ctx) {
   const u = new URL(request.url), origin = request.headers.get('Origin') || '';
   const ref = request.headers.get('Referer') || '';
