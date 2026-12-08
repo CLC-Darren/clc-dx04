@@ -33,7 +33,7 @@
     } catch (_) {}
   }
   if (!home) return;
-  var SRC = new URL('shared/widgets/assist/assist-bubble.v1.js?v=30', (script && script.src) || location.href).href;
+  var SRC = new URL('shared/widgets/assist/assist-bubble.v1.js?v=31', (script && script.src) || location.href).href;
   var HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>';
   var NOTE = HOME.replace(/<path[\s\S]*<\/svg>$/, '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>');
   // 🎵／🎙️ 都回 LF 外殼：同網域時把這頁開在框裡，功能面板開在旁邊，這頁照常可以用

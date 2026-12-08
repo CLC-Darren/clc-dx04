@@ -306,7 +306,7 @@
       lp.touch = true; lp.at = Date.now();
       if (e.touches.length !== 1 || !canEdit()) return;
       var z = zoneOf(e.target);
-      if (z === 'resize') { clearTimeout(lp.timer); lp.armed = false; return; } // 交給 gridstack，不算長按
+      if (z === 'resize') { clearTimeout(lp.timer); lp.armed = false; lp.own = false; return; } // 交給 gridstack，不算長按
       if (z !== 'item' && z !== 'blank') return; // own：這區自己處理
       var t = e.touches[0], handle = e.target.closest('.dk-handle');
       var inItem = e.target.closest('.dk-item');

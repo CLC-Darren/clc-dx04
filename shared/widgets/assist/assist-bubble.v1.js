@@ -298,7 +298,7 @@
 
     // 「複製網址」是每頁都有的內建選項：只有頁面還有別的選項時才出現，不單獨撐出 Pinky 頭像
     function shown() {
-      var RK = { dump: 1, music: 2, 'pinky-ai': 3, home: 4, 'copy-link': 5 };
+      var RK = { home: 1, dump: 2, music: 3, 'pinky-ai': 4, 'copy-link': 5 };
       function rk(it) { return RK[it.id] || 10 + (it.order || 0); }
       var v = items.filter(function (it) { return !it.hidden; }).sort(function (a, b) { return rk(a) - rk(b); });
       return v.every(function (it) { return it.id === 'copy-link'; }) ? [] : v;
