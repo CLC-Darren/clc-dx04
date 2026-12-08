@@ -12,3 +12,6 @@ Regression: LF Notes/Photo and layout; DX desktop cards and layout; role changes
 - Completed files and messages expire 30 days after upload/send. Legacy completed file metadata uses its old expiry plus 23 days; deleted files cannot be recovered. Incomplete uploads retain the original 7-day reservation timeout.
 - Each tab has its own confirmed clear-all action. File clear removes completed files only, so it does not interrupt in-progress uploads. Viewers remain read-only; writers share the same board and file list, with existing auth policy unchanged.
 - Backend tests cover permissions, more than 10 messages, cross-site list visibility, retention, and clear-all. Authenticated browser smoke test and actual R2 bucket lifecycle policy verification remain manual acceptance items.
+
+## Quick Drop v7 — tool modal sheet
+Follow [common development guidelines §7-2-1](../../../docs/clc-dev-guidelines.md): a fixed top header with accessible 44px close button, persistent tabs and footer, independently scrollable content, bottom-aligned rounded mobile sheet with safe-area padding, centered desktop/tablet dialog. Closing keeps the unsent draft in memory for the current account and does not interrupt file uploads; draft is cleared on successful send or account change. No persistent draft after reload. Verify iOS/Android PWA, keyboard, long content, and desktop manually.
