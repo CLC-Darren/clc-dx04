@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 const code=await readFile(new URL('./worker.js',import.meta.url),'utf8');
-const {default:worker}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const {default:worker,QuickDropQuota}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
 const pair=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
 const jwk={...await crypto.subtle.exportKey('jwk',pair.publicKey),kid:'test-key'};
 const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
@@ -27,3 +27,30 @@ test('role disabled and forced logout rejected',async()=>{active=false;assert.eq
 test('DX does not accept an ordinary user even with correct project',async()=>{const n=lookup;const r=await call(await token({aud:'clc-dx04',iss:'https://securetoken.google.com/clc-dx04'}),'dx','https://clc-dx04.pages.dev');assert.equal(r.status,401);assert.equal(lookup,n);});
 
 test('existing superuser can use LF and DX without accounts lookup',async()=>{const email=code.match(/const SUPER=new Set\(\['([^']+)'/)[1];const n=lookup;for(const [site,project,origin] of [['lf','linfamily-31cb6','https://linfamily.pages.dev'],['dx','clc-dx04','https://clc-dx04.pages.dev']]){const r=await call(await token({email,aud:project,iss:'https://securetoken.google.com/'+project}),site,origin);assert.equal(r.status,200);assert.equal((await r.json()).write,'true');}assert.equal(lookup,n);});
+
+test('Quick Drop messages and 30-day legacy file retention, clear all, write permission',async()=>{
+ const data=new Map(), removed=[];let alarm;
+ const storage={get:async k=>data.get(k),put:async(k,v)=>data.set(k,v),delete:async k=>data.delete(k),list:async({prefix})=>new Map([...data].filter(([k])=>k.startsWith(prefix))),getAlarm:async()=>alarm,setAlarm:async n=>{alarm=n;}};
+ const q=new QuickDropQuota({storage},{FILES:{delete:async id=>removed.push(id)}});
+ const call=(path,method='GET',write=true,body,uid='lf:test')=>q.fetch(new Request('https://test/'+path,{method,headers:{...(uid?{'X-QD-UID':uid}:{}),'X-QD-Write':String(write)},...(body===undefined?{}:{body:JSON.stringify(body)})}));
+ assert.equal((await call('notes','GET',true,undefined,'')).status,401);
+ assert.equal((await call('notes','POST',false,{text:'a'})).status,403);
+ assert.equal((await call('notes','POST',true,{text:'  '})).status,400);
+ const message='第一行\n<script>文字</script>\n https://example.com';
+ const r=await call('notes','POST',true,{text:message});assert.equal(r.status,201);
+ const {note}=await r.json();assert.equal(note.text,message);assert.equal(note.expires-note.created,30*86400000);
+ for(let n=0;n<12;n++)assert.equal((await call('notes','POST',true,{text:'test'+n})).status,201);
+ const list=await (await call('notes','GET',false,undefined,'dx:test')).json();assert.equal(list.write,false);assert.equal(list.notes.length,13);assert.ok(list.notes.some(n=>n.text===message));
+ assert.equal((await call('notes/'+note.id,'DELETE',false)).status,403);
+ assert.equal((await call('notes','DELETE',false)).status,403);
+ data.set('m:expired',{id:'expired',text:'old',created:0,expires:0});
+ const legacy=Date.now()-1000;data.set('f:old',{id:'old',name:'old',size:1,done:true,expires:legacy});
+ data.set('f:expired',{id:'expired',name:'expired',size:1,done:true,retentionDays:30,expires:Date.now()-100});
+ data.set('f:upload',{id:'upload',name:'upload',size:1,done:false,expires:Date.now()+100000});
+ const files=await (await call('list')).json();assert.equal(files.files.length,1);assert.equal(files.files[0].expires,legacy+23*86400000);
+ await q.alarm();assert.equal(data.has('m:expired'),false);assert.equal(data.has('f:old'),true);assert.equal(data.has('f:expired'),false);
+ assert.equal((await call('clear','DELETE',false)).status,403);
+ assert.equal((await call('clear','DELETE')).status,200);assert.deepEqual(removed,['expired','old']);assert.equal(data.has('f:upload'),true);
+ assert.equal((await call('notes/'+note.id,'DELETE')).status,200);
+ assert.equal((await call('notes','DELETE')).status,200);assert.equal((await (await call('notes')).json()).notes.length,0);
+});
