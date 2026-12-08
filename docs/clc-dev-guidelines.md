@@ -129,10 +129,19 @@
 - 觸控按鍵至少 44×44px（Apple 44pt、Google 48dp）；放不下時寧可分兩列，不要擠成一列。
 - 只有圖示的按鈕一定要有 `aria-label`，電腦滑鼠移上去顯示名稱（`title`）。
 - **小 widget → 大卡片**：平常是精簡的小 widget，點主按鈕或標題才展開成大卡片；電腦從側邊滑出（背景還看得到），手機全螢幕；電腦上不要整片蓋住桌面。
-- 收合：點外面、Esc、往邊緣滑都能收；可以不放看得見的返回鈕，但要留一個讀螢幕軟體讀得到的「關閉」；關閉後焦點回到原本的按鈕。
+- 收合：依情境支援點外面、Esc 或滑動收合；不可只依賴手勢。臨時工具型 Modal Sheet 依下節提供可見關閉鈕；關閉後焦點回到原本的按鈕。
 - 系統開了「減少動態效果」（`prefers-reduced-motion`）時，滑動動畫改成直接出現。
 - 有圖的選項（影片、歌曲）不用下拉選單，改用可展開的縮圖清單。
 - 會花外部配額的動作（例如 YouTube 搜尋）等使用者確定才觸發（按 Enter、選定歌曲），不要邊打字邊呼叫；結果要快取、大家共用。
+
+## 7-2-1. 跨平台工具視窗／Modal Sheet（2026-12-08）
+
+- **開發前必讀官方設計參考**：[Apple Human Interface Guidelines（HIG）](https://developer.apple.com/design/human-interface-guidelines/)，尤其 [Sheets](https://developer.apple.com/design/human-interface-guidelines/sheets)、[Modality](https://developer.apple.com/design/human-interface-guidelines/modality)、[Layout](https://developer.apple.com/design/human-interface-guidelines/layout)、[Toolbars](https://developer.apple.com/design/human-interface-guidelines/toolbars)；Android 對照 [Material Design 3](https://m3.material.io/)。查閱當前版本、依產品情境取捨，勿將 Apple 原生的按鈕位置直接當成跨平台硬規定。
+- 臨時操作（例如 Quick Drop）應為 Modal Sheet 而非獨立導航頁。手機預設貼底，最高約可視高度 90%，iOS／Android 統一上方 20px 圓角；平板與電腦維持合理寬度的置中浮窗、四周圓角。原本桌面保留背景遮罩。此為工具型 Modal 例外，不改一般 widget 展開規則。
+- **我們的統一規格：標題列右上角圓形 ×，始終可見**，點擊區至少 44×44px，提供 aria-label 和 title；Header／分頁及 Footer 不隨內容捲動，只有內容區捲動。底部不重複放關閉。沒有實作拖曳時不畫 grabber；不依賴手勢才能離開。
+- 底部危險操作放左側（例如全部清除），一般操作放右側（例如重新整理），保持距離；永久刪除需明確確認。關閉、Escape、點外部等收合路徑不能造成未儲存資料遺失：保留草稿或提示儲存／取消；背景上傳不應被收合中斷。切換帳號時不可洩露前一使用者草稿。
+- 手機要處理 env(safe-area-inset-*)、dvh 與 visualViewport 鍵盤變化，避免 iOS Safari／PWA 被宿主樣式拉成無圓角全屏。輸入框至少 16px，鍵盤開啟仍可操作；支援明暗主題、鍵盤焦點及減少動態效果。不可把未驗證的 iOS 問題歸因為 OS 固有差異。
+- 驗收：iOS Safari／加入主畫面 PWA、Android Chrome／Brave PWA、平板及桌面；長清單、鍵盤、直橫向、安全區、深淺色、關閉後草稿與上傳、不同帳號隔離。未實測的平台標記待驗收。
 
 ## 7-3. YouTube 內嵌規範
 - YouTube 規定播放時播放器要看得到，至少 200×200px；不去廣告、不把聲音抽出來另外播、不改 YouTube 標誌。
