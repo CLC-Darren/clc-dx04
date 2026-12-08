@@ -40,13 +40,13 @@
 #lfQuickDrop .qd-tabs,#lfQuickDrop .qd-actions{flex:0 0 auto}
 #lfQuickDrop .qd-panel{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:1px}
 #lfQuickDrop .qd-panel>*{flex-shrink:0}
-#lfQuickDrop .qd-actions{border-top:1px solid var(--border,#8fbfb044);padding-top:10px;margin-top:0}
+#lfQuickDrop .qd-actions{align-items:center;flex-wrap:nowrap;border-top:1px solid var(--border,#8fbfb044);padding-top:10px;margin-top:0}
 #lfQuickDrop .qd-actions button,#lfQuickDrop .qd-tabs button,#lfQuickDrop .qd-note-meta button{min-height:44px}
 @media(max-width:639px){
  #lfQuickDrop{inset:auto 0 0;top:auto;bottom:0;margin:0 auto;width:100%;max-width:100%;max-height:90vh;max-height:min(90dvh,calc(100dvh - env(safe-area-inset-top,0px) - 8px));border-radius:20px 20px 0 0!important}
  #lfQuickDrop .qd-body{padding:14px max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 }
-`;dialog.prepend(layout);
+`;dialog.append(layout);
   const body=dialog.querySelector('.qd-body'),heading=body.querySelector('h3'),actions=body.querySelector('.qd-actions');
   const header=document.createElement('div');header.className='qd-header';heading.before(header);header.append(heading);
   const close=actions.querySelector('[data-q=close]');close.textContent='';close.setAttribute('aria-label','關閉 Quick Drop');close.title='關閉 Quick Drop';close.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';header.append(close);
