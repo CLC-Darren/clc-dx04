@@ -22,7 +22,7 @@ const SITES = {
 // 搬遷預覽使用明確同名分支；正式與其他 preview 不改既有上游。
 function siteUpstream(key, hostname) {
   const base = SITES[key];
-  const alias = /^(lf-mount|integration-platform-migration-20261209)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
+  const alias = /^(lf-mount|integration-platform-migration-20261209|integration-offline-entry-20261209)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
   return alias && base ? 'https://' + alias[1] + '.' + new URL(base).hostname : base;
 }
 
@@ -122,7 +122,7 @@ function injectSso(res, key, card) {
   // 只移除 LF middleware 明確標記的注入，不觸碰原本頁面腳本或權限。
   if (key === 'lf') rw.on('script[data-clc-lf-mount]', { element(el) { el.remove(); } });
   return rw.on('head', {
-    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261209-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=20261209-entry2"></script><script src="/clc-site-enter.js?v=20261209-entry2"></script><script src="/clc-sso.js?v=20261209-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 
