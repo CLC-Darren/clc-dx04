@@ -65,7 +65,8 @@
 #lfQuickDrop #qd-notes-panel [data-q=noteStatus]{font-size:13px;color:var(--qd-dialog-muted);overflow-wrap:anywhere;text-align:right;min-width:0}
 #lfQuickDrop #qd-notes-panel .qd-note-list{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
 #lfQuickDrop #qd-notes-panel .qd-note-list>*{flex-shrink:0}
-#lfQuickDrop #qd-notes-panel:focus-within>small{display:none}
+#lfQuickDrop #qd-notes-panel:has(.qd-compose:focus-within)>small{display:none}
+@media(max-width:639px),(max-height:480px){#lfQuickDrop:has(#qd-notes-panel:not([hidden]) .qd-compose:focus-within) .qd-actions{display:none}}
 
 #lfQuickDrop .qd-actions{align-items:center;flex-wrap:nowrap;border-top:1px solid var(--border,#8fbfb044);padding-top:10px;margin-top:0}
 #lfQuickDrop .qd-actions button,#lfQuickDrop .qd-tabs button,#lfQuickDrop .qd-note-meta button{min-height:44px}
