@@ -1323,7 +1323,7 @@
             items: merged,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
             updatedBy: String(window.currentAdminEmail || '')
-          });
+          }, { merge:true });
           return merged;
         });
         apps = items.filter(inArea);
@@ -1503,17 +1503,48 @@
         }
       });
 
+      // One-time arcade cabinet publication; only the authorized administrator can write.
+      const ARCADE_APPS = [
+        {id:'pac-man',name:'Pac-Man 小精靈',url:'/lf/games/pac-man/',icon:'/lf/games/pac-man/icon.svg',homeVisible:false,embeddable:true},
+        {id:'brick-breaker',name:'Brick Breaker 打磚塊',url:'/lf/games/brick-breaker/',icon:'/lf/games/brick-breaker/icon.svg',homeVisible:false,embeddable:true}
+      ];
+      let arcadeSeedBusy=false, arcadeSeedState=null;
+      const arcadeKey = url => String(url || '').replace(/^https?:\/\/[^/]+/i,'').replace(/^\/lf\//,'/').replace(/\/?(?:index\.html)?(?:[?#].*)?$/,'/');
+      function seedArcadeApps() {
+        if (!isAdmin() || arcadeSeedBusy || !arcadeSeedState || ARCADE_APPS.every(a=>arcadeSeedState.includes(a.id))) return;
+        arcadeSeedBusy=true;
+        const ref=window.db.collection('dx04_settings').doc('apps');
+        window.db.runTransaction(async tx=>{
+          const snap=await tx.get(ref), d=snap.exists?snap.data():{};
+          const saved=Array.isArray(d.items)?d.items:DEFAULT_APPS;
+          const seeded=new Set(Array.isArray(d.arcadeSeeded)?d.arcadeSeeded:[]);
+          const next=saved.slice();
+          let changed=false;
+          for(const item of ARCADE_APPS){
+            if(seeded.has(item.id))continue;
+            if(!next.some(a=>a&& (a.id===item.id||arcadeKey(a.url)===arcadeKey(item.url)))){
+              if(next.length>=MAX_APPS)continue;
+              next.push({...item});
+            }
+            seeded.add(item.id);changed=true;
+          }
+          if(changed)tx.set(ref,{items:next,arcadeSeeded:[...seeded],updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:String(window.currentAdminEmail||'')},{merge:true});
+        }).catch(err=>console.warn('Arcade cabinet publication failed',err)).finally(()=>{arcadeSeedBusy=false});
+      }
       // ---------- 讀取 ----------
       render();
       checkEmbeds();
       window.addEventListener('clc-admin-changed', render);
+      window.addEventListener('clc-admin-changed', seedArcadeApps);
       const finish = window.clcVerseWait?.();
       try {
         window.db.collection('dx04_settings').doc('apps').onSnapshot(snap => {
           finish?.();
           const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : DEFAULT_APPS;
+          arcadeSeedState=Array.isArray(snap.data()?.arcadeSeeded)?snap.data().arcadeSeeded:[];
           const valid = items.filter(validItem);
           apps = valid.filter(inArea);
+          seedArcadeApps();
           try { localStorage.setItem(CACHE_KEY, JSON.stringify(valid)); } catch (_) {}
           render();
           checkEmbeds();
