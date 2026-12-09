@@ -754,7 +754,7 @@ export default {
 
     if (env.ASSETS && env.ASSETS.fetch) {
       const res = await env.ASSETS.fetch(request);
-      if (request.method === 'GET' && !url.search && url.pathname === '/offline/' && res.status === 200 && /^text\/html\b/i.test(res.headers.get('content-type') || '') && !res.headers.has('set-cookie')) {
+      if (request.method === 'GET' && !url.search && url.pathname === '/offline/' && res.status === 200 && /^text\/html\b/i.test(res.headers.get('content-type') || '') && !res.headers.has('set-cookie') && !/\b(?:private|no-store)\b/i.test(res.headers.get('cache-control') || '')) {
         const out = new Response(res.body,res); out.headers.set('X-CLC-Offline-Public','1'); out.headers.set('Cache-Control','public, max-age=0, must-revalidate'); return out;
       }
       if (url.pathname.startsWith('/shared/')) { // 共用程式：允許其他網域載入
