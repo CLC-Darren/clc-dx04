@@ -1,0 +1,7 @@
+{
+  "source": "DX04L/LinFamily",
+  "path": "shared/navigation/share-url.v1.js",
+  "commit": "cc900167b341fa2b513c4a3789eadb3bff82a991",
+  "blob": "206baeb61a025358f67f04b66675591f71c04a3a",
+  "usage": "test-only exact fixture; update together with LF resolver contract; runtime unchanged"
+}

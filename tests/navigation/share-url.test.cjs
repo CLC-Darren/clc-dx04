@@ -3,7 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
-const resolverPath = process.env.CLC_SHARE_RESOLVER || path.resolve(__dirname, '../../../LinFamily/shared/navigation/share-url.v1.js');
+const resolverPath = process.env.CLC_SHARE_RESOLVER || path.resolve(__dirname, 'fixtures/lf-share-url.v1.js');
+const pin = require('./fixtures/lf-share-url.lock.json');
+const fixture = fs.readFileSync(path.resolve(__dirname, 'fixtures/lf-share-url.v1.js'));
+const blob = require('node:crypto').createHash('sha1').update('blob '+fixture.length+'\0').update(fixture).digest('hex');
+assert.equal(blob, pin.blob, 'LF resolver fixture provenance');
 const { resolve } = require(resolverPath);
 const DX = 'https://clc-dx04.pages.dev';
 const LF = 'https://linfamily.pages.dev';
@@ -99,4 +103,11 @@ test('YA and SR inside frame registration remains intact', () => {
     assert.equal(actual.opened,'https://example.org/app');
     assert.equal(actual.closed,home);
   }
+});
+
+
+test('mounted native LF share contract', () => {
+  assert.equal(resolve(LF+'/dx/ya/'), 'https://clc-ya-portal.pages.dev/');
+  assert.equal(resolve(LF+'/?app='+encodeURIComponent(LF+'/dx/sr/sr-serve/')), SR+'/sr-serve/');
+  assert.equal(resolve(LF+'/?app='+encodeURIComponent('https://example.org/')), null);
 });

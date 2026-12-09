@@ -38,14 +38,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: DX04L/LinFamily
-          path: _lf-share-tests
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node --test tests/navigation/share-url.test.cjs tests/desktop/app-cabinet.test.cjs
-        env:
-          CLC_SHARE_RESOLVER: ${{ github.workspace }}/_lf-share-tests/shared/navigation/share-url.v1.js
