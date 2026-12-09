@@ -33,6 +33,22 @@
       "profile": "browser",
       "level": "L3",
       "timeoutSeconds": 120
+    },
+    {
+      "id": "quick-drop-api",
+      "path": "services/quick-drop/auth.test.mjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "quick-drop-ui",
+      "path": "tests/assist/quick-drop.browser.cjs",
+      "kind": "script",
+      "profile": "browser",
+      "level": "L3",
+      "timeoutSeconds": 120
     }
   ]
 }
