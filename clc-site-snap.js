@@ -139,7 +139,7 @@
     } catch (_) {}
     if (!tok) return;
     try { localStorage.setItem(mark, String(Date.now())); } catch (_) {}
-    fetch('/api/site-card', { method: 'POST', keepalive: p.img.length < 60000, headers: { 'content-type': 'application/json' },
+    fetch(window.CLCPath ? window.CLCPath.r('/api/site-card') : '/api/site-card', { method: 'POST', keepalive: p.img.length < 60000, headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ idToken: tok, site: ['dx', 'ya', 'sr'][i], form, img: p.img, bg: p.bg }) }).catch(() => {});
   }
   function clear() { try { window.CLCSiteEnter && window.CLCSiteEnter.clearCards(); } catch (_) {} }

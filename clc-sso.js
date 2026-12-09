@@ -36,7 +36,10 @@
     sr: { label: 'SR', parent: 'dx', home: '/sr/' }
   };
   const me = siteKey || 'dx';
-  const trackPage = /^\/sites(?:\/(?:index\.html)?)?$/.test(location.pathname);
+  // LF 網域掛載（/dx/）：路徑判斷一律用「虛擬路徑」，與 DX 網域相同；DX 網域上為原值（shared/auth/vault.v1.js 的 CLCPath）
+  const CP = window.CLCPath || { v: p => p, r: p => p };
+  const vpath = () => CP.v(location.pathname);
+  const trackPage = /^\/sites(?:\/(?:index\.html)?)?$/.test(vpath());
   function readEntry() {
     if (me === 'lf') return { key: 'lf', home: SITES.lf.home };
     const url = new URL(location.href);
@@ -76,15 +79,15 @@
     if (window.top === window || framed()) return null;
     try {
       const owner = window.top;
-      const p = owner.location.pathname;
+      const p = CP.v(owner.location.pathname);
       if (!/^\/(?:sites\/?|lf(?:\/|$))/.test(p)) return null;
       const ownerEntry = owner.CLCVault?.entry || owner.sessionStorage.getItem('clc_entry_site');
       return ownerEntry === entry.key ? owner : null;
     } catch (_) { return null; }
   }
-  const entryURL = new URL(entry.home, location.href);
+  const entryURL = new URL(CP.r(entry.home), location.href);
   const homeURL = entryURL.origin === location.origin ? entryURL.pathname : entryURL.href;
-  const loginURL = entry.key === 'dx' ? '/?welcome=1' : homeURL;
+  const loginURL = entry.key === 'dx' ? CP.r('/?welcome=1') : homeURL;
   // 真正的主站登入由入口發起；獨立 YA/SR 與普通 iframe App 不受此限制。
   function requireEntryLogin() {
     if (entry.key === me || framed()) return false;
@@ -93,7 +96,7 @@
   }
   function withEntry(href) {
     const url = new URL(href, location.href);
-    if (entry.key === 'lf' && url.origin === location.origin && !/^\/lf(\/|$)/.test(url.pathname)) {
+    if (entry.key === 'lf' && url.origin === location.origin && !/^\/lf(\/|$)/.test(CP.v(url.pathname))) {
       url.searchParams.set('lfhome', entryURL.href);
     }
     return url.href;
@@ -267,7 +270,7 @@
   async function siteConfig(k) {
     if (k === 'dx') return { name: 'DX04', firebase: (!siteKey && window.firebaseConfig) || DX_CONFIG };
     try {
-      const res = await fetch('/' + k + '/clc-site.json', { cache: 'no-store' });
+      const res = await fetch(CP.r('/' + k + '/clc-site.json'), { cache: 'no-store' });
       return res.ok ? await res.json() : null;
     } catch (_) { return null; }
   }
@@ -300,7 +303,7 @@
     const stop = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
     evs.forEach(t => window.addEventListener(t, stop, { capture: true, passive: false }));
     let done, released = false;
-    (window.clcVerseWait ? Promise.resolve() : import('/verse-wait.js?v=9')).then(() => {
+    (window.clcVerseWait ? Promise.resolve() : import(CP.r('/verse-wait.js?v=9'))).then(() => {
       if (!released) done = window.clcVerseWait?.({ timeout: 0 });
     }).catch(() => {});
     return () => {
@@ -407,7 +410,7 @@
     let site;
     if (!siteKey) site = { name: 'DX04', firebase: window.firebaseConfig }; // DX04 本身也可以由 LinFamily 帶入登入
     else try {
-      const res = await fetch('/' + siteKey + '/clc-site.json', { cache: 'no-store' });
+      const res = await fetch(CP.r('/' + siteKey + '/clc-site.json'), { cache: 'no-store' });
       if (!res.ok) return;
       site = await res.json();
     } catch (_) { return; }
@@ -440,7 +443,7 @@
   window.addEventListener('clc-entry-logout', e => { e.preventDefault(); returnToLogin(true); });
   function enforceDXEntry() {
     if (window.top !== window || entry.key !== 'dx' || !window.CLCVault?.entrySession) return;
-    if (!trackPage && me === 'dx' && /^\/(?:index\.html)?$/.test(location.pathname)) return;
+    if (!trackPage && me === 'dx' && /^\/(?:index\.html)?$/.test(vpath())) return;
     if (!window.CLCVault.entrySession()) returnToLogin();
   }
   window.addEventListener('pageshow', enforceDXEntry);
@@ -456,18 +459,18 @@
   function installSiteSwipe() {
     if (trackPage || framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = '/clc-site-snap.js?v=20261201e'; s.async = true; document.head.appendChild(s);
+      const s = document.createElement('script'); s.src = CP.r('/clc-site-snap.js?v=20261201e'); s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     // 只在 DX、YA、SR 各自的首頁可以換站；子頁（例如 /sr/events/…、/ya/hymn-lyrics.html、admin-xxx.html）不能左右滑、沒有箭頭、鍵盤 ← → 也不換站
-    const isHome = () => /^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(location.pathname);
-    const routes = ['/', '/ya/', '/sr/'], labels = ['DX04', 'YA', 'SR'];
-    const currentSite = () => /^\/ya(?:\/|$)/.test(location.pathname) ? 1 : /^\/sr(?:\/|$)/.test(location.pathname) ? 2 : 0;
+    const isHome = () => /^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(vpath());
+    const routes = ['/', '/ya/', '/sr/'].map(CP.r), labels = ['DX04', 'YA', 'SR'];
+    const currentSite = () => /^\/ya(?:\/|$)/.test(vpath()) ? 1 : /^\/sr(?:\/|$)/.test(vpath()) ? 2 : 0;
     // 換站畫面＝下一站的「站卡」（clc-site-enter.js 的 CLCSiteEnter.cover）：霧化圖＋經文卡跟著手指滑進來。
     // 新站進來時貼的是同一張，所以從滑動到進站畫面不換（2026-12-01 Henry 定案）。沒存過站卡時用底色＋經文。
     const snap = () => window.CLCSiteSnap;
     let verseIdx = -1;
-    if (!window.clcVerseWait) import('/verse-wait.js?v=9').catch(() => {}); // 站卡上的經文（很小，先載）
+    if (!window.clcVerseWait) import(CP.r('/verse-wait.js?v=9')).catch(() => {}); // 站卡上的經文（很小，先載）
     function saveSelf() {
       if (document.prerendering || !snap() || navigating || visual || gesture || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('clc-site-entering')) return;
       snap().save(currentSite());
@@ -614,7 +617,7 @@
             new URLSearchParams(location.search).has('sleep') ||
             window.top !== window || !matchMedia('(pointer:coarse)').matches || !['dx','lf'].includes(entry.key)) return;
         try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
-        const u = new URL('/sites/', location.href);
+        const u = new URL(CP.r('/sites/'), location.href);
         u.searchParams.set('site', ['dx', 'ya', 'sr'][currentSite()]);
         if (entry.key === 'lf') u.searchParams.set('lfhome', entryURL.href);
         location.replace(u.href);
@@ -691,7 +694,7 @@
       const r = await withStore('readonly', st => st.getAllKeys());
       return !!(r && Array.isArray(r.result) && r.result.some(k => String(k).indexOf(AUTH_PREFIX) === 0));
     }
-    const onLF = () => /^\/lf(\/|$)/.test(location.pathname);
+    const onLF = () => /^\/lf(\/|$)/.test(vpath());
     function goSleep() {
       if (entry.key === 'lf') {
         if (onLF() && typeof window.lfSleep === 'function') {
@@ -702,7 +705,7 @@
         return location.assign(homeURL);
       }
       try { sessionStorage.removeItem('clc_dx04_welcome_seen_v1'); } catch (_) {}
-      location.replace('/?sleep=1'); // 休眠保留登入，但必須跳過軌道快取、停在 Welcome
+      location.replace(CP.r('/?sleep=1')); // 休眠保留登入，但必須跳過軌道快取、停在 Welcome
     }
     function check(onLoad, interacting) {
       if (checking) return checking;

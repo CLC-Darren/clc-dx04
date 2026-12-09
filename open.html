@@ -111,7 +111,7 @@
       function checkEmbed(url) {
         if (embedChecked) return;
         embedChecked = true;
-        fetch('/api/site-info?url=' + encodeURIComponent(url)).then(r => r.json()).then(info => {
+        fetch((window.CLCPath ? window.CLCPath.r('/api/site-info?url=') : '/api/site-info?url=') + encodeURIComponent(url)).then(r => r.json()).then(info => {
           if (info && info.embeddable === false) location.replace(url);
         }).catch(() => {});
       }

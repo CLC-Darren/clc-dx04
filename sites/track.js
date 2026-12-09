@@ -1,6 +1,7 @@
 // 換站軌道（說明在 sites/index.html）
 (function () {
-  var SITES = ['dx', 'ya', 'sr'], HOMES = ['/', '/ya/', '/sr/'];
+  var SITES = ['dx', 'ya', 'sr'], HOMES = ['/', '/ya/', '/sr/']; // 虛擬路徑（LF 網域掛在 /dx/ 時由 CLCPath 換算）
+  var CP = window.CLCPath || { v: function (p) { return p; }, r: function (p) { return p; } };
   var track = document.getElementById('clcTrack'), ptr = document.getElementById('ptr');
   var q = new URLSearchParams(location.search), cur = Math.max(0, SITES.indexOf(q.get('site') || 'dx'));
   var lfhome = q.get('lfhome') || '';
@@ -57,7 +58,7 @@
     exiting = true; track.style.visibility = 'hidden'; track.classList.remove('on');
     // sleep 禁止快取及自動 promote；有效登入保留，必須由人點 Welcome 才再嘗試。
     try { sessionStorage.removeItem('clc_dx04_welcome_seen_v1'); } catch (_) {}
-    location.replace('/?sleep=1&trackRecovery=1'); return true;
+    location.replace(CP.r('/?sleep=1&trackRecovery=1')); return true;
   }
   function recoverAuth() {
     if (exiting || window.CLCVault?.entry !== 'dx' || !window.CLCVault.entrySession) return false;
@@ -88,7 +89,7 @@
     if (exiting) return;
     exiting = true; track.style.visibility = 'hidden'; track.classList.remove('on');
     if (window.CLCSSO) window.CLCSSO.returnToLogin();
-    else location.replace('/?welcome=1');
+    else location.replace(CP.r('/?welcome=1'));
   }
   if (dxEntryLost()) { exitTrack(); return; }
   var verse = window.clcVerseWait ? Math.floor(Math.random() * (window.clcVerseWait.count || 1)) : -1;
@@ -96,8 +97,9 @@
   function homeIndex(href, base) {
     try {
       var u = new URL(href, base || location.href);
-      if (u.origin !== location.origin || !isHome(u.pathname)) return -1;
-      return /^\/ya\//.test(u.pathname) ? 1 : /^\/sr\//.test(u.pathname) ? 2 : 0;
+      var vp = CP.v(u.pathname);
+      if (u.origin !== location.origin || !isHome(vp)) return -1;
+      return /^\/ya\//.test(vp) ? 1 : /^\/sr\//.test(vp) ? 2 : 0;
     } catch (_) { return -1; }
   }
   // Refresh restores a same-station page only after the station and entry have independently confirmed access.
@@ -105,9 +107,9 @@
   function pageForSite(href, i) {
     if (!href) return '';
     try {
-      var u = new URL(href, location.href), p = u.pathname;
+      var u = new URL(href, location.href), p = u.pathname, vp = CP.v(p);
       if (u.origin !== location.origin || u.username || u.password || homeIndex(u.href) >= 0) return '';
-      if (i === 0 ? /^\/(?:lf|ya|sr|sites|api|__)(?:\/|$)/i.test(p) : !p.startsWith(HOMES[i])) return '';
+      if (i === 0 ? /^\/(?:lf|ya|sr|sites|api|__)(?:\/|$)/i.test(vp) : !vp.startsWith(HOMES[i])) return '';
       return p + u.search + u.hash;
     } catch (_) { return ''; }
   }
@@ -122,7 +124,7 @@
     } else if (!force) return;
     try { if (window.parent !== window && parent.lfShellSyncUrl) parent.lfShellSyncUrl(); } catch (_) {}
   }
-  function urlFor(i) { var u = new URL(HOMES[i], location.href); if (lfhome) u.searchParams.set('lfhome', lfhome); return u.href; }
+  function urlFor(i) { var u = new URL(CP.r(HOMES[i]), location.href); if (lfhome) u.searchParams.set('lfhome', lfhome); return u.href; }
   var slots = SITES.map(function (k, i) { var s = document.createElement('div'); s.className = 'slot'; s.dataset.site = k; track.appendChild(s); return s; });
   function frameOf(i) { return slots[i].querySelector('iframe'); }
   function load(i) {

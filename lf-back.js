@@ -4,7 +4,8 @@
   var script = document.currentScript;
   var configuredHome = script && script.getAttribute('data-home');
   var configuredKey = script && script.getAttribute('data-key');
-  if (window.top !== window || (!configuredHome && /^\/lf(\/|$)/.test(location.pathname))) return;
+  var CP = window.CLCPath || { v: function (p) { return p; }, r: function (p) { return p; } }; // LF 網域掛載：虛擬路徑
+  if (window.top !== window || (!configuredHome && /^\/lf(\/|$)/.test(CP.v(location.pathname)))) return;
   var home = configuredHome || window.CLCSSO?.entryHome || '';
   if (!home) {
     // DX 也有只載入 Home 的頁面。用同一個入口網址，並支援舊分頁的紀錄。
@@ -12,7 +13,7 @@
     function lfHome(value) {
       try {
         var target = new URL(value);
-        if (target.origin === u.origin && /^\/lf(?:\/(?:index(?:\.html)?)?)?$/.test(target.pathname)) return target.origin + '/lf/';
+        if (target.origin === u.origin && /^\/lf(?:\/(?:index(?:\.html)?)?)?$/.test(CP.v(target.pathname))) return target.origin + CP.r('/lf/');
         if (target.origin === 'https://linfamily.pages.dev' && /^\/(?:index(?:\.html)?)?$/.test(target.pathname)) return target.origin + '/';
       } catch (_) {}
       return '';
@@ -20,7 +21,7 @@
     home = lfHome(u.searchParams.get('lfhome'));
     if (!home) try {
       home = lfHome(sessionStorage.getItem('lfHome')) ||
-        (sessionStorage.getItem('clc_entry_site') === 'lf' ? u.origin + '/lf/' : '');
+        (sessionStorage.getItem('clc_entry_site') === 'lf' ? u.origin + CP.r('/lf/') : '');
     } catch (_) {}
   }
   if (!configuredHome && home) {

@@ -171,10 +171,12 @@
     return select;
   }
 
+  // LF 網域掛載（/dx/）：DX／YA／SR 原網址換成同一入口的掛載網址，路徑用虛擬路徑判斷（shared/auth/vault.v1.js 的 CLCPath）
+  const CP = window.CLCPath || { mount:'', v:p => p, local:h => h };
   function webURL(value) {
     if (!value || value === '#') return null;
     try {
-      const url = new URL(value,location.href);
+      const url = new URL(CP.local(value),location.href);
       return ['https:','http:'].includes(url.protocol) && !url.username && !url.password ? url : null;
     } catch (_) { return null; }
   }
@@ -188,9 +190,15 @@
 
   function otherSitePage(url) {
     const lf = p => /^\/lf(?:\/|$)/.test(p);
-    return location.hostname === 'clc-dx04.pages.dev' && lf(url.pathname) && !lf(location.pathname);
+    return (location.hostname === 'clc-dx04.pages.dev' || !!CP.mount) && url.origin === location.origin && lf(CP.v(url.pathname)) && !lf(CP.v(location.pathname));
   }
 
+  // DX 自己有 Header 的頁都在根目錄（首頁、admin-users、open、app）；資料夾裡的頁是獨立 App。只在 DX 站（不含 /lf、/ya、/sr、/sites）判斷。
+  function dxFolderApp(url) {
+    if (!/(?:^|\.)clc-dx04\.pages\.dev$/.test(location.hostname) && !CP.mount) return false; // 含 DX 預覽網址
+    if (url.origin !== location.origin || /^\/(?:lf|ya|sr|sites)(?:\/|$)/.test(CP.v(location.pathname))) return false;
+    return /^\/(?!(?:lf|ya|sr|sites|api|shared)\/)[^/]+\//.test(CP.v(url.pathname));
+  }
   function resolveLink(entry, href, fallback, inside) {
     const url = webURL(href);
     if (!url) return fallback;
@@ -198,14 +206,16 @@
     if (entry.openMode !== 'inside') return fallback;
     if (inside) return inside(url.href);
     // 同網域但屬於別站、沒有本站 Header 的頁面（例如 DX 網域下的 /lf/QT/、/lf/sg-discussion/）也開在 Header 底下。
-    if (url.origin === location.origin && !otherSitePage(url)) return { href:url.href,newTab:false };
+    // DX 資料夾裡的獨立 App（例：/events/christmas-2026/）也沒有 DX Header，同樣開在 Header 底下（2026-12-06 Darren 回報）。
+    if (url.origin === location.origin && !otherSitePage(url) && !dxFolderApp(url)) return { href:url.href,newTab:false };
     return { href:url.href,newTab:false,embed:true };
   }
 
   let openFrame;
   const useHeaderMenu = location.origin === 'https://clc-ya-portal.pages.dev' ||
     location.origin === 'https://clc-sr-portal.pages.dev' ||
-    (location.origin === 'https://clc-dx04.pages.dev' && /^\/(?:ya|sr)(?:\/|$)/.test(location.pathname));
+    (location.origin === 'https://clc-dx04.pages.dev' && /^\/(?:ya|sr)(?:\/|$)/.test(location.pathname)) ||
+    (!!(window.CLCPath && window.CLCPath.mount) && /^\/(?:ya|sr)(?:\/|$)/.test(window.CLCPath.v(location.pathname)));
   function showInHeader(destination, trigger) {
     const header = document.getElementById('clc-header');
     if (!header || !header.getBoundingClientRect().height) return false;

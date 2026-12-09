@@ -50,6 +50,8 @@ window.CLC_SITES = [
   { key: 'ya', label: 'CLC YA', url: 'https://clc-dx04.pages.dev/ya/' },
   { key: 'sr', label: 'CLC SR', url: 'https://clc-dx04.pages.dev/sr/' }
 ];
+// LF 網域掛載（linfamily.pages.dev/dx/）：留在同一個 LF 入口，不跳到 DX 網域（shared/auth/vault.v1.js 的 CLCPath）
+if (window.CLCPath && window.CLCPath.mount) window.CLC_SITES.forEach(s => { s.url = s.url.replace('https://clc-dx04.pages.dev', window.CLCPath.mount); });
 
 // 將文字放進 innerHTML 前先跳脫。
 window.clcEscapeHtml = function(value) {
@@ -175,7 +177,7 @@ function renderHeaderComponent() {
           <div id="adminDropdown" class="hidden absolute right-0 bg-white dark:bg-[#161924] shadow-2xl border border-slate-200 dark:border-white/10 z-50 text-left">
             <div id="adminEmailDisplay" class="font-bold text-slate-400 border-b border-slate-100 dark:border-white/5 truncate">管理員已登入</div>
             <button type="button" onclick="toggleTheme()" class="w-full text-left font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition"><span class="clc-ic-sun">☀️ 切換淺色</span><span class="clc-ic-moon">🌙 切換深色</span></button>
-            <a href="/admin-users" class="block font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">⚙️ 全站設定</a>
+            <a href="${window.CLCPath ? window.CLCPath.r('/admin-users') : '/admin-users'}" class="block font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 transition">⚙️ 全站設定</a>
             <div class="border-t border-slate-100 dark:border-white/5"></div>
             <button onclick="handleAdminLogout()" class="w-full text-left text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 font-bold transition">🚪 登出管理員</button>
           </div>
@@ -568,7 +570,10 @@ document.addEventListener('DOMContentLoaded', renderHeaderComponent);
   const DX_HOST = 'clc-dx04.pages.dev';
   function originalUrl(href) {
     if (window.CLCShareURL) return window.CLCShareURL.resolve(href, location.href);
-    const u = new URL(href, location.href);
+    let u = new URL(href, location.href);
+    // LF 網域掛載（/dx/…）的頁面換成 DX 原網址再判斷（分享原生網址）
+    const CP = window.CLCPath;
+    if (CP && CP.mount && u.origin === location.origin && (u.pathname === CP.mount || u.pathname.indexOf(CP.mount + '/') === 0)) u = new URL('https://' + DX_HOST + CP.v(u.pathname) + u.search + u.hash);
     // A wrapper without the resolver is not a valid share destination.
     if ((u.origin === 'https://clc-dx04.pages.dev' || u.origin === ORIGINAL_HOSTS.lf) &&
         ((/^\/(?:lf\/?)?(?:index(?:\.html)?)?$/.test(u.pathname) && u.searchParams.has('app')) ||
