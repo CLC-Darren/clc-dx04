@@ -4,7 +4,7 @@ const path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const root=path.resolve(__dirname,'../..');
 // Cloudflare reported this actual truncated alias in PR #118.
-const alias='integration-offline-entry-20';
+const alias='integration-offline-release';
 const host=alias+'.clc-dx04.pages.dev';
 const upstream=alias+'.clc-sr-portal.pages.dev';
 const prefix='/sr';

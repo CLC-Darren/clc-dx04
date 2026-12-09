@@ -22,7 +22,7 @@ const SITES = {
 // 搬遷預覽使用明確同名分支；正式與其他 preview 不改既有上游。
 function siteUpstream(key, hostname) {
   const base = SITES[key];
-  const alias = /^(lf-mount|integration-platform-migration-20261209|integration-offline-entry-20261209|integration-offline-entry-20)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
+  const alias = /^(lf-mount|integration-platform-migration-20261209|integration-offline-entry-20261209|integration-offline-entry-20|integration-offline-release)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
   return alias && base ? 'https://' + alias[1] + '.' + new URL(base).hostname : base;
 }
 
@@ -50,7 +50,7 @@ function rewriteLocation(location, upstreamUrl, prefix, ownOrigin) {
 const APP_PROXIES = { hymn: 'https://hymn-system.pages.dev' };
 async function proxyApp(request, key, url) {
   // Only this coordinated offline preview points to the separately deployed Hymn pilot.
-  const previewHymn = key === 'hymn' && url.hostname === 'integration-offline-entry-20.clc-dx04.pages.dev';
+  const previewHymn = key === 'hymn' && ['integration-offline-entry-20.clc-dx04.pages.dev','integration-offline-release.clc-dx04.pages.dev'].includes(url.hostname);
   const upstreamBase = previewHymn ? 'https://pilot-offline-shared-2026120.hymn-system.pages.dev' : APP_PROXIES[key], prefix = '/' + key;
   const upstreamUrl = upstreamBase + (url.pathname.slice(prefix.length) || '/') + url.search;
   const headers = new Headers(request.headers);
