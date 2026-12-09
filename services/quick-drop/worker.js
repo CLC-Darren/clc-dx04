@@ -2,6 +2,10 @@
 const LIMIT=5_000_000_000, MAX=2_000_000_000, PART=8*1024*1024, TTL=30*86400000, UPLOAD_TTL=7*86400000;
 // Existing completed records were written with a 7-day expiry; extend them without changing upload reservations.
 const expiry=f=>f.expires+(f.done&&f.retentionDays!==30?23*86400000:0);
+const alive=(f,now=Date.now())=>f.keep===true||expiry(f)>now;
+const used=rows=>rows.reduce((sum,f)=>sum+f.size+(f.thumbSize||0),0);
+const THUMB_MAX=64*1024;
+const thumbKey=id=>'thumb/'+id;
 const SUPER=new Set(['darren710404@gmail.com','darren.lin@twclc.org']);
 const origins=new Set(['https://linfamily.pages.dev','https://clc-dx04.pages.dev']);
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
@@ -74,12 +78,12 @@ export class QuickDropQuota{
  async sweep(){
   const rows=await this.ctx.storage.list({prefix:'f:'});
   for(const [k,f] of rows){
-   if(Date.now()<expiry(f))continue;
+   if(alive(f))continue;
    // Never release reserved capacity before bytes are removed.
    if(f.uploadId&&!f.done){try{await this.env.FILES.resumeMultipartUpload(f.id,f.uploadId).abort();}catch(e){if(!/not found|does not exist|10024/i.test(String(e)))continue;}}
-   await this.env.FILES.delete(f.id);await this.ctx.storage.delete(k);
+   await this.env.FILES.delete(f.id);if(f.thumbSize)await this.env.FILES.delete(thumbKey(f.id));await this.ctx.storage.delete(k);
   }
-  for(const [k,m] of await this.ctx.storage.list({prefix:'m:'}))if(m.expires<=Date.now())await this.ctx.storage.delete(k);
+  for(const [k,m] of await this.ctx.storage.list({prefix:'m:'}))if(!alive(m))await this.ctx.storage.delete(k);
   for(const [k,t] of await this.ctx.storage.list({prefix:'t:'}))if(t.expires<Date.now())await this.ctx.storage.delete(k);
  }
  async handle(req){
@@ -87,7 +91,7 @@ export class QuickDropQuota{
   const store=this.ctx.storage, bucket=this.env.FILES;
   if(op==='download'&&req.method==='GET'){
    const t=await store.get('t:'+id);if(!t||t.expires<Date.now())return fail('連結已過期',404);
-   const f=await store.get('f:'+t.id);if(!f?.done||expiry(f)<=Date.now())return fail('檔案已過期',404);
+   const f=await store.get('f:'+t.id);if(!f?.done||!alive(f))return fail('檔案已過期',404);
    const o=await bucket.get(f.id);if(!o)return fail('檔案不存在',404);
    return new Response(o.body,{headers:{'Content-Type':'application/octet-stream','Content-Length':String(o.size),'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(f.name),'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   }
@@ -95,10 +99,10 @@ export class QuickDropQuota{
   if(!await store.getAlarm())await store.setAlarm(Date.now()+3600000);
   if(op==='list'&&req.method==='GET'){
    const rows=[...(await store.list({prefix:'f:'})).values()];
-   return json({limit:LIMIT,used:rows.reduce((s,f)=>s+f.size,0),write,files:rows.filter(f=>f.done&&expiry(f)>Date.now()).map(f=>({id:f.id,name:f.name,size:f.size,expires:expiry(f)}))});
+   return json({limit:LIMIT,used:used(rows),write,files:rows.filter(f=>f.done&&alive(f)).map(f=>({id:f.id,name:f.name,size:f.size,expires:f.keep?null:expiry(f),keep:!!f.keep,keptAt:f.keptAt||0,thumb:!!f.thumbSize}))});
   }
   if(op==='notes'&&req.method==='GET'){
-   const notes=[...(await store.list({prefix:'m:'})).values()].filter(m=>m.expires>Date.now()).sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));
+   const notes=[...(await store.list({prefix:'m:'})).values()].filter(m=>alive(m)).sort((a,b)=>Number(!!b.keep)-Number(!!a.keep)||(a.keep&&b.keep?(b.keptAt||0)-(a.keptAt||0):a.created-b.created)||a.id.localeCompare(b.id)).map(m=>({...m,keep:!!m.keep,expires:m.keep?null:m.expires}));
    return json({write,notes});
   }
   if(op==='notes'&&req.method==='POST'&&!id){
@@ -112,9 +116,37 @@ export class QuickDropQuota{
    const created=Date.now(),id=crypto.randomUUID(),note={id,text,created,expires:created+TTL};
    await store.put('m:'+id,note);return json({note},201);
   }
+  if((op==='keep-file'||op==='keep-note')&&req.method==='PUT'&&id){
+   if(!write)return fail('唯讀權限',403);
+   if(!['0','1'].includes(n))return fail('保留設定錯誤');
+   const k=(op==='keep-file'?'f:':'m:')+id, item=await store.get(k);
+   if(!item||(op==='keep-file'&&!item.done)||!alive(item))return fail('資料不存在或已過期',404);
+   const keep=n==='1';
+   if(!!item.keep!==keep){item.keep=keep;if(keep)item.keptAt=Date.now();else{delete item.keptAt;item.expires=Date.now()+TTL;if(op==='keep-file')item.retentionDays=30;}await store.put(k,item);}
+   return json({ok:true,keep});
+  }
+  if(op==='thumb'&&id&&req.method==='GET'){
+   const f=await store.get('f:'+id);if(!f?.done||!alive(f)||!f.thumbSize)return fail('縮圖不存在',404);
+   const o=await bucket.get(thumbKey(id));if(!o)return fail('縮圖不存在',404);
+   return new Response(o.body,{headers:{'Content-Type':'image/webp','Content-Length':String(o.size),'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}});
+  }
+  if(op==='thumb'&&id&&req.method==='PUT'){
+   if(!write)return fail('唯讀權限',403);
+   const f=await store.get('f:'+id);if(!f?.done||!alive(f))return fail('檔案不存在',404);
+   if(f.thumbSize)return json({ok:true,thumb:true});
+   if(!/\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(f.name))return fail('不支援的圖片格式');
+   const reader=req.body?.getReader();if(!reader)return fail('缺少縮圖');
+   const chunks=[];let size=0;
+   for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>THUMB_MAX){await reader.cancel();return fail('縮圖超過上限',413);}chunks.push(value);}
+   const bytes=new Uint8Array(await new Blob(chunks).arrayBuffer());
+   if(size<16||String.fromCharCode(...bytes.slice(0,4))!=='RIFF'||String.fromCharCode(...bytes.slice(8,12))!=='WEBP')return fail('縮圖格式錯誤');
+   if(used([...(await store.list({prefix:'f:'})).values()])+size>LIMIT)return fail('容量不足',409);
+   await bucket.put(thumbKey(id),bytes,{httpMetadata:{contentType:'image/webp'}});f.thumbSize=size;await store.put('f:'+id,f);
+   return json({ok:true,thumb:true});
+  }
   if(op==='notes'&&req.method==='DELETE'){
    if(!write)return fail('唯讀權限',403);
-   if(!id){let count=0;for(const [k] of await store.list({prefix:'m:'})){await store.delete(k);count++;}return json({ok:true,count});}
+   if(!id){let count=0;for(const [k,m] of await store.list({prefix:'m:'})){if(m.keep)continue;await store.delete(k);count++;}return json({ok:true,count});}
    if(!await store.get('m:'+id))return fail('留言不存在',404);
    await store.delete('m:'+id);return json({ok:true});
   }
@@ -122,11 +154,11 @@ export class QuickDropQuota{
    if(!write)return fail('唯讀權限',403);
    let count=0;
    // Do not interrupt a different device's in-progress upload.
-   for(const [k,f] of await store.list({prefix:'f:'})){if(!f.done)continue;await bucket.delete(f.id);await store.delete(k);count++;}
+   for(const [k,f] of await store.list({prefix:'f:'})){if(!f.done||f.keep)continue;await bucket.delete(f.id);if(f.thumbSize)await bucket.delete(thumbKey(f.id));await store.delete(k);count++;}
    return json({ok:true,count});
   }
   if(op==='ticket'&&req.method==='POST'){
-   const f=await store.get('f:'+id);if(!f?.done||expiry(f)<=Date.now())return fail('檔案不存在',404);
+   const f=await store.get('f:'+id);if(!f?.done||!alive(f))return fail('檔案不存在',404);
    const t=crypto.randomUUID();await store.put('t:'+t,{id,expires:Date.now()+120000});return json({ticket:t});
   }
   if(!write)return fail('唯讀權限',403);
@@ -135,7 +167,7 @@ export class QuickDropQuota{
    const {name,size}=await req.json();
    if(typeof name!=='string'||!name.trim()||name.length>240||!Number.isSafeInteger(size)||size<1||size>MAX)return fail('單檔上限 2 GB，檔名最多 240 字');
    const rows=[...(await store.list({prefix:'f:'})).values()];
-   if(rows.length>=500||rows.reduce((s,f)=>s+f.size,0)+size>LIMIT)return fail('容量不足',409);
+   if(rows.length>=500||used(rows)+size>LIMIT)return fail('容量不足',409);
    const id=crypto.randomUUID(), f={id,name,size,uid,expires:Date.now()+UPLOAD_TTL,parts:[],done:false};
    await store.put('f:'+id,f);
    const up=await bucket.createMultipartUpload(id);f.uploadId=up.uploadId;await store.put('f:'+id,f);return json({id,partSize:PART});
@@ -145,7 +177,7 @@ export class QuickDropQuota{
   if(op==='delete'&&req.method==='DELETE'){
    if(!f.done&&f.uid!==uid)return fail('權限不足',403);
    if(!f.done&&f.uploadId){try{await bucket.resumeMultipartUpload(id,f.uploadId).abort();}catch(e){if(!/not found|does not exist|10024/i.test(String(e)))throw e;}}
-   await bucket.delete(id);await store.delete('f:'+id);return json({ok:true});
+   await bucket.delete(id);if(f.thumbSize)await bucket.delete(thumbKey(id));await store.delete('f:'+id);return json({ok:true});
   }
   if(f.uid!==uid||f.done||!f.uploadId||f.expires<Date.now())return fail('上傳已失效',403);
   const up=bucket.resumeMultipartUpload(id,f.uploadId);
