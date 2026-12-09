@@ -15,3 +15,4 @@ jobs:
       - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
       - run: node shared/desktop/test/layout-per-width.test.js
       - run: node shared/desktop/test/visual-regression.test.js
+      - run: node shared/desktop/test/scroll-chain.test.js

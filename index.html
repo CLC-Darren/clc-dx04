@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/shared/desktop/desk-cards.v1.css?v=2">
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=1">
   <script src="/shared/desktop/desktop.v1.js?v=38"></script>
+  <script src="/shared/desktop/scroll-chain.v1.js?v=1" defer></script>
   <script src="/shared/desktop/app-entries.v1.js?v=11"></script>
   <script src="/shared/desktop/app-cabinet.v1.js?v=3"></script>
   <script src="/shared/platform/platform-ui.v1.js?v=1" data-platform-site="dx"></script>
@@ -20,7 +21,7 @@
   <link rel="stylesheet" href="/shared/desktop/dashboard-todos.v1.css?v=1">
   <script src="/shared/desktop/dashboard-todos.v1.js?v=20261209-entry2"></script>
   <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
-  <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=8"></script>
+  <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=9"></script>
   <script src="/shared/upload/clc-icon-upload.v1.js?v=1"></script>
   <script src="/shared/dialog/dialog-keyboard.v1.js?v=2"></script><!-- 對話框避開鍵盤（平板） -->
   <meta charset="UTF-8">
@@ -1323,7 +1324,7 @@
             items: merged,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
             updatedBy: String(window.currentAdminEmail || '')
-          });
+          }, { merge:true });
           return merged;
         });
         apps = items.filter(inArea);
@@ -1503,18 +1504,49 @@
         }
       });
 
+      // One-time arcade cabinet publication; only the authorized administrator can write.
+      const ARCADE_APPS = [
+        {id:'pac-man',name:'Pac-Man 小精靈',url:'/lf/games/pac-man/',icon:'/lf/games/pac-man/icon.svg',homeVisible:false,embeddable:true},
+        {id:'brick-breaker',name:'Brick Breaker 打磚塊',url:'/lf/games/brick-breaker/',icon:'/lf/games/brick-breaker/icon.svg',homeVisible:false,embeddable:true}
+      ];
+      let arcadeSeedBusy=false, arcadeSeedState=null;
+      const arcadeKey = url => String(url || '').replace(/^https?:\/\/[^/]+/i,'').replace(/^\/lf\//,'/').replace(/\/?(?:index\.html)?(?:[?#].*)?$/,'/');
+      function seedArcadeApps() {
+        if (!isAdmin() || arcadeSeedBusy || !arcadeSeedState || ARCADE_APPS.every(a=>arcadeSeedState.includes(a.id))) return;
+        arcadeSeedBusy=true;
+        const ref=window.db.collection('dx04_settings').doc('apps');
+        window.db.runTransaction(async tx=>{
+          const snap=await tx.get(ref), d=snap.exists?snap.data():{};
+          const saved=Array.isArray(d.items)?d.items:DEFAULT_APPS;
+          const seeded=new Set(Array.isArray(d.arcadeSeeded)?d.arcadeSeeded:[]);
+          const next=saved.slice();
+          let changed=false;
+          for(const item of ARCADE_APPS){
+            if(seeded.has(item.id))continue;
+            if(!next.some(a=>a&& (a.id===item.id||arcadeKey(a.url)===arcadeKey(item.url)))){
+              if(next.length>=MAX_APPS)continue;
+              next.push({...item});
+            }
+            seeded.add(item.id);changed=true;
+          }
+          if(changed)tx.set(ref,{items:next,arcadeSeeded:[...seeded],updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:String(window.currentAdminEmail||'')},{merge:true});
+        }).catch(err=>console.warn('Arcade cabinet publication failed',err)).finally(()=>{arcadeSeedBusy=false});
+      }
       // ---------- 讀取 ----------
       render();
       checkEmbeds();
       window.addEventListener('clc-admin-changed', render);
+      window.addEventListener('clc-admin-changed', seedArcadeApps);
       // App list refresh after the existing auth gate; keep the rendered desktop interactive.
       const finish = () => {};
       try {
         window.db.collection('dx04_settings').doc('apps').onSnapshot(snap => {
           finish?.();
           const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : DEFAULT_APPS;
+          arcadeSeedState=Array.isArray(snap.data()?.arcadeSeeded)?snap.data().arcadeSeeded:[];
           const valid = items.filter(validItem);
           apps = valid.filter(inArea);
+          seedArcadeApps();
           try { localStorage.setItem(CACHE_KEY, JSON.stringify(valid)); } catch (_) {}
           render();
           checkEmbeds();
