@@ -1,10 +1,10 @@
 name: Testing Engine v1
 on:
   pull_request:
-    paths: ['testing-engine/**', 'sites/track.js', 'shared/auth/vault.v1.js', 'shared/platform/**', 'shared/header/menu-dismiss.v1.js', 'tests/assist/**', 'tests/platform/**', '.github/workflows/testing-engine.yml']
+    paths: ['testing-engine/**', 'sites/track.js', 'shared/auth/vault.v1.js', 'shared/platform/**', 'shared/header/menu-dismiss.v1.js', 'tests/assist/**', 'shared/widgets/quick-drop/**', 'shared/dialog/confirm.v1.js', 'services/quick-drop/**', 'tests/platform/**', '.github/workflows/testing-engine.yml']
   push:
     branches: [main]
-    paths: ['testing-engine/**', 'sites/track.js', 'shared/auth/vault.v1.js', 'shared/platform/**', 'shared/header/menu-dismiss.v1.js', 'tests/assist/**', 'tests/platform/**', '.github/workflows/testing-engine.yml']
+    paths: ['testing-engine/**', 'sites/track.js', 'shared/auth/vault.v1.js', 'shared/platform/**', 'shared/header/menu-dismiss.v1.js', 'tests/assist/**', 'shared/widgets/quick-drop/**', 'shared/dialog/confirm.v1.js', 'services/quick-drop/**', 'tests/platform/**', '.github/workflows/testing-engine.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -48,6 +48,9 @@ jobs:
       - name: Run browser fixtures
         run: |
           node testing-engine/runner.mjs browser L3
+      - name: Diagnose Quick Drop isolated fixture on failure
+        if: failure()
+        run: node tests/assist/quick-drop.browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -54,3 +54,38 @@ test('Quick Drop messages and 30-day legacy file retention, clear all, write per
  assert.equal((await call('notes/'+note.id,'DELETE')).status,200);
  assert.equal((await call('notes','DELETE')).status,200);assert.equal((await (await call('notes')).json()).notes.length,0);
 });
+
+test('Keep protects files and notes across expiry, bulk clear and ticket; unkeep restarts retention',async()=>{
+ const data=new Map(), objects=new Map(), removed=[];let alarm;
+ const storage={get:async k=>data.get(k),put:async(k,v)=>data.set(k,v),delete:async k=>data.delete(k),list:async({prefix})=>new Map([...data].filter(([k])=>k.startsWith(prefix))),getAlarm:async()=>alarm,setAlarm:async n=>{alarm=n;}};
+ const bucket={put:async(k,b)=>objects.set(k,b),delete:async k=>{removed.push(k);objects.delete(k);},get:async k=>objects.has(k)?{body:objects.get(k),size:objects.get(k).byteLength}:null};
+ const q=new QuickDropQuota({storage},{FILES:bucket});
+ const call=(path,method='GET',write=true,body,uid='lf:test')=>q.fetch(new Request('https://test/'+path,{method,headers:{...(uid?{'X-QD-UID':uid}:{}),'X-QD-Write':String(write)},...(body===undefined?{}:{body:body instanceof Uint8Array?body:JSON.stringify(body)})}));
+ const future=Date.now()+86400000;data.set('f:photo',{id:'photo',name:'photo.jpg',size:100,done:true,retentionDays:30,expires:future});data.set('f:other',{id:'other',name:'other.pdf',size:20,done:true,retentionDays:30,expires:future});
+ objects.set('photo',new Uint8Array(100));objects.set('other',new Uint8Array(20));
+ const note=(await (await call('notes','POST',true,{text:'keep me'})).json()).note;
+ assert.equal((await call('keep-file/photo/1','PUT',false)).status,403);
+ assert.equal((await call('keep-note/'+note.id+'/1','PUT',false)).status,403);
+ assert.equal((await call('keep-file/photo/1','PUT')).status,200);
+ assert.equal((await call('keep-note/'+note.id+'/1','PUT')).status,200);
+ const thumb=new Uint8Array([82,73,70,70,8,0,0,0,87,69,66,80,86,80,56,32]);
+ assert.equal((await call('thumb/photo','PUT',false,thumb)).status,403);
+ assert.equal((await call('thumb/photo','PUT',true,new Uint8Array(20))).status,400);
+ assert.equal((await call('thumb/photo','PUT',true,new Uint8Array(65537))).status,413);
+ assert.equal((await call('thumb/photo','PUT',true,thumb)).status,200);
+ assert.equal((await call('thumb/other','PUT',true,thumb)).status,400);
+ assert.equal((await call('thumb/photo','GET',false,undefined,'')).status,401);
+ assert.equal((await call('thumb/photo','GET',false)).headers.get('Content-Type'),'image/webp');
+ assert.equal((await (await call('list')).json()).used,136);
+ data.get('f:photo').expires=0;data.get('m:'+note.id).expires=0;
+ await q.alarm();assert.ok(data.has('f:photo'));assert.ok(data.has('m:'+note.id));assert.ok(objects.has('thumb/photo'));
+ const list=await (await call('list','GET',false,undefined,'dx:test')).json();assert.equal(list.files.find(f=>f.id==='photo').keep,true);assert.equal(list.files.find(f=>f.id==='photo').expires,null);
+ assert.equal((await call('ticket/photo','POST',false)).status,200);
+ assert.equal((await (await call('clear','DELETE')).json()).count,1);
+ await call('notes','POST',true,{text:'temporary'});assert.equal((await (await call('notes','DELETE')).json()).count,1);
+ const notes=await (await call('notes')).json();assert.equal(notes.notes.length,1);assert.equal(notes.notes[0].keep,true);
+ assert.equal((await call('keep-file/photo/0','PUT')).status,200);assert.ok(data.get('f:photo').expires>=Date.now()+29*86400000);
+ assert.equal((await call('keep-note/'+note.id+'/0','PUT')).status,200);assert.ok(data.get('m:'+note.id).expires>=Date.now()+29*86400000);
+ assert.equal((await call('delete/photo','DELETE')).status,200);assert.equal(objects.has('thumb/photo'),false);assert.equal((await call('thumb/photo')).status,404);
+ assert.equal((await call('notes/'+note.id,'DELETE')).status,200);
+});
