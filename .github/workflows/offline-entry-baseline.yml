@@ -1,0 +1,18 @@
+name: Baseline assistant regression
+on:
+  push:
+    branches: ['test/offline-entry-baseline-20261209']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/offline-pw" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/offline-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - run: LF_DIR="$GITHUB_WORKSPACE/tests/assist/fixtures/lf" NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/regression.js
