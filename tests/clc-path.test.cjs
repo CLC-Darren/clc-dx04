@@ -22,3 +22,29 @@ test('local maps native origins into LF mount',()=>{
   const D=run('clc-dx04.pages.dev');
   assert.equal(D.local('https://clc-ya-portal.pages.dev/x'),'https://clc-ya-portal.pages.dev/x');
 });
+
+
+test('preview station proxy uses same branch only on explicit migration hosts', () => {
+  const src=fs.readFileSync(require('path').join(__dirname,'../_worker.js'),'utf8');
+  const block=src.slice(src.indexOf('const SITES ='),src.indexOf('function matchSite('));
+  const up=vm.runInNewContext(block+';siteUpstream',{URL});
+  assert.equal(up('ya','clc-dx04.pages.dev'),'https://clc-ya-portal.pages.dev');
+  assert.equal(up('sr','other.clc-dx04.pages.dev'),'https://clc-sr-portal.pages.dev');
+  assert.equal(up('lf','lf-mount.clc-dx04.pages.dev'),'https://lf-mount.linfamily.pages.dev');
+  assert.equal(up('sr','lf-mount.clc-dx04.pages.dev'),'https://lf-mount.clc-sr-portal.pages.dev');
+  assert.equal(up('ya','integration-platform-migration-20261209.clc-dx04.pages.dev'),'https://integration-platform-migration-20261209.clc-ya-portal.pages.dev');
+  assert.equal(up('lf','lf-mount.clc-dx04.pages.dev.evil.com'),'https://linfamily.pages.dev');
+});
+test('legacy LF proxy removes only native mount injection before adding old entry scripts', () => {
+  const src=fs.readFileSync(require('path').join(__dirname,'../_worker.js'),'utf8');
+  const block=src.slice(src.indexOf('function injectSso('),src.indexOf('// 從 LinFamily 點進來時顯示'));
+  const handlers=[];
+  class Rewriter {on(selector,handler){handlers.push([selector,handler]);return this;}transform(res){return res;}}
+  const fn=vm.runInNewContext(block+';injectSso',{HTMLRewriter:Rewriter,VAULT:'vault',TRACK_GO:'track',LF_BACK:'back'});
+  const res={status:200,headers:{get:()=> 'text/html'}};
+  fn(res,'lf',null);
+  assert.equal(handlers[0][0],'script[data-clc-lf-mount]');
+  let removed=false; handlers[0][1].element({remove(){removed=true;}}); assert.equal(removed,true);
+  assert.equal(handlers[1][0],'head');
+  handlers.length=0; fn(res,'sr',null); assert.equal(handlers.length,1); assert.equal(handlers[0][0],'head');
+});

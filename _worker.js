@@ -19,6 +19,13 @@ const SITES = {
   lf: 'https://linfamily.pages.dev' // LinFamily（不在左右滑切站裡）
 };
 
+// 搬遷預覽使用明確同名分支；正式與其他 preview 不改既有上游。
+function siteUpstream(key, hostname) {
+  const base = SITES[key];
+  const alias = /^(lf-mount|integration-platform-migration-20261209)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
+  return alias && base ? 'https://' + alias[1] + '.' + new URL(base).hostname : base;
+}
+
 function matchSite(pathname) {
   const m = pathname.match(/^\/([a-z0-9-]+)(\/.*)?$/i);
   if (!m) return null;
@@ -58,7 +65,7 @@ async function proxyApp(request, key, url) {
 }
 
 async function proxy(request, site, url, env) {
-  const upstreamBase = SITES[site.key];
+  const upstreamBase = siteUpstream(site.key, url.hostname);
   const upstreamUrl = upstreamBase + site.rest + url.search;
 
   const headers = new Headers(request.headers);
@@ -110,7 +117,11 @@ function injectSso(res, key, card) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
   const pre = TRACK_GO + (card ? '<script>window.CLC_DEFAULT_CARD=' + JSON.stringify({ site: key, img: card.img, bg: card.bg }).replace(/</g, '\\u003c') + '</script>' : '');
-  return new HTMLRewriter().on('head', {
+  const rw = new HTMLRewriter();
+  // 舊 DX /lf/ 仍相容：LF 正式根站已經插入原生掛載腳本時，移除該組後由 DX 插入原有相容腳本。
+  // 只移除 LF middleware 明確標記的注入，不觸碰原本頁面腳本或權限。
+  if (key === 'lf') rw.on('script[data-clc-lf-mount]', { element(el) { el.remove(); } });
+  return rw.on('head', {
     element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261209-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
