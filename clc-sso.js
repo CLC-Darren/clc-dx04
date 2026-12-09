@@ -305,7 +305,7 @@
     const stop = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
     evs.forEach(t => window.addEventListener(t, stop, { capture: true, passive: false }));
     let done, released = false;
-    (window.clcVerseWait ? Promise.resolve() : import(CP.r('/verse-wait.js?v=9'))).then(() => {
+    (window.clcVerseWait ? Promise.resolve() : import(CP.r('/verse-wait.js?v=20261209-entry2'))).then(() => {
       if (!released) done = window.clcVerseWait?.({ timeout: 0 });
     }).catch(() => {});
     return () => {
@@ -472,7 +472,7 @@
     // 新站進來時貼的是同一張，所以從滑動到進站畫面不換（2026-12-01 Henry 定案）。沒存過站卡時用底色＋經文。
     const snap = () => window.CLCSiteSnap;
     let verseIdx = -1;
-    if (!window.clcVerseWait) import(CP.r('/verse-wait.js?v=9')).catch(() => {}); // 站卡上的經文（很小，先載）
+    if (!window.clcVerseWait) import(CP.r('/verse-wait.js?v=20261209-entry2')).catch(() => {}); // 站卡上的經文（很小，先載）
     function saveSelf() {
       if (document.prerendering || !snap() || navigating || visual || gesture || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('clc-site-entering')) return;
       snap().save(currentSite());

@@ -22,7 +22,7 @@ const SITES = {
 // 搬遷預覽使用明確同名分支；正式與其他 preview 不改既有上游。
 function siteUpstream(key, hostname) {
   const base = SITES[key];
-  const alias = /^(lf-mount|integration-platform-migration-20261209)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
+  const alias = /^(lf-mount|integration-platform-migration-20261209|integration-offline-entry-20261209|integration-offline-entry-20)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
   return alias && base ? 'https://' + alias[1] + '.' + new URL(base).hostname : base;
 }
 
@@ -49,7 +49,9 @@ function rewriteLocation(location, upstreamUrl, prefix, ownOrigin) {
   分享、複製連結一律用原始網址 https://hymn-system.pages.dev/（shared/header/site-header.v1.js 的 ORIGINAL_HOSTS）。 */
 const APP_PROXIES = { hymn: 'https://hymn-system.pages.dev' };
 async function proxyApp(request, key, url) {
-  const upstreamBase = APP_PROXIES[key], prefix = '/' + key;
+  // Only this coordinated offline preview points to the separately deployed Hymn pilot.
+  const previewHymn = key === 'hymn' && url.hostname === 'integration-offline-entry-20.clc-dx04.pages.dev';
+  const upstreamBase = previewHymn ? 'https://pilot-offline-shared-2026120.hymn-system.pages.dev' : APP_PROXIES[key], prefix = '/' + key;
   const upstreamUrl = upstreamBase + (url.pathname.slice(prefix.length) || '/') + url.search;
   const headers = new Headers(request.headers);
   headers.delete('host');
@@ -58,7 +60,14 @@ async function proxyApp(request, key, url) {
   if (request.method !== 'GET' && request.method !== 'HEAD') init.body = request.body;
   const upstream = await fetch(upstreamUrl, init);
   const location = upstream.headers.get('location');
-  if (!location) return injectVault(upstream);
+  if (!location) {
+    // The explicitly public offline reader must remain self-contained; ordinary App pages retain Vault.
+    if (key === 'hymn' && request.method === 'GET' && url.pathname === prefix + '/offline/' && !url.search &&
+        upstream.status === 200 && upstream.headers.get('X-CLC-Offline-Public') === '1' &&
+        /^text\/html\b/i.test(upstream.headers.get('content-type') || '') &&
+        !upstream.headers.has('set-cookie') && !/\b(?:private|no-store)\b/i.test(upstream.headers.get('cache-control') || '')) return upstream;
+    return injectVault(upstream);
+  }
   const outHeaders = new Headers(upstream.headers);
   outHeaders.set('location', rewriteLocation(location, upstreamUrl, prefix, url.origin));
   return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: outHeaders });
@@ -97,6 +106,7 @@ async function proxy(request, site, url, env) {
 
   const location = upstream.headers.get('location');
   if (!location) {
+    if (site.rest === '/offline/' && upstream.headers.get('X-CLC-Offline-Public') === '1') return upstream;
     // YA、SR 首頁：把網站預設站卡寫進 HTML，第一次來的人第一個畫面也有站卡（2026-12-01 Henry 定案）
     const home = request.method === 'GET' && CARD_SITES.includes(site.key) && /^\/(index\.html)?$/.test(site.rest);
     const form = /Mobi|Android|iPhone|iPad/i.test(request.headers.get('user-agent') || '') ? 'phone' : 'desktop';
@@ -122,7 +132,7 @@ function injectSso(res, key, card) {
   // 只移除 LF middleware 明確標記的注入，不觸碰原本頁面腳本或權限。
   if (key === 'lf') rw.on('script[data-clc-lf-mount]', { element(el) { el.remove(); } });
   return rw.on('head', {
-    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261209-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=20261209-entry2"></script><script src="/clc-site-enter.js?v=20261209-entry2"></script><script src="/clc-sso.js?v=20261209-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 
@@ -753,6 +763,9 @@ export default {
 
     if (env.ASSETS && env.ASSETS.fetch) {
       const res = await env.ASSETS.fetch(request);
+      if (request.method === 'GET' && !url.search && url.pathname === '/offline/' && res.status === 200 && /^text\/html\b/i.test(res.headers.get('content-type') || '') && !res.headers.has('set-cookie') && !/\b(?:private|no-store)\b/i.test(res.headers.get('cache-control') || '')) {
+        const out = new Response(res.body,res); out.headers.set('X-CLC-Offline-Public','1'); out.headers.set('Cache-Control','public, max-age=0, must-revalidate'); return out;
+      }
       if (url.pathname.startsWith('/shared/')) { // 共用程式：允許其他網域載入
         const out = new Response(res.body, res);
         out.headers.set('Access-Control-Allow-Origin', '*');

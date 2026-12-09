@@ -98,7 +98,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
       ok(tag, '拖到中間不吸附並變全身貓', await p.evaluate(() => /"edge":""/.test(localStorage.getItem('clc_assist') || '') && !!document.querySelector('.cab-main .cab-cat-svg')));
       const q2 = await p.$eval('.cab-main', e => { const b = e.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
       await p.mouse.move(q2.x, q2.y); await p.mouse.down(); for (let i = 1; i <= 10; i++) await p.mouse.move(q2.x - (q2.x - 30) * i / 10, q2.y); await p.mouse.up(); await p.waitForTimeout(800);
-      ok(tag, '拖回邊緣吸邊並變回小頭', await p.evaluate(() => /"edge":"left"/.test(localStorage.getItem('clc_assist') || '') && !document.querySelector('.cab-main .cab-cat-svg')));
+      ok(tag, '拖回邊緣吸邊並變回小頭', await p.evaluate(() => /"edge":"left"/.test(localStorage.getItem('clc_assist') || '') && !document.querySelector('.cab-main.cab-cat') && !Array.from(document.querySelectorAll('.cab-main .cab-cat-svg')).some(el => getComputedStyle(el).display !== 'none')));
       await p.evaluate(() => localStorage.removeItem('clc_assist'));
     }
     // E. 返回鍵：開框→返回→再開框→返回，一次就回 LF 桌面（不能先停在白頁，2026-11-30 回報）
@@ -174,12 +174,21 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
 
     // K. 換站軌道 /sites/（2026-12-01 Henry 定案）：三站並排、瀏覽器原生左右滑。能換站的人才打開左右滑、才載旁邊兩站；
     //    換站不加瀏覽紀錄；開了 App（離開首頁）就鎖住；直接開的入口是 DX（看到 DX 的歡迎頁，不回 LF）
-    await p.goto(H + '/lf/t.html'); await p.evaluate(() => { sessionStorage.setItem('lfHome', location.origin + '/lf/'); sessionStorage.setItem('clc_entry_site', 'lf'); });
+    await p.goto(H + '/lf/t.html'); await p.evaluate(() => {
+      // Test-only local Firebase fixture, as in vault.test.js. No live account or token.
+      const key = 'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]';
+      localStorage.removeItem('clc_vault_locked_dx');
+      localStorage.setItem('clc_vault_dx', JSON.stringify({[key]:JSON.stringify({uid:'fixture-dx',email:'fixture@example.test'})}));
+      sessionStorage.setItem('lfHome', location.origin + '/lf/'); sessionStorage.setItem('clc_entry_site', 'lf');
+    });
     await p.goto(H + '/sites/?site=sr'); await p.waitForTimeout(1500);
     const tr = await p.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), t = document.getElementById('clcTrack'), h0 = history.length;
       const r = { entry: sessionStorage.getItem('clc_entry_site'), lfHome: sessionStorage.getItem('lfHome'), frames0: t.querySelectorAll('iframe').length, on0: t.classList.contains('on') };
-      CLCTrack.frame('sr').contentWindow.isSuperuser = true; CLCTrack.frame('sr').contentWindow.clcSiteRoleState = 'superuser'; await wait(2800);
+      CLCTrack.frame('sr').contentWindow.isSuperuser = true; CLCTrack.frame('sr').contentWindow.clcSiteRoleState = 'superuser'; await wait(600);
+      r.childOnlyLocked = !t.classList.contains('on') && !CLCTrack.frame('ya');
+      // Real DX entry checks both DX and current station; the root frame is deliberately loaded before neighboring YA.
+      CLCTrack.frame('dx').contentWindow.isSuperuser = true; CLCTrack.frame('dx').contentWindow.clcSiteRoleState = 'superuser'; await wait(2800);
       r.frames = t.querySelectorAll('iframe').length; r.on = t.classList.contains('on'); r.native = getComputedStyle(t).scrollSnapType.includes('mandatory') && getComputedStyle(t).overflowX === 'auto';
       t.scrollLeft = t.clientWidth * 2; t.dispatchEvent(new Event('scroll')); t.dispatchEvent(new Event('scrollend')); await wait(600);
       r.site = CLCTrack.current(); r.url = location.search; r.hist = history.length === h0; r.centered = Math.abs(t.scrollLeft - t.clientWidth) < 2;
@@ -193,7 +202,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
       return r;
     });
     ok(tag, '換站軌道：直接開的入口是 DX（不回 LF）', tr.entry === 'dx' && !tr.lfHome, JSON.stringify(tr));
-    ok(tag, '換站軌道：能換站的人才打開左右滑、才載旁邊兩站；原生捲動', !tr.on0 && tr.frames0 === 1 && tr.on && tr.frames === 3 && tr.native, JSON.stringify(tr));
+    ok(tag, '換站軌道：能換站的人才打開左右滑、才載旁邊兩站；原生捲動', !tr.on0 && tr.frames0 === 2 && tr.childOnlyLocked && tr.on && tr.frames === 3 && tr.native, JSON.stringify(tr));
     ok(tag, '換站軌道：滑到下一站、回到中間、網址換站、不加瀏覽紀錄', tr.site === 'dx' && /site=dx/.test(tr.url) && tr.hist && tr.centered, JSON.stringify(tr));
     ok(tag, '換站軌道：開了 App（離開首頁）就不能左右滑', tr.locked, JSON.stringify(tr));
     ok(tag, '換站軌道：框裡的站照常顯示 header（不當成被嵌入）', tr.header, JSON.stringify(tr));
@@ -221,7 +230,9 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     const beforeRole = await p.evaluate(() => CLCTrack.frame('sr').contentWindow.location.pathname);
     await p.evaluate(() => {
       const w = CLCTrack.frame('sr').contentWindow;
+      const root = CLCTrack.frame('dx').contentWindow;
       w.isSuperuser = true; w.clcSiteRoleState = 'superuser';
+      root.isSuperuser = true; root.clcSiteRoleState = 'superuser';
     });
     await p.waitForTimeout(1200);
     const restoredPage = await p.evaluate(() => {

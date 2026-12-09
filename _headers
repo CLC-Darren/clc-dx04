@@ -2,3 +2,7 @@
 /shared/*
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=300
+
+/offline/
+  X-CLC-Offline-Public: 1
+  Cache-Control: public, max-age=0, must-revalidate
