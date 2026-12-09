@@ -6,7 +6,7 @@ const widget=fs.readFileSync(path.join(root,'shared/widgets/quick-drop/quick-dro
 const confirm=fs.readFileSync(path.join(root,'shared/dialog/confirm.v1.js'),'utf8');
 const expires=Date.now()+86400000*20;
 const files=[{id:'photo',name:'photo.jpg',size:100,expires,keep:false,thumb:true},{id:'keep',name:'important.pdf',size:30,expires:null,keep:true},{id:'doc',name:'normal.pdf',size:10,expires,keep:false}];
-const notes=[{id:'n1',text:'important note',created:1,expires:null,keep:true},{id:'n2',text:'temporary note',created:2,expires,keep:false}];
+const notes=[{id:'n1',text:'important note',created:1,expires:null,keep:true},{id:'n2',text:'temporary note',created:2,expires,keep:false},{id:'n3',text:'newer note',created:3,expires,keep:false}];
 const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64'); // tiny valid GIF for mock decode
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
@@ -22,6 +22,7 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
     let data={ok:true};
     if(p==='/list')data={write:role,used:140,files};
     else if(p==='/notes'&&m==='GET')data={write:role,notes:[...notes].sort((a,b)=>Number(b.keep)-Number(a.keep))};
+    else if(p==='/notes'&&m==='POST'){notes.push({id:'n4',text:req.postDataJSON().text,created:Date.now(),expires,keep:false});}
     else if(p==='/thumb/photo'){thumbRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
     else if(p.startsWith('/ticket/'))data={ticket:'mock-ticket'};
     else if(p==='/download/mock-ticket'){originalRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
@@ -51,6 +52,13 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   await q.getByRole('button',{name:'全部清除'}).click();await modal.getByRole('button',{name:'全部清除'}).click();await q.getByText('normal.pdf',{exact:false}).waitFor({state:'detached'});assert.equal(removed,1);
   await q.getByRole('tab',{name:'Notes'}).click();await q.getByText('important note').waitFor();
   assert.match(await q.locator('.qd-note').first().innerText(),/important note/);
+  assert.deepEqual(await q.locator('.qd-note-text').allTextContents(),['important note','newer note','temporary note']);
+  const input=q.getByRole('textbox',{name:'輸入留言'}),send=q.getByRole('button',{name:'送出',exact:true});
+  assert.equal(await send.isDisabled(),true);
+  await input.fill('just sent');
+  for(const height of [780,320]){await page.setViewportSize({width:360,height});const ib=await input.boundingBox(),sb=await send.boundingBox(),lb=await q.locator('.qd-note-list').boundingBox();assert.ok(ib&&sb&&lb);assert.ok(sb.x>=ib.x&&sb.x+sb.width<=ib.x+ib.width&&sb.y>=ib.y&&sb.y+sb.height<=ib.y+ib.height);assert.ok(ib.y+ib.height<=lb.y);assert.ok(sb.y+sb.height<=height);}
+  await send.click();await q.getByText('just sent',{exact:true}).waitFor();assert.deepEqual(await q.locator('.qd-note-text').allTextContents(),['important note','just sent','newer note','temporary note']);assert.equal(await input.inputValue(),'');
+  await page.setViewportSize({width:360,height:780});
   await q.getByRole('button',{name:'全部清除'}).click();await modal.getByRole('button',{name:'全部清除'}).click();await q.getByText('temporary note').waitFor({state:'detached'});
   assert.equal(notes.length,1);
   await q.getByRole('button',{name:'關閉 Quick Drop'}).click();await q.waitFor({state:'hidden'});
