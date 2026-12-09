@@ -41,6 +41,8 @@
   const vpath = () => CP.v(location.pathname);
   const trackPage = /^\/sites(?:\/(?:index\.html)?)?$/.test(vpath());
   function readEntry() {
+    // LF mount 使用當前 origin 的根，不沿用其他 origin 的舊 lfHome（含預覽）。
+    if (CP.mount) return { key: 'lf', home: SITES.lf.home };
     if (me === 'lf') return { key: 'lf', home: SITES.lf.home };
     const url = new URL(location.href);
     const stored = key => { try { return sessionStorage.getItem(key); } catch (_) { return null; } };

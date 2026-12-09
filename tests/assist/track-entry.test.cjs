@@ -26,3 +26,6 @@ test('LF origin mount is always the LF entry',()=>{
   ctx.window.top=ctx.window;
   assert.equal(vm.runInNewContext(entryCode+';findEntry()',ctx),'lf');
 });
+
+
+test('direct DX root does not inherit a stale LF entry',()=>{for(const url of ['/','/index.html','/?welcome=1','/?sleep=1']){assert.equal(entry(url,'lf'),'dx');}assert.equal(entry('/?lfhome=https%3A%2F%2Fclc-dx04.pages.dev%2Flf%2F','lf'),'lf');assert.equal(entry('/','lf',true),'lf');});

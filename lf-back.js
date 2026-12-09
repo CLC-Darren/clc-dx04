@@ -6,6 +6,7 @@
   var configuredKey = script && script.getAttribute('data-key');
   var CP = window.CLCPath || { v: function (p) { return p; }, r: function (p) { return p; } }; // LF 網域掛載：虛擬路徑
   if (window.top !== window || (!configuredHome && /^\/lf(\/|$)/.test(CP.v(location.pathname)))) return;
+  if (!configuredHome && window.CLCVault && window.CLCVault.entry !== 'lf') return;
   var home = configuredHome || window.CLCSSO?.entryHome || '';
   if (!home) {
     // DX 也有只載入 Home 的頁面。用同一個入口網址，並支援舊分頁的紀錄。

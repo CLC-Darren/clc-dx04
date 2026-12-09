@@ -58,6 +58,8 @@
     if (CP.mount) return 'lf'; // LF 網域＝LF 入口；獨立 DX 在 DX 自己的網域
     const q = new URLSearchParams(location.search);
     if (q.get('lfhome')) return 'lf';
+    // 獨立 DX 首頁：無明確 LF 入口且不是內嵌頁，不讓上一個 LF 分頁紀錄接管。
+    if (window.top === window && /^\/(?:index\.html)?$/.test(path)) return 'dx';
     const stored = get(ss, 'clc_entry_site');
     // /sites/ 是 DX 的入口軌道，不是 query.site 所指的子站。LF 必須有明確入口或真實 LF 外殼。
     if (/^\/sites(?:\/(?:index\.html)?)?$/.test(path)) {
@@ -71,7 +73,10 @@
   }
   const previousEntry = get(ss, 'clc_entry_site');
   const entry = findEntry();
-  if (window.top === window) set(ss, 'clc_entry_site', entry);
+  if (window.top === window) {
+    set(ss, 'clc_entry_site', entry);
+    if (entry === 'dx' && /^\/(?:index\.html)?$/.test(path)) rem(ss, 'lfHome');
+  }
   const VAULT = 'clc_vault_' + entry;
   const DX_KEY = PREFIX + 'AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]';
   const mainKeys = new Set([DX_KEY, PREFIX + 'AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA:[DEFAULT]', PREFIX + 'AIzaSyDq4QVCPxV9RHC0ciWSJgrZ9QnOsKK4B9w:[DEFAULT]']);
