@@ -24,6 +24,11 @@ jobs:
       - name: Verify loading behavior on mobile and desktop
         run: NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/entry-loading.browser.cjs
       - name: Existing authorization and scope regressions
-        run: node tests/assist/manifest-scope.test.mjs && node tests/assist/site-card.test.mjs && node tests/assist/vault.test.js
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/../linfamily"
+          cp tests/assist/fixtures/lf/manifest.json "$GITHUB_WORKSPACE/../linfamily/manifest.json"
+          node tests/assist/manifest-scope.test.mjs
+          node tests/assist/site-card.test.mjs
+          NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/vault.test.js
       - name: Existing assistant and LF shell regression (pinned LF fixture)
         run: LF_DIR="$GITHUB_WORKSPACE/tests/assist/fixtures/lf" NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/regression.js
