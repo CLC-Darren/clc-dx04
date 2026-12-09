@@ -1,0 +1,61 @@
+// Isolated Quick Drop fixture; no live Firebase, R2 or production data.
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright');
+const root=path.resolve(__dirname,'../..');
+const widget=fs.readFileSync(path.join(root,'shared/widgets/quick-drop/quick-drop.v1.js'),'utf8');
+const confirm=fs.readFileSync(path.join(root,'shared/dialog/confirm.v1.js'),'utf8');
+const expires=Date.now()+86400000*20;
+const files=[{id:'photo',name:'photo.jpg',size:100,expires,keep:false,thumb:true},{id:'keep',name:'important.pdf',size:30,expires:null,keep:true},{id:'doc',name:'normal.pdf',size:10,expires,keep:false}];
+const notes=[{id:'n1',text:'important note',created:1,expires:null,keep:true},{id:'n2',text:'temporary note',created:2,expires,keep:false}];
+const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64'); // tiny valid GIF for mock decode
+(async()=>{
+ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ try{
+  const page=await browser.newPage({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
+  let removed=0,thumbRequests=0,originalRequests=0,role=true;
+  await page.route('https://linfamily.pages.dev/**',async route=>{await route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><button id="open">Quick Drop</button></body></html>'})});
+  await page.route('https://clc-dx04.pages.dev/shared/**',async route=>{await route.fulfill({contentType:'application/javascript',body:route.request().url().includes('confirm.v1.js')?confirm:widget})});
+  await page.route('https://fixture.invalid/**',async route=>{
+    const req=route.request(),url=new URL(req.url()),p=url.pathname,m=req.method();
+    const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization,X-Quick-Drop-Site,Content-Type','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS'};
+    if(m==='OPTIONS'){await route.fulfill({status:204,headers});return;}
+    let data={ok:true};
+    if(p==='/list')data={write:role,used:140,files};
+    else if(p==='/notes'&&m==='GET')data={write:role,notes:[...notes].sort((a,b)=>Number(b.keep)-Number(a.keep))};
+    else if(p==='/thumb/photo'){thumbRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
+    else if(p.startsWith('/ticket/'))data={ticket:'mock-ticket'};
+    else if(p==='/download/mock-ticket'){originalRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
+    else if(p.startsWith('/keep-file/')||p.startsWith('/keep-note/')){const [,op,id,k]=p.split('/');const item=(op==='keep-file'?files:notes).find(x=>x.id===id);item.keep=k==='1';item.expires=item.keep?null:expires;item.keptAt=Date.now();}
+    else if(p==='/clear'&&m==='DELETE'){for(let i=files.length-1;i>=0;i--)if(!files[i].keep){files.splice(i,1);removed++;}data={count:removed};}
+    else if(p==='/notes'&&m==='DELETE'){for(let i=notes.length-1;i>=0;i--)if(!notes[i].keep)notes.splice(i,1);data={count:1};}
+    else if(m==='DELETE'&&p.startsWith('/delete/')){removed++;files.splice(files.findIndex(x=>x.id===p.split('/').pop()),1);}
+    await route.fulfill({headers,contentType:'application/json',body:JSON.stringify(data)});
+  });
+  await page.goto('https://linfamily.pages.dev/fixture');
+  await page.evaluate(()=>{window.CLC_QUICK_DROP_ENDPOINT='https://fixture.invalid';const native=HTMLDialogElement.prototype.showModal;HTMLDialogElement.prototype.showModal=function(){if(!('stack'in this.dataset))document.querySelectorAll('dialog[open]').forEach(d=>{if(d!==this&&!d.contains(this))d.close()});return native.call(this);};window.confirm=()=>{throw Error('Native confirm must not be used')};});
+  await page.addScriptTag({url:'https://clc-dx04.pages.dev/shared/widgets/quick-drop/quick-drop.v1.js'});
+  await page.evaluate(()=>document.querySelector('#open').onclick=()=>CLCQuickDrop.open({site:'lf',getUser:()=>({uid:'fixture',getIdToken:async()=> 'mock'})}));
+  await page.click('#open');
+  const q=page.locator('#lfQuickDrop');
+  await q.getByText('important.pdf',{exact:false}).waitFor();
+  const rows=q.locator('.qd-row');
+  assert.match(await rows.first().innerText(),/important.pdf/);
+  const photo=rows.filter({hasText:'photo.jpg'});
+  assert.deepEqual(await photo.locator('.qd-row-actions button').evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-label'))),['預覽','下載','刪除']);
+  await photo.locator('.qd-file-icon img').waitFor();assert.ok(thumbRequests>0);assert.equal(originalRequests,0);
+  await photo.getByRole('button',{name:'預覽'}).click();await page.locator('dialog[aria-label="圖片預覽"]').waitFor();assert.equal(await q.evaluate(d=>d.open),true);
+  await page.locator('dialog[aria-label="圖片預覽"]').getByRole('button',{name:'關閉'}).click();
+  await photo.getByRole('button',{name:'Keep',exact:true}).click();await photo.getByRole('button',{name:'取消 Keep'}).waitFor();
+  await q.getByRole('button',{name:'全部清除'}).click();const modal=page.locator('.clc-confirm-dialog');await modal.waitFor();assert.equal(await q.evaluate(d=>d.open),true);
+  await modal.getByRole('button',{name:'取消'}).click();await modal.waitFor({state:'detached'});assert.equal(removed,0);
+  await q.getByRole('button',{name:'全部清除'}).click();await modal.getByRole('button',{name:'全部清除'}).click();await q.getByText('normal.pdf',{exact:false}).waitFor({state:'detached'});assert.equal(removed,1);
+  await q.getByRole('tab',{name:'Notes'}).click();await q.getByText('important note').waitFor();
+  assert.match(await q.locator('.qd-note').first().innerText(),/important note/);
+  await q.getByRole('button',{name:'全部清除'}).click();await modal.getByRole('button',{name:'全部清除'}).click();await q.getByText('temporary note').waitFor({state:'detached'});
+  assert.equal(notes.length,1);
+  await q.getByRole('button',{name:'關閉 Quick Drop'}).click();await q.waitFor({state:'hidden'});
+  role=false;await page.click('#open');await q.getByText('important.pdf',{exact:false}).waitFor();assert.equal(await q.locator('.qd-row-actions button[aria-label="刪除"]').count(),0);
+  assert.equal(await q.locator('.qd-pin').count(),0);
+  console.log('Quick Drop isolated browser regression passed');
+ } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
