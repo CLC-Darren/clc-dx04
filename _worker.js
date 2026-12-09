@@ -19,6 +19,13 @@ const SITES = {
   lf: 'https://linfamily.pages.dev' // LinFamily（不在左右滑切站裡）
 };
 
+// 搬遷預覽使用明確同名分支；正式與其他 preview 不改既有上游。
+function siteUpstream(key, hostname) {
+  const base = SITES[key];
+  const alias = /^(lf-mount|integration-platform-migration-20261209)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
+  return alias && base ? 'https://' + alias[1] + '.' + new URL(base).hostname : base;
+}
+
 function matchSite(pathname) {
   const m = pathname.match(/^\/([a-z0-9-]+)(\/.*)?$/i);
   if (!m) return null;
@@ -58,7 +65,7 @@ async function proxyApp(request, key, url) {
 }
 
 async function proxy(request, site, url, env) {
-  const upstreamBase = SITES[site.key];
+  const upstreamBase = siteUpstream(site.key, url.hostname);
   const upstreamUrl = upstreamBase + site.rest + url.search;
 
   const headers = new Headers(request.headers);
@@ -110,15 +117,19 @@ function injectSso(res, key, card) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
   const pre = TRACK_GO + (card ? '<script>window.CLC_DEFAULT_CARD=' + JSON.stringify({ site: key, img: card.img, bg: card.bg }).replace(/</g, '\\u003c') + '</script>' : '');
-  return new HTMLRewriter().on('head', {
-    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261204-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+  const rw = new HTMLRewriter();
+  // 舊 DX /lf/ 仍相容：LF 正式根站已經插入原生掛載腳本時，移除該組後由 DX 插入原有相容腳本。
+  // 只移除 LF middleware 明確標記的注入，不觸碰原本頁面腳本或權限。
+  if (key === 'lf') rw.on('script[data-clc-lf-mount]', { element(el) { el.remove(); } });
+  return rw.on('head', {
+    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261209-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 
 // 從 LinFamily 點進來時顯示淡淡的圓形 🏠 回首頁鈕（DX04 本身與各分站的 HTML 都插入）。
-const TRACK_GO = '<script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{if(top===self&&!new URLSearchParams(location.search).has(\'welcome\')&&!new URLSearchParams(location.search).has(\'sleep\')&&(!window.CLCVault||([\'dx\',\'lf\'].includes(window.CLCVault.entry)&&window.CLCVault.has(\'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]\')))&&/^\\/(?:(?:ya|sr)\\/)?(?:index\\.html)?$/.test(location.pathname)&&matchMedia(\'(pointer:coarse)\').matches&&localStorage.getItem(\'clc_track_ok\')===\'1\'){var p=location.pathname,h=new URLSearchParams(location.search).get(\'lfhome\');location.replace(\'/sites/?site=\'+(p.indexOf(\'/ya/\')===0?\'ya\':p.indexOf(\'/sr/\')===0?\'sr\':\'dx\')+(h?\'&lfhome=\'+encodeURIComponent(h):\'\'))}}catch(e){}})()</script>';
-const VAULT = '<script src="/shared/auth/vault.v1.js?v=20261207-hymn1"></script>'; // 登入保管箱：要在所有程式之前（入口＝App 沙盒，2026-12-02）
-const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=35" defer></script>';
+const TRACK_GO = '<script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{var C=window.CLCPath,V=function(x){return C?C.v(x):x};if(top===self&&!new URLSearchParams(location.search).has(\'welcome\')&&!new URLSearchParams(location.search).has(\'sleep\')&&(!window.CLCVault||([\'dx\',\'lf\'].includes(window.CLCVault.entry)&&window.CLCVault.has(\'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]\')))&&/^\\/(?:(?:ya|sr)\\/)?(?:index\\.html)?$/.test(V(location.pathname))&&matchMedia(\'(pointer:coarse)\').matches&&localStorage.getItem(\'clc_track_ok\')===\'1\'){var p=V(location.pathname),h=new URLSearchParams(location.search).get(\'lfhome\');location.replace((C?C.r(\'/sites/\'):\'/sites/\')+\'?site=\'+(p.indexOf(\'/ya/\')===0?\'ya\':p.indexOf(\'/sr/\')===0?\'sr\':\'dx\')+(h?\'&lfhome=\'+encodeURIComponent(h):\'\'))}}catch(e){}})()</script>';
+const VAULT = '<script src="/shared/auth/vault.v1.js?v=20261209-entryfix1"></script>'; // 登入保管箱：要在所有程式之前（入口＝App 沙盒，2026-12-02）
+const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=20261209-entryfix1" defer></script>';
 function injectVault(res) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;

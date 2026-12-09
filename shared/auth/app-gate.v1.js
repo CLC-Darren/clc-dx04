@@ -23,11 +23,15 @@
     if (!min || min === 'public') return true;
     return !!R() && R().atLeast(me, min);
   }
+  // LF 網域掛載（/dx/）時以虛擬路徑比對，與 DX 網域結果相同（shared/auth/vault.v1.js 的 CLCPath）
   function norm(u) {
     try {
-      var x = new URL(u, location.origin + '/');
-      if (x.origin !== location.origin) return null;
-      return x.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, '').replace(/\/+$/, '') || '/';
+      var CP = root.CLCPath || { mount: '', v: function (p) { return p; } };
+      var x = new URL(u, location.origin + (CP.mount || '') + '/'), p;
+      if (x.origin === location.origin) p = CP.v(x.pathname);
+      else if (CP.mount && x.origin === 'https://clc-dx04.pages.dev') p = x.pathname;
+      else return null;
+      return p.replace(/\/index\.html$/, '/').replace(/\.html$/, '').replace(/\/+$/, '') || '/';
     } catch (_) { return null; }
   }
   var appsP = null, el = null;
