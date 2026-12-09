@@ -537,7 +537,7 @@
   window.addEventListener('clc-admin-changed', render);
   window.addEventListener('clc-site-user', render);
   window.addEventListener('clc-shared-apps', e => { if (!e.detail || e.detail.site === SITE) render(); });
-  const finish = window.clcVerseWait?.();
+  const finish = window.clcVerseWait?.({blocking:false});
   try {
     settingsRef().onSnapshot(snap => {
       finish?.();

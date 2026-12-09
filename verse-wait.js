@@ -68,7 +68,9 @@
     } catch (_) {}
     return null;
   }
-  window.clcVerseWait = function ({ timeout = 8000, delay = 200, index = -1 } = {}) {
+  window.clcVerseWait = function ({ timeout = 8000, delay = 200, index = -1, blocking = true } = {}) {
+    // Data refreshes never acquire a full-page interaction lock.
+    if (!blocking) return () => {};
     const held = carry < 0 && !overlay && shellHold(timeout);
     if (held) return held;
     clearTimeout(hideTimer);

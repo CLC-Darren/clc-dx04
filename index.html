@@ -1507,7 +1507,7 @@
       render();
       checkEmbeds();
       window.addEventListener('clc-admin-changed', render);
-      const finish = window.clcVerseWait?.();
+      const finish = window.clcVerseWait?.({blocking:false});
       try {
         window.db.collection('dx04_settings').doc('apps').onSnapshot(snap => {
           finish?.();

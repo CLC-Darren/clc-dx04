@@ -105,7 +105,7 @@
     const now = Date.now();
     // 登入確定是「沒登入」（DX 鎖著、已不在確認中）：馬上收掉，讓歡迎／登入畫面出來
     if (d.classList.contains('dx-locked') && !d.classList.contains('dx-auth-pending') && document.readyState !== 'loading') return finish();
-    const ok = document.readyState !== 'loading' && !d.classList.contains('dx-locked') && now - last >= 500 && (!d.dataset.clcWait || d.dataset.clcWait === 'video') && pageWaitDone() && imgsDone() && videosDone() && framesDone();
+    const ok = document.readyState !== 'loading' && !d.classList.contains('dx-locked') && now - last >= 250 && (!d.dataset.clcWait || d.dataset.clcWait === 'video') && pageWaitDone();
     if (ok || now - start > 6000) finish(); else setTimeout(tick, 100);
   }
   function begin() {

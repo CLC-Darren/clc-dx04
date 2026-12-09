@@ -507,7 +507,7 @@ window.clcMountTodos = function (dashboard, {
           receive(sharedTodoDocs.get(area) || []);
           return;
         }
-        const finish = finishTodoWait = window.clcVerseWait?.();
+        const finish = finishTodoWait = window.clcVerseWait?.({blocking:false});
         unsub = todosById().endBefore('~').limit(500).onSnapshot(snap => {
           finish?.();
           receive(snap.docs);

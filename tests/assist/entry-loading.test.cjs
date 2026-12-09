@@ -1,0 +1,5 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const src=fs.readFileSync('verse-wait.js','utf8');
+test('nonblocking data refresh never increments global wait',()=>{let timers=0;const window={};vm.runInNewContext(src,{window,sessionStorage:{getItem:()=>null},setTimeout:()=>{timers++;},clearTimeout(){}});const end=window.clcVerseWait({blocking:false});assert.equal(window.clcVerseWait.pending(),0);end();assert.equal(timers,0);});
+test('authorization still holds blocking wait',()=>{const window={};vm.runInNewContext(src,{window,sessionStorage:{getItem:()=>null},setTimeout:()=>1,clearTimeout(){}});const end=window.clcVerseWait();assert.equal(window.clcVerseWait.pending(),1);end();assert.equal(window.clcVerseWait.pending(),0);});
+test('entry readiness does not await decorative media',()=>{const s=fs.readFileSync('clc-site-enter.js','utf8');const line=s.split('\n').find(x=>x.includes('const ok ='));assert(line.includes('pageWaitDone()'));assert(!line.includes('imgsDone()'));assert(!line.includes('videosDone()'));assert(!line.includes('framesDone()'));});
