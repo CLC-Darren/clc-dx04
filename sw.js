@@ -3,7 +3,7 @@ importScripts('./shared/offline/public-reading.v1.js', './shared/offline/offline
 installOfflineNavigation({
   title: 'CLC DX04',
   version: '4-pilot',
-  publicReading: [{path:'offline/',kind:'page'}],
+  publicReading: [{path:'offline/',kind:'page',label:'離線閱讀說明'}],
   // Event pages and share links use their own navigation, including on mobile.
   exclude: ['lf', 'sr', 'ya', 'events', 'site', 'count', 'deco-photo', 'xmas-count', 'xmas-photo']
 });
