@@ -22,7 +22,7 @@ const SITES = {
 // 搬遷預覽使用明確同名分支；正式與其他 preview 不改既有上游。
 function siteUpstream(key, hostname) {
   const base = SITES[key];
-  const alias = /^(lf-mount|integration-platform-migration-20261209|integration-offline-entry-20261209)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
+  const alias = /^(lf-mount|integration-platform-migration-20261209|integration-offline-entry-20261209|integration-offline-entry-20)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
   return alias && base ? 'https://' + alias[1] + '.' + new URL(base).hostname : base;
 }
 
