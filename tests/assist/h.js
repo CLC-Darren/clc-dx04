@@ -26,7 +26,18 @@ async function setup(ctx) {
     if (FAKE[u.pathname]) return r.fulfill({ contentType: 'text/html; charset=utf-8', body: FAKE[u.pathname] });
     let f = u.pathname.startsWith('/lf/') ? path.join(LF, u.pathname.slice(4)) : path.join(DX, u.pathname);
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
-    if (fs.existsSync(f) && fs.statSync(f).isFile()) return r.fulfill({ contentType: types[path.extname(f)] || 'text/plain', body: fs.readFileSync(f) });
+    if (fs.existsSync(f) && fs.statSync(f).isFile()) {
+      let body = fs.readFileSync(f);
+      // Worker injects the vault at the start of <head> on real /sites/ pages.
+      // The local harness otherwise serves raw files and does not execute HTMLRewriter.
+      if (/^\/sites\/(?:index\.html)?$/.test(u.pathname)) {
+        const source = fs.readFileSync(path.join(DX,'_worker.js'),'utf8');
+        const vault = source.match(/const VAULT = '([^']+)'/);
+        if (!vault) throw new Error('Worker vault injection missing');
+        body = body.toString('utf8').replace(/<head>/i, '<head>'+vault[1]);
+      }
+      return r.fulfill({ contentType: types[path.extname(f)] || 'text/plain', body });
+    }
     r.fulfill({ status: 404, body: '' });
   });
 }
