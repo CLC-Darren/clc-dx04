@@ -105,7 +105,7 @@ export class QuickDropQuota{
    const notes=[...(await store.list({prefix:'m:'})).values()].filter(m=>alive(m)).sort((a,b)=>Number(!!b.keep)-Number(!!a.keep)||(a.keep&&b.keep?(b.keptAt||0)-(a.keptAt||0):a.created-b.created)||a.id.localeCompare(b.id)).map(m=>({...m,keep:!!m.keep,expires:m.keep?null:m.expires}));
    return json({write,notes});
   }
-  if(op==='notes'&&req.method==='POST'&&!id){
+  if(op==='notes'&&((req.method==='POST'&&!id)||(req.method==='PUT'&&id&&!n))){
    if(!write)return fail('唯讀權限',403);
    const reader=req.body?.getReader();if(!reader)return fail('缺少留言');
    const chunks=[];let size=0;
@@ -113,6 +113,13 @@ export class QuickDropQuota{
    let body;try{body=JSON.parse(await new Blob(chunks).text());}catch(_){return fail('格式錯誤');}
    const text=body?.text;
    if(typeof text!=='string'||!text.trim()||text.length>16000)return fail('留言須為 1–16000 字');
+   if(req.method==='PUT'){
+    const note=await store.get('m:'+id);if(!note||!alive(note))return fail('留言不存在或已過期',404);
+    if(!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision!==(note.revision||0))return fail('留言已在其他裝置修改，請重新開啟編輯',409);
+    if(note.text===text)return json({note});
+    const updated={...note,text,updatedAt:Date.now(),revision:(note.revision||0)+1};
+    await store.put('m:'+id,updated);return json({note:updated});
+   }
    const created=Date.now(),id=crypto.randomUUID(),note={id,text,created,expires:created+TTL};
    await store.put('m:'+id,note);return json({note},201);
   }

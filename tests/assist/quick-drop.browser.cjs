@@ -25,7 +25,8 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
     else if(p==='/thumb/photo'){thumbRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
     else if(p.startsWith('/ticket/'))data={ticket:'mock-ticket'};
     else if(p==='/download/mock-ticket'){originalRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
-    else if(p.startsWith('/keep-file/')||p.startsWith('/keep-note/')){const [,op,id,k]=p.split('/');const item=(op==='keep-file'?files:notes).find(x=>x.id===id);item.keep=k==='1';item.expires=item.keep?null:expires;item.keptAt=Date.now();}
+    else if(p.startsWith('/notes/')&&m==='PUT'){const n=notes.find(x=>x.id===p.split('/').pop());const body=route.request().postDataJSON();assert.equal(body.expectedRevision,n.revision||0);n.text=body.text;n.revision=(n.revision||0)+1;n.updatedAt=Date.now();data={note:n};}
+     else if(p.startsWith('/keep-file/')||p.startsWith('/keep-note/')){const [,op,id,k]=p.split('/');const item=(op==='keep-file'?files:notes).find(x=>x.id===id);item.keep=k==='1';item.expires=item.keep?null:expires;item.keptAt=Date.now();}
     else if(p==='/clear'&&m==='DELETE'){for(let i=files.length-1;i>=0;i--)if(!files[i].keep){files.splice(i,1);removed++;}data={count:removed};}
     else if(p==='/notes'&&m==='DELETE'){for(let i=notes.length-1;i>=0;i--)if(!notes[i].keep)notes.splice(i,1);data={count:1};}
     else if(m==='DELETE'&&p.startsWith('/delete/')){removed++;files.splice(files.findIndex(x=>x.id===p.split('/').pop()),1);}
@@ -51,6 +52,14 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   await q.getByRole('button',{name:'全部清除'}).click();await modal.getByRole('button',{name:'全部清除'}).click();await q.getByText('normal.pdf',{exact:false}).waitFor({state:'detached'});assert.equal(removed,1);
   await q.getByRole('tab',{name:'Notes'}).click();await q.getByText('important note').waitFor();
   assert.match(await q.locator('.qd-note').first().innerText(),/important note/);
+   await q.locator('[data-q=noteText]').fill('unsent draft');
+   await q.locator('.qd-note').first().getByRole('button',{name:'編輯',exact:true}).click();
+   assert.equal(await q.locator('[data-q=noteText]').inputValue(),'important note');
+   await q.locator('[data-q=noteText]').fill('edited note');
+   await q.getByRole('button',{name:'儲存',exact:true}).click();await q.getByText('edited note',{exact:true}).waitFor();
+   assert.equal(notes.length,2);assert.equal(notes[0].keep,true);assert.equal(await q.locator('[data-q=noteText]').inputValue(),'unsent draft');
+   await q.locator('.qd-note').first().getByRole('button',{name:'編輯',exact:true}).click();
+   await q.locator('[data-q=noteText]').fill('not saved');await q.getByRole('button',{name:'取消編輯'}).click();assert.equal(await q.locator('[data-q=noteText]').inputValue(),'unsent draft');assert.equal(notes[0].text,'edited note');
   await q.getByRole('button',{name:'全部清除'}).click();await modal.getByRole('button',{name:'全部清除'}).click();await q.getByText('temporary note').waitFor({state:'detached'});
   assert.equal(notes.length,1);
   await q.getByRole('button',{name:'關閉 Quick Drop'}).click();await q.waitFor({state:'hidden'});
