@@ -49,7 +49,9 @@ function rewriteLocation(location, upstreamUrl, prefix, ownOrigin) {
   分享、複製連結一律用原始網址 https://hymn-system.pages.dev/（shared/header/site-header.v1.js 的 ORIGINAL_HOSTS）。 */
 const APP_PROXIES = { hymn: 'https://hymn-system.pages.dev' };
 async function proxyApp(request, key, url) {
-  const upstreamBase = APP_PROXIES[key], prefix = '/' + key;
+  // Only this coordinated offline preview points to the separately deployed Hymn pilot.
+  const previewHymn = key === 'hymn' && url.hostname === 'integration-offline-entry-20.clc-dx04.pages.dev';
+  const upstreamBase = previewHymn ? 'https://pilot-offline-shared-2026120.hymn-system.pages.dev' : APP_PROXIES[key], prefix = '/' + key;
   const upstreamUrl = upstreamBase + (url.pathname.slice(prefix.length) || '/') + url.search;
   const headers = new Headers(request.headers);
   headers.delete('host');
@@ -58,7 +60,14 @@ async function proxyApp(request, key, url) {
   if (request.method !== 'GET' && request.method !== 'HEAD') init.body = request.body;
   const upstream = await fetch(upstreamUrl, init);
   const location = upstream.headers.get('location');
-  if (!location) return injectVault(upstream);
+  if (!location) {
+    // The explicitly public offline reader must remain self-contained; ordinary App pages retain Vault.
+    if (key === 'hymn' && request.method === 'GET' && url.pathname === prefix + '/offline/' && !url.search &&
+        upstream.status === 200 && upstream.headers.get('X-CLC-Offline-Public') === '1' &&
+        /^text\/html\b/i.test(upstream.headers.get('content-type') || '') &&
+        !upstream.headers.has('set-cookie') && !/\b(?:private|no-store)\b/i.test(upstream.headers.get('cache-control') || '')) return upstream;
+    return injectVault(upstream);
+  }
   const outHeaders = new Headers(upstream.headers);
   outHeaders.set('location', rewriteLocation(location, upstreamUrl, prefix, url.origin));
   return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: outHeaders });

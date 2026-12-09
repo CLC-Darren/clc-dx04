@@ -5,5 +5,5 @@ installOfflineNavigation({
   version: '5-integration',
   publicReading: [{path:'offline/',kind:'page',label:'離線閱讀說明'}],
   // Event pages and share links use their own navigation, including on mobile.
-  exclude: ['lf', 'sr', 'ya', 'events', 'site', 'count', 'deco-photo', 'xmas-count', 'xmas-photo']
+  exclude: ['lf', 'sr', 'ya', 'hymn', 'events', 'site', 'count', 'deco-photo', 'xmas-count', 'xmas-photo']
 });
