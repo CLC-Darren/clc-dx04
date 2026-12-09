@@ -39,7 +39,14 @@ test('Quick Drop messages and 30-day legacy file retention, clear all, write per
  const message='第一行\n<script>文字</script>\n https://example.com';
  const r=await call('notes','POST',true,{text:message});assert.equal(r.status,201);
  const {note}=await r.json();assert.equal(note.text,message);assert.equal(note.expires-note.created,30*86400000);
- for(let n=0;n<12;n++)assert.equal((await call('notes','POST',true,{text:'test'+n})).status,201);
+ assert.equal((await call('notes/'+note.id,'PUT',false,{text:'no',expectedRevision:0})).status,403);
+  assert.equal((await call('notes/'+note.id,'PUT',true,{text:' ',expectedRevision:0})).status,400);
+  assert.equal((await call('notes/missing','PUT',true,{text:'x',expectedRevision:0})).status,404);
+  assert.equal((await call('notes/'+note.id,'PUT',true,{text:message+' edited',expectedRevision:0},'dx:test')).status,200);
+  const updated=data.get('m:'+note.id);assert.equal(updated.id,note.id);assert.equal(updated.created,note.created);assert.equal(updated.expires,note.expires);assert.equal(updated.revision,1);
+  assert.equal((await call('notes/'+note.id,'PUT',true,{text:'stale',expectedRevision:0})).status,409);
+  assert.equal((await call('notes/'+note.id,'PUT',true,{text:message,expectedRevision:1})).status,200);
+  for(let n=0;n<12;n++)assert.equal((await call('notes','POST',true,{text:'test'+n})).status,201);
  const list=await (await call('notes','GET',false,undefined,'dx:test')).json();assert.equal(list.write,false);assert.equal(list.notes.length,13);assert.ok(list.notes.some(n=>n.text===message));
  assert.equal((await call('notes/'+note.id,'DELETE',false)).status,403);
  assert.equal((await call('notes','DELETE',false)).status,403);
@@ -68,7 +75,8 @@ test('Keep protects files and notes across expiry, bulk clear and ticket; unkeep
  assert.equal((await call('keep-note/'+note.id+'/1','PUT',false)).status,403);
  assert.equal((await call('keep-file/photo/1','PUT')).status,200);
  assert.equal((await call('keep-note/'+note.id+'/1','PUT')).status,200);
- const thumb=new Uint8Array([82,73,70,70,8,0,0,0,87,69,66,80,86,80,56,32]);
+ const kept=data.get('m:'+note.id);assert.equal((await call('notes/'+note.id,'PUT',true,{text:'kept and edited',expectedRevision:0})).status,200);assert.equal(data.get('m:'+note.id).keep,true);assert.equal(data.get('m:'+note.id).keptAt,kept.keptAt);
+  const thumb=new Uint8Array([82,73,70,70,8,0,0,0,87,69,66,80,86,80,56,32]);
  assert.equal((await call('thumb/photo','PUT',false,thumb)).status,403);
  assert.equal((await call('thumb/photo','PUT',true,new Uint8Array(20))).status,400);
  assert.equal((await call('thumb/photo','PUT',true,new Uint8Array(65537))).status,413);
