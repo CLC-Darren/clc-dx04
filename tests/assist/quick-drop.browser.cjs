@@ -13,8 +13,8 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
  try{
   const page=await browser.newPage({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
   let removed=0,thumbRequests=0,originalRequests=0,role=true;
-  await page.route('https://linfamily.pages.dev/**',async route=>{await route.fulfill({contentType:'text/html',body:'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><button id="open">Quick Drop</button></body></html>'})});
-  await page.route('https://clc-dx04.pages.dev/shared/**',async route=>{await route.fulfill({contentType:'application/javascript',body:route.request().url().includes('confirm.v1.js')?confirm:widget})});
+  await page.route('https://linfamily.pages.dev/**',async route=>{await route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><button id="open">Quick Drop</button></body></html>'})});
+  await page.route('https://clc-dx04.pages.dev/shared/**',async route=>{await route.fulfill({contentType:'application/javascript; charset=utf-8',body:route.request().url().includes('confirm.v1.js')?confirm:widget})});
   await page.route('https://fixture.invalid/**',async route=>{
     const req=route.request(),url=new URL(req.url()),p=url.pathname,m=req.method();
     const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization,X-Quick-Drop-Site,Content-Type','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS'};
