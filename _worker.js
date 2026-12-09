@@ -97,6 +97,7 @@ async function proxy(request, site, url, env) {
 
   const location = upstream.headers.get('location');
   if (!location) {
+    if (site.rest === '/offline/' && upstream.headers.get('X-CLC-Offline-Public') === '1') return upstream;
     // YA、SR 首頁：把網站預設站卡寫進 HTML，第一次來的人第一個畫面也有站卡（2026-12-01 Henry 定案）
     const home = request.method === 'GET' && CARD_SITES.includes(site.key) && /^\/(index\.html)?$/.test(site.rest);
     const form = /Mobi|Android|iPhone|iPad/i.test(request.headers.get('user-agent') || '') ? 'phone' : 'desktop';
@@ -753,6 +754,9 @@ export default {
 
     if (env.ASSETS && env.ASSETS.fetch) {
       const res = await env.ASSETS.fetch(request);
+      if (request.method === 'GET' && !url.search && url.pathname === '/offline/' && res.status === 200 && /^text\/html\b/i.test(res.headers.get('content-type') || '') && !res.headers.has('set-cookie')) {
+        const out = new Response(res.body,res); out.headers.set('X-CLC-Offline-Public','1'); out.headers.set('Cache-Control','public, max-age=0, must-revalidate'); return out;
+      }
       if (url.pathname.startsWith('/shared/')) { // 共用程式：允許其他網域載入
         const out = new Response(res.body, res);
         out.headers.set('Access-Control-Allow-Origin', '*');
