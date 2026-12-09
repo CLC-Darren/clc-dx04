@@ -185,7 +185,10 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     const tr = await p.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms)), t = document.getElementById('clcTrack'), h0 = history.length;
       const r = { entry: sessionStorage.getItem('clc_entry_site'), lfHome: sessionStorage.getItem('lfHome'), frames0: t.querySelectorAll('iframe').length, on0: t.classList.contains('on') };
-      CLCTrack.frame('sr').contentWindow.isSuperuser = true; CLCTrack.frame('sr').contentWindow.clcSiteRoleState = 'superuser'; await wait(2800);
+      CLCTrack.frame('sr').contentWindow.isSuperuser = true; CLCTrack.frame('sr').contentWindow.clcSiteRoleState = 'superuser'; await wait(600);
+      r.childOnlyLocked = !t.classList.contains('on') && !CLCTrack.frame('ya');
+      // Real DX entry checks both DX and current station; the root frame is deliberately loaded before neighboring YA.
+      CLCTrack.frame('dx').contentWindow.isSuperuser = true; CLCTrack.frame('dx').contentWindow.clcSiteRoleState = 'superuser'; await wait(2800);
       r.frames = t.querySelectorAll('iframe').length; r.on = t.classList.contains('on'); r.native = getComputedStyle(t).scrollSnapType.includes('mandatory') && getComputedStyle(t).overflowX === 'auto';
       t.scrollLeft = t.clientWidth * 2; t.dispatchEvent(new Event('scroll')); t.dispatchEvent(new Event('scrollend')); await wait(600);
       r.site = CLCTrack.current(); r.url = location.search; r.hist = history.length === h0; r.centered = Math.abs(t.scrollLeft - t.clientWidth) < 2;
@@ -199,7 +202,7 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
       return r;
     });
     ok(tag, '換站軌道：直接開的入口是 DX（不回 LF）', tr.entry === 'dx' && !tr.lfHome, JSON.stringify(tr));
-    ok(tag, '換站軌道：能換站的人才打開左右滑、才載旁邊兩站；原生捲動', !tr.on0 && tr.frames0 === 1 && tr.on && tr.frames === 3 && tr.native, JSON.stringify(tr));
+    ok(tag, '換站軌道：能換站的人才打開左右滑、才載旁邊兩站；原生捲動', !tr.on0 && tr.frames0 === 2 && tr.childOnlyLocked && tr.on && tr.frames === 3 && tr.native, JSON.stringify(tr));
     ok(tag, '換站軌道：滑到下一站、回到中間、網址換站、不加瀏覽紀錄', tr.site === 'dx' && /site=dx/.test(tr.url) && tr.hist && tr.centered, JSON.stringify(tr));
     ok(tag, '換站軌道：開了 App（離開首頁）就不能左右滑', tr.locked, JSON.stringify(tr));
     ok(tag, '換站軌道：框裡的站照常顯示 header（不當成被嵌入）', tr.header, JSON.stringify(tr));
@@ -227,7 +230,9 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     const beforeRole = await p.evaluate(() => CLCTrack.frame('sr').contentWindow.location.pathname);
     await p.evaluate(() => {
       const w = CLCTrack.frame('sr').contentWindow;
+      const root = CLCTrack.frame('dx').contentWindow;
       w.isSuperuser = true; w.clcSiteRoleState = 'superuser';
+      root.isSuperuser = true; root.clcSiteRoleState = 'superuser';
     });
     await p.waitForTimeout(1200);
     const restoredPage = await p.evaluate(() => {
