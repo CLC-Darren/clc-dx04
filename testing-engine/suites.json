@@ -49,6 +49,14 @@
       "profile": "browser",
       "level": "L3",
       "timeoutSeconds": 120
+    },
+    {
+      "id": "second-brain-proxy-scope",
+      "path": "tests/platform/second-brain-proxy.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
     }
   ]
 }
