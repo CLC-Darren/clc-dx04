@@ -104,6 +104,14 @@ async function proxy(request, site, url, env) {
     });
   }
 
+  // LF Second Brain relay already verifies the owner and supplies nonce CSP.
+  // Keep the original LF login origin; scope only its session cookie to /lf/.
+  if (site.key === 'lf' && site.rest.startsWith('/api/second-brain/')) {
+    const out = new Headers(upstream.headers);
+    const cookie = out.get('set-cookie');
+    if (cookie && /^__Secure-sb-lf=/.test(cookie)) out.set('set-cookie', cookie.replace(/;\s*Path=\/api\/second-brain\//i, '; Path=/lf/api/second-brain/'));
+    return new Response(upstream.body, {status:upstream.status, headers:out});
+  }
   const location = upstream.headers.get('location');
   if (!location) {
     if (site.rest === '/offline/' && upstream.headers.get('X-CLC-Offline-Public') === '1') return upstream;
