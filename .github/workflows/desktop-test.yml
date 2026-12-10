@@ -16,3 +16,5 @@ jobs:
       - run: node shared/desktop/test/layout-per-width.test.js
       - run: node shared/desktop/test/visual-regression.test.js
       - run: node shared/desktop/test/scroll-chain.test.js
+      - run: node shared/desktop/test/scroll-chain-v2.test.cjs
+      - run: node shared/desktop/test/widget-todo-regression.test.cjs

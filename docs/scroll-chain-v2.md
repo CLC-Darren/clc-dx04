@@ -1,0 +1,6 @@
+# Scroll Chaining v2 integration (2026-12-09)
+Source: https://github.com/DX04L/shared-engines/tree/eac00218bfd18195b14701550affd2c1084c7fb5/engines/scroll-chain
+Pinned revision: eac00218bfd18195b14701550affd2c1084c7fb5; blob: 743c9956190c97cd947e6e5ed33258f1b952011f.
+Consumer: CLC-Darren/clc-dx04; roots: #dxDesk,#dxUtility.
+Regression report: v1 only had wheel fallback. Touch relied on native chaining; later commits did not overwrite v1. Exact physical-device cause not reproduced. Local Chromium fixture 12/12; consumer CI and physical-device acceptance pending. v2 handles continuous vertical touch and wheel remainder, empty cards, nearest outer ancestor, explicit isolation, and ignores active drag/input/horizontal gestures. Touch inertia not implemented in participating surfaces.
+Keep v1 and existing card layouts/auth/data intact. Rollback only the index script reference to the previous v1 reference; do not reset main or undo unrelated work. CI: shared/desktop/test/scroll-chain-v2.test.cjs. Future scrollable home cards must opt in using data-scroll-chain="on" if not covered by standard selectors. Before future deployments run the test and verify mobile card scrolling, long-press, sorting, horizontal navigation and pull-to-refresh. No private repo runtime dependency.

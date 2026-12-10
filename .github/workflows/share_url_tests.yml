@@ -38,14 +38,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: DX04L/LinFamily
-          path: _lf-share-tests
-          persist-credentials: false
+      # Exact LF test dependency: DX04L/LinFamily@b4dee4ccd6d4a029adbb09159d91ad663f92a069
+      # No private-repo token required. Refresh this fixture when LF resolver changes.
+      - run: test "$(git hash-object tests/navigation/fixtures/lf-share-url.v1.js)" = 13bb100e9632a8bf48245b997dd71cc21e35adc7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node --test tests/navigation/share-url.test.cjs tests/desktop/app-cabinet.test.cjs
         env:
-          CLC_SHARE_RESOLVER: ${{ github.workspace }}/_lf-share-tests/shared/navigation/share-url.v1.js
+          CLC_SHARE_RESOLVER: ${{ github.workspace }}/tests/navigation/fixtures/lf-share-url.v1.js
