@@ -38,7 +38,7 @@ const path=require('node:path');
   await edit('Synthetic Edited');if(mobile)await page.locator('.todo-del').tap();else await page.locator('.todo-del').click();await row('Synthetic Edited').waitFor({state:'detached'});check(label+' delete',await page.evaluate(()=>fixture.docs.size)===1);
   await page.getByRole('button',{name:'復原（Undo）'}).click();await row('Synthetic Edited').waitFor();check(label+' delete Undo',await page.evaluate(()=>fixture.docs.size)===2);
   await row('Synthetic Beta').locator('.todo-ck').check();await page.waitForFunction(()=>document.querySelector('#todoDoneCount').textContent==='1');await page.locator('#todoDoneToggle').click();check(label+' completed expands',await page.locator('#todoDoneList .todo-title').isVisible());
-  await page.locator('#todoDoneList .todo-ck').uncheck();await row('Synthetic Beta').waitFor();check(label+' uncheck restores',await page.locator('#todoBody .todo-title').count()===2);
+  await page.locator('#todoDoneList .todo-ck').click();await page.locator('#todoBody .todo-title',{hasText:'Synthetic Beta'}).waitFor();check(label+' uncheck restores',await page.locator('#todoBody .todo-title').count()===2);
   await page.evaluate(()=>fixture.denyDelete(true));await edit('Synthetic Edited');if(mobile)await page.locator('.todo-del').tap();else await page.locator('.todo-del').click();await page.waitForFunction(()=>document.querySelector('#todoStatus').textContent.includes('權限不足'));check(label+' failed delete retains data',await page.evaluate(()=>fixture.docs.size)===2);
   await page.evaluate(()=>fixture.setAccess(false));check(label+' read-only guard',await input.isDisabled());check(label+' no JS errors',errors.length===0);
   await page.close();
