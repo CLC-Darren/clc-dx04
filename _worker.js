@@ -88,6 +88,14 @@ async function proxy(request, site, url, env) {
     });
   }
 
+  // LF Second Brain relay already verifies the owner and supplies nonce CSP.
+  // Keep the original LF login origin; scope only its session cookie to /lf/.
+  if (site.key === 'lf' && site.rest.startsWith('/api/second-brain/')) {
+    const out = new Headers(upstream.headers);
+    const cookie = out.get('set-cookie');
+    if (cookie && /^__Secure-sb-lf=/.test(cookie)) out.set('set-cookie', cookie.replace(/;\s*Path=\/api\/second-brain\//i, '; Path=/lf/api/second-brain/'));
+    return new Response(upstream.body, {status:upstream.status, headers:out});
+  }
   const location = upstream.headers.get('location');
   if (!location) {
     // YA、SR 首頁：把網站預設站卡寫進 HTML，第一次來的人第一個畫面也有站卡（2026-12-01 Henry 定案）
