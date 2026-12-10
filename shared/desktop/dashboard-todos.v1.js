@@ -507,7 +507,7 @@ window.clcMountTodos = function (dashboard, {
           receive(sharedTodoDocs.get(area) || []);
           return;
         }
-        // Todo cards own their loading status; fetching a card must not lock the entire desktop.
+        // Loading belongs to the individual card, not the entire authenticated desktop.
         setStatus('讀取待辦…');
         const finish = finishTodoWait = () => {};
         unsub = todosById().endBefore('~').limit(500).onSnapshot(snap => {
