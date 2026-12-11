@@ -199,9 +199,30 @@
     if (url.origin !== location.origin || /^\/(?:lf|ya|sr|sites)(?:\/|$)/.test(CP.v(location.pathname))) return false;
     return /^\/(?!(?:lf|ya|sr|sites|api|shared)\/)[^/]+\//.test(CP.v(url.pathname));
   }
+  // Hymn is a mounted App, never a full site. Legacy YA/SR shortcuts and
+  // shared App Cabinet links must use the launching site's existing Header.
+  function hymnDestination(url) {
+    const host = location.hostname;
+    const mounted = !!CP.mount;
+    const dx = /(?:^|\.)clc-dx04\.pages\.dev$/.test(host);
+    const child = /^clc-(?:ya|sr)-portal\.pages\.dev$/.test(host);
+    if (!mounted && !dx && !child) return null;
+    const canonical = url.origin === 'https://hymn-system.pages.dev';
+    const proxy = url.origin === location.origin && /^\/hymn(?:\/|$)/.test(CP.v(url.pathname));
+    const dxProxy = url.origin === 'https://clc-dx04.pages.dev' && /^\/hymn(?:\/|$)/.test(url.pathname);
+    const legacy = url.origin === location.origin && /^\/(?:(?:ya|sr)\/)?hymn-lyrics(?:\.html)?\/?$/.test(CP.v(url.pathname)) ||
+      /^https:\/\/clc-(?:ya|sr)-portal\.pages\.dev$/.test(url.origin) && /^\/hymn-lyrics(?:\.html)?\/?$/.test(url.pathname);
+    if (!canonical && !proxy && !dxProxy && !legacy) return null;
+    let path = legacy ? '/hymn-lyrics.html' : canonical ? url.pathname : (proxy ? CP.v(url.pathname) : url.pathname).slice(5) || '/';
+    if (path === '/hymn-lyrics') path += '.html';
+    const base = mounted || dx ? location.origin + (CP.mount || '') + '/hymn' : 'https://hymn-system.pages.dev';
+    return base + path + url.search + url.hash;
+  }
   function resolveLink(entry, href, fallback, inside) {
     const url = webURL(href);
     if (!url) return fallback;
+    const hymn = hymnDestination(url);
+    if (hymn) return { href:hymn,newTab:false,embed:true };
     if (entry.openMode === 'external') return { href:url.href,newTab:true };
     if (entry.openMode !== 'inside') return fallback;
     if (inside) return inside(url.href);
