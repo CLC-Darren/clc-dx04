@@ -81,9 +81,10 @@
     @media (prefers-reduced-motion:reduce) { #homeApps .ha-icon { transition:none; transform:none !important; } }
     .ha-dialog .ha-iconrow { display:flex; gap:10px; align-items:center; }
     .ha-dialog .ha-iconrow input { flex:1; min-width:0; }
-    .ha-dialog .ha-preview { width:44px; height:44px; flex:none; display:grid; place-content:center; border-radius:26% / 22%; background:#007E8A; }
-    .ha-dialog .ha-preview .ha-icon { margin:0; font-size:1.6rem; }
-    .ha-dialog .ha-preview .ha-icon img, .ha-dialog .ha-preview .ha-mono { width:36px; height:36px; font-size:1rem; }
+    .ha-dialog .ha-preview { width:44px; height:44px; flex:none; display:grid; place-items:center; overflow:hidden; border-radius:26% / 22%; background:#007E8A; }
+    .ha-dialog .ha-preview .ha-icon { width:100%; height:100%; display:grid; place-items:center; overflow:hidden; margin:0; font-size:1.6rem; }
+    .ha-dialog .ha-preview .ha-icon img { width:100%; height:100%; object-fit:cover; display:block; }
+    .ha-dialog .ha-preview .ha-mono { width:100%; height:100%; font-size:1rem; }
     #homeApps .ha-slot { width:min(var(--ha-icon-size),100%); aspect-ratio:1; box-sizing:border-box; justify-self:center; align-self:start; border-radius:var(--ha-squircle, 26% / 22%); border:2px dashed #cbd5e1; color:#94a3b8; display:grid; place-content:center; font-size:2.25rem; font-weight:300; line-height:1; background:rgba(248,250,252,.5); user-select:none; -webkit-user-select:none; }
     .dark #homeApps .ha-slot { border-color:#334155; color:#64748b; background:rgba(255,255,255,.02); }
     #homeApps .ha-slot.is-admin { cursor:pointer; -webkit-touch-callout:none; font:inherit; font-size:2.25rem; font-weight:300; }
