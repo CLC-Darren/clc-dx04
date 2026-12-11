@@ -4,7 +4,9 @@
   var script = document.currentScript;
   var configuredHome = script && script.getAttribute('data-home');
   var configuredKey = script && script.getAttribute('data-key');
-  if (window.top !== window || (!configuredHome && /^\/lf(\/|$)/.test(location.pathname))) return;
+  var CP = window.CLCPath || { v: function (p) { return p; }, r: function (p) { return p; } }; // LF 網域掛載：虛擬路徑
+  if (window.top !== window || (!configuredHome && /^\/lf(\/|$)/.test(CP.v(location.pathname)))) return;
+  if (!configuredHome && window.CLCVault && window.CLCVault.entry !== 'lf') return;
   var home = configuredHome || window.CLCSSO?.entryHome || '';
   if (!home) {
     // DX 也有只載入 Home 的頁面。用同一個入口網址，並支援舊分頁的紀錄。
@@ -12,7 +14,7 @@
     function lfHome(value) {
       try {
         var target = new URL(value);
-        if (target.origin === u.origin && /^\/lf(?:\/(?:index(?:\.html)?)?)?$/.test(target.pathname)) return target.origin + '/lf/';
+        if (target.origin === u.origin && /^\/lf(?:\/(?:index(?:\.html)?)?)?$/.test(CP.v(target.pathname))) return target.origin + CP.r('/lf/');
         if (target.origin === 'https://linfamily.pages.dev' && /^\/(?:index(?:\.html)?)?$/.test(target.pathname)) return target.origin + '/';
       } catch (_) {}
       return '';
@@ -20,7 +22,7 @@
     home = lfHome(u.searchParams.get('lfhome'));
     if (!home) try {
       home = lfHome(sessionStorage.getItem('lfHome')) ||
-        (sessionStorage.getItem('clc_entry_site') === 'lf' ? u.origin + '/lf/' : '');
+        (sessionStorage.getItem('clc_entry_site') === 'lf' ? u.origin + CP.r('/lf/') : '');
     } catch (_) {}
   }
   if (!configuredHome && home) {
@@ -33,7 +35,7 @@
     } catch (_) {}
   }
   if (!home) return;
-  var SRC = new URL('shared/widgets/assist/assist-bubble.v1.js?v=31', (script && script.src) || location.href).href;
+  var SRC = new URL('shared/widgets/assist/assist-bubble.v1.js?v=32', (script && script.src) || location.href).href;
   var HOME = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>';
   var NOTE = HOME.replace(/<path[\s\S]*<\/svg>$/, '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>');
   // 🎵／🎙️ 都回 LF 外殼：同網域時把這頁開在框裡，功能面板開在旁邊，這頁照常可以用

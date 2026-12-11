@@ -1,0 +1,37 @@
+name: Offline integration tests
+on:
+  push:
+    branches: ['integration/offline-entry-20261209', 'integration/offline-release-20261210']
+  pull_request:
+    paths: ['sw.js','shared/offline/**','offline/**','_headers','shared/widgets/assist/**','tests/assist/pinky-hover.browser.cjs']
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check sw.js && node --test shared/offline/*.test.cjs
+      - name: Install browser test dependency (isolated, pinned)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/offline-pw" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/offline-pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Verify real offline navigation in Chromium
+        run: NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node shared/offline/browser.cjs
+      - name: Verify loading behavior on mobile and desktop
+        run: NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/entry-loading.browser.cjs
+      - name: Existing authorization and scope regressions
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/../linfamily"
+          cp tests/assist/fixtures/lf/manifest.json "$GITHUB_WORKSPACE/../linfamily/manifest.json"
+          node tests/assist/manifest-scope.test.mjs
+          node tests/assist/site-card.test.mjs
+          NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/vault.test.js
+      - name: Existing assistant and LF shell regression (pinned LF fixture)
+        run: LF_DIR="$GITHUB_WORKSPACE/tests/assist/fixtures/lf" NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/regression.js
+
+      - name: Pinky-L mouse hover and touch regression across LF origins
+        run: NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/pinky-hover.browser.cjs

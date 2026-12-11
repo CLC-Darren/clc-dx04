@@ -51,7 +51,8 @@
   if (window.top !== window && !inLfShell()) return;
   if (info && Date.now() - (info.at || 0) > 15000) info = null;
   // 直接開首頁（不在框裡、不是滑過來的）：這台裝置有這站的站卡才蓋
-  if (!info && !(window.top === window && isHome(location.pathname) && card(siteOf(location.pathname)))) return;
+  const vp = window.CLCPath ? window.CLCPath.v(location.pathname) : location.pathname; // LF 網域掛載：虛擬路徑
+  if (!info && !(window.top === window && isHome(vp) && card(siteOf(vp)))) return;
   if (!info) info = { verse: -1 };
   const d = document.documentElement;
   d.classList.add('clc-site-entering');
@@ -64,7 +65,7 @@
 
   // 在 LF 框裡（info.swap）：這一頁是在背後載入的新框，舊框還蓋在上面（顯示同一張站卡），這裡只負責判斷「好了沒」再通知 LF。
   // 這個蓋板在的時候，頁面自己的經文等待不會跳出來（verse-wait.js），整個換站只有這一層。
-  const cover0 = info.swap ? document.createElement('div') : cover(siteOf(location.pathname), info.verse);
+  const cover0 = info.swap ? document.createElement('div') : cover(siteOf(vp), info.verse);
   cover0.id = 'clc-site-enter';
   d.appendChild(cover0);
   const doneWait = null;
@@ -105,7 +106,13 @@
     const now = Date.now();
     // 登入確定是「沒登入」（DX 鎖著、已不在確認中）：馬上收掉，讓歡迎／登入畫面出來
     if (d.classList.contains('dx-locked') && !d.classList.contains('dx-auth-pending') && document.readyState !== 'loading') return finish();
-    const ok = document.readyState !== 'loading' && !d.classList.contains('dx-locked') && now - last >= 500 && (!d.dataset.clcWait || d.dataset.clcWait === 'video') && pageWaitDone() && imgsDone() && videosDone() && framesDone();
+    // On home screens the app cards/header are usable before thumbnails and embeds finish.
+    // Authentication remains a hard gate; do not change role or reveal protected content.
+    const home = isHome(vp);
+    const header = document.getElementById('clc-header');
+    const headerReady = !header || !!header.firstElementChild;
+    const mediaReady = home ? headerReady : imgsDone() && videosDone() && framesDone();
+    const ok = document.readyState !== 'loading' && !d.classList.contains('dx-locked') && !d.classList.contains('dx-auth-pending') && now - last >= 500 && (!d.dataset.clcWait || d.dataset.clcWait === 'video') && pageWaitDone() && mediaReady;
     if (ok || now - start > 6000) finish(); else setTimeout(tick, 100);
   }
   function begin() {

@@ -1,0 +1,1 @@
+Test-only byte-identical fixture; never loaded by production. LF `js/lf-music.js` from 5d44df315b48d061e8f600d1d83b6635751d3667, blob 4fd893c6b0746c5e6776405c29cc700d16b16f95. Cross-repository CI has no private LF checkout token.

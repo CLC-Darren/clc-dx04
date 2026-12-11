@@ -19,6 +19,13 @@ const SITES = {
   lf: 'https://linfamily.pages.dev' // LinFamily（不在左右滑切站裡）
 };
 
+// 搬遷預覽使用明確同名分支；正式與其他 preview 不改既有上游。
+function siteUpstream(key, hostname) {
+  const base = SITES[key];
+  const alias = /^(lf-mount|integration-platform-migration-20261209|integration-offline-entry-20261209|integration-offline-entry-20|integration-offline-release)\.clc-dx04\.pages\.dev$/.exec(hostname || '');
+  return alias && base ? 'https://' + alias[1] + '.' + new URL(base).hostname : base;
+}
+
 function matchSite(pathname) {
   const m = pathname.match(/^\/([a-z0-9-]+)(\/.*)?$/i);
   if (!m) return null;
@@ -42,7 +49,9 @@ function rewriteLocation(location, upstreamUrl, prefix, ownOrigin) {
   分享、複製連結一律用原始網址 https://hymn-system.pages.dev/（shared/header/site-header.v1.js 的 ORIGINAL_HOSTS）。 */
 const APP_PROXIES = { hymn: 'https://hymn-system.pages.dev' };
 async function proxyApp(request, key, url) {
-  const upstreamBase = APP_PROXIES[key], prefix = '/' + key;
+  // Only this coordinated offline preview points to the separately deployed Hymn pilot.
+  const previewHymn = key === 'hymn' && ['integration-offline-entry-20.clc-dx04.pages.dev','integration-offline-release.clc-dx04.pages.dev'].includes(url.hostname);
+  const upstreamBase = previewHymn ? 'https://pilot-offline-shared-2026120.hymn-system.pages.dev' : APP_PROXIES[key], prefix = '/' + key;
   const upstreamUrl = upstreamBase + (url.pathname.slice(prefix.length) || '/') + url.search;
   const headers = new Headers(request.headers);
   headers.delete('host');
@@ -51,14 +60,21 @@ async function proxyApp(request, key, url) {
   if (request.method !== 'GET' && request.method !== 'HEAD') init.body = request.body;
   const upstream = await fetch(upstreamUrl, init);
   const location = upstream.headers.get('location');
-  if (!location) return injectVault(upstream);
+  if (!location) {
+    // The explicitly public offline reader must remain self-contained; ordinary App pages retain Vault.
+    if (key === 'hymn' && request.method === 'GET' && url.pathname === prefix + '/offline/' && !url.search &&
+        upstream.status === 200 && upstream.headers.get('X-CLC-Offline-Public') === '1' &&
+        /^text\/html\b/i.test(upstream.headers.get('content-type') || '') &&
+        !upstream.headers.has('set-cookie') && !/\b(?:private|no-store)\b/i.test(upstream.headers.get('cache-control') || '')) return upstream;
+    return injectVault(upstream);
+  }
   const outHeaders = new Headers(upstream.headers);
   outHeaders.set('location', rewriteLocation(location, upstreamUrl, prefix, url.origin));
   return new Response(upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: outHeaders });
 }
 
 async function proxy(request, site, url, env) {
-  const upstreamBase = SITES[site.key];
+  const upstreamBase = siteUpstream(site.key, url.hostname);
   const upstreamUrl = upstreamBase + site.rest + url.search;
 
   const headers = new Headers(request.headers);
@@ -98,6 +114,7 @@ async function proxy(request, site, url, env) {
   }
   const location = upstream.headers.get('location');
   if (!location) {
+    if (site.rest === '/offline/' && upstream.headers.get('X-CLC-Offline-Public') === '1') return upstream;
     // YA、SR 首頁：把網站預設站卡寫進 HTML，第一次來的人第一個畫面也有站卡（2026-12-01 Henry 定案）
     const home = request.method === 'GET' && CARD_SITES.includes(site.key) && /^\/(index\.html)?$/.test(site.rest);
     const form = /Mobi|Android|iPhone|iPad/i.test(request.headers.get('user-agent') || '') ? 'phone' : 'desktop';
@@ -118,15 +135,25 @@ function injectSso(res, key, card) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
   const pre = TRACK_GO + (card ? '<script>window.CLC_DEFAULT_CARD=' + JSON.stringify({ site: key, img: card.img, bg: card.bg }).replace(/</g, '\\u003c') + '</script>' : '');
-  return new HTMLRewriter().on('head', {
-    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=9"></script><script src="/clc-site-enter.js?v=20261201k"></script><script src="/clc-sso.js?v=20261204-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+  const rw = new HTMLRewriter();
+  // 舊 DX /lf/ 仍相容：LF 正式根站已經插入原生掛載腳本時，移除該組後由 DX 插入原有相容腳本。
+  // 只移除 LF middleware 明確標記的注入，不觸碰原本頁面腳本或權限。
+  if (key === 'lf') {
+    rw.on('script[data-clc-lf-mount]', { element(el) { el.remove(); } });
+    // LF native root loads the DX-mounted assistant; legacy DX /lf uses DX's own root asset.
+    rw.on('script[src^="/dx/shared/widgets/assist/assist-bubble.v1.js?"]', { element(el) {
+      const src=el.getAttribute('src'); if(src)el.setAttribute('src',src.slice(3));
+    } });
+  }
+  return rw.on('head', {
+    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=20261209-entry2"></script><script src="/clc-site-enter.js?v=20261209-entry2"></script><script src="/clc-sso.js?v=20261209-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 
 // 從 LinFamily 點進來時顯示淡淡的圓形 🏠 回首頁鈕（DX04 本身與各分站的 HTML 都插入）。
-const TRACK_GO = '<script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{if(top===self&&!new URLSearchParams(location.search).has(\'welcome\')&&!new URLSearchParams(location.search).has(\'sleep\')&&(!window.CLCVault||([\'dx\',\'lf\'].includes(window.CLCVault.entry)&&window.CLCVault.has(\'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]\')))&&/^\\/(?:(?:ya|sr)\\/)?(?:index\\.html)?$/.test(location.pathname)&&matchMedia(\'(pointer:coarse)\').matches&&localStorage.getItem(\'clc_track_ok\')===\'1\'){var p=location.pathname,h=new URLSearchParams(location.search).get(\'lfhome\');location.replace(\'/sites/?site=\'+(p.indexOf(\'/ya/\')===0?\'ya\':p.indexOf(\'/sr/\')===0?\'sr\':\'dx\')+(h?\'&lfhome=\'+encodeURIComponent(h):\'\'))}}catch(e){}})()</script>';
-const VAULT = '<script src="/shared/auth/vault.v1.js?v=20261207-hymn1"></script>'; // 登入保管箱：要在所有程式之前（入口＝App 沙盒，2026-12-02）
-const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=35" defer></script>';
+const TRACK_GO = '<script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{var C=window.CLCPath,V=function(x){return C?C.v(x):x};if(top===self&&!new URLSearchParams(location.search).has(\'welcome\')&&!new URLSearchParams(location.search).has(\'sleep\')&&(!window.CLCVault||([\'dx\',\'lf\'].includes(window.CLCVault.entry)&&window.CLCVault.has(\'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]\')))&&/^\\/(?:(?:ya|sr)\\/)?(?:index\\.html)?$/.test(V(location.pathname))&&matchMedia(\'(pointer:coarse)\').matches&&localStorage.getItem(\'clc_track_ok\')===\'1\'){var p=V(location.pathname),h=new URLSearchParams(location.search).get(\'lfhome\');location.replace((C?C.r(\'/sites/\'):\'/sites/\')+\'?site=\'+(p.indexOf(\'/ya/\')===0?\'ya\':p.indexOf(\'/sr/\')===0?\'sr\':\'dx\')+(h?\'&lfhome=\'+encodeURIComponent(h):\'\'))}}catch(e){}})()</script>';
+const VAULT = '<script src="/shared/auth/vault.v1.js?v=20261209-entryfix1"></script>'; // 登入保管箱：要在所有程式之前（入口＝App 沙盒，2026-12-02）
+const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=20261211-pinkyhover" defer></script>';
 function injectVault(res) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
@@ -750,6 +777,9 @@ export default {
 
     if (env.ASSETS && env.ASSETS.fetch) {
       const res = await env.ASSETS.fetch(request);
+      if (request.method === 'GET' && !url.search && url.pathname === '/offline/' && res.status === 200 && /^text\/html\b/i.test(res.headers.get('content-type') || '') && !res.headers.has('set-cookie') && !/\b(?:private|no-store)\b/i.test(res.headers.get('cache-control') || '')) {
+        const out = new Response(res.body,res); out.headers.set('X-CLC-Offline-Public','1'); out.headers.set('Cache-Control','public, max-age=0, must-revalidate'); return out;
+      }
       if (url.pathname.startsWith('/shared/')) { // 共用程式：允許其他網域載入
         const out = new Response(res.body, res);
         out.headers.set('Access-Control-Allow-Origin', '*');

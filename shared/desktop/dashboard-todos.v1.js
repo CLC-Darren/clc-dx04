@@ -507,7 +507,9 @@ window.clcMountTodos = function (dashboard, {
           receive(sharedTodoDocs.get(area) || []);
           return;
         }
-        const finish = finishTodoWait = window.clcVerseWait?.();
+        // Loading belongs to the individual card, not the entire authenticated desktop.
+        setStatus('讀取待辦…');
+        const finish = finishTodoWait = () => {};
         unsub = todosById().endBefore('~').limit(500).onSnapshot(snap => {
           finish?.();
           receive(snap.docs);

@@ -22,13 +22,16 @@
     for (let depth = 0; u && depth < 8; depth++) {
       if (seen.has(u.href)) return null;
       seen.add(u.href);
+      // LF 網域掛載的 DX（/dx/…，2026-12-06 平台搬遷）＝DX 原網址
+      if (u.origin === hosts.lf && /^\/dx(?:\/|$)/.test(u.pathname)) { u = parse(DX + (u.pathname.slice(3) || '/') + u.search + u.hash); continue; }
       const proxy = u.origin === DX && u.pathname.match(/^\/(lf|ya|sr)(\/.*)?$/i);
       const key = proxy ? proxy[1].toLowerCase() : Object.keys(hosts).find(k => hosts[k] === u.origin);
       const path = proxy ? proxy[2] || '/' : u.pathname;
       // Unwrap only known platform routes. Third-party query strings are opaque.
       if (key === 'lf' && home(path) && u.searchParams.has('app')) {
         const inner = parse(u.searchParams.get('app'));
-        if (!inner || inner.origin !== DX) return null; // LF shell only opens same-origin DX routes
+        // 舊 DX /lf/ 外殼仍只接受 DX；LF 原生外殼則接受同源非首頁路徑（含 /dx/…）。
+        if (!inner || (inner.origin !== DX && !(u.origin === hosts.lf && inner.origin === hosts.lf && !home(inner.pathname)))) return null;
         u = inner; continue;
       }
       if (key === 'lf' && open(path)) {
@@ -44,7 +47,8 @@
       if (u.origin === DX && !proxy && open(path)) return null;
       if (key || u.origin === DX) {
         if (u.searchParams.has('lfhome')) u.searchParams.delete('lfhome');
-        if (key === 'lf' && home(path)) return DX + '/lf/' + u.search + u.hash;
+        // LF 主站分享 LF 自己的網址（2026-12-06 Darren 決定，隨平台搬遷切換生效；原本為 DX /lf/）
+        if (key === 'lf' && home(path)) return hosts.lf + '/' + u.search + u.hash;
         if (proxy) return hosts[key] + path + u.search + u.hash;
       }
       return u.href;

@@ -38,9 +38,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Exact LF test dependency: DX04L/LinFamily@b4dee4ccd6d4a029adbb09159d91ad663f92a069
+      # Exact LF test dependency: DX04L/LinFamily@0648beb36259a4b4f20ef5925d1c5f94526d5813
       # No private-repo token required. Refresh this fixture when LF resolver changes.
-      - run: test "$(git hash-object tests/navigation/fixtures/lf-share-url.v1.js)" = 13bb100e9632a8bf48245b997dd71cc21e35adc7
+      - run: test "$(git hash-object tests/navigation/fixtures/lf-share-url.v1.js)" = 206baeb61a025358f67f04b66675591f71c04a3a
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

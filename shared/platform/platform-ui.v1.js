@@ -4,7 +4,7 @@
  const script=document.currentScript,site=script?.dataset.platformSite;
  const labels={dx:'DX',lf:'Lin Family',ya:'CLC YA',sr:'CLC SR'};
  if(!Object.hasOwn(labels,site)||window.clcPlatformUI)return;
- const endpoint=(site==='dx'||location.origin==='https://clc-dx04.pages.dev')?location.origin+'/api/platform/v1':'https://clc-dx04.pages.dev/api/platform/v1';
+ const endpoint=(site==='dx'||location.origin==='https://clc-dx04.pages.dev')?location.origin+(window.CLCPath?window.CLCPath.r('/api/platform/v1'):'/api/platform/v1'):'https://clc-dx04.pages.dev/api/platform/v1';
  const names={pending:'待核准',active:'已發布',revoked:'已撤回'};
  const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;};
  const makeBtn=(text,fn)=>{const b=el('button',text,'clc-platform-button');b.type='button';b.addEventListener('click',fn);return b;};

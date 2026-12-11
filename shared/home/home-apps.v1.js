@@ -537,7 +537,8 @@
   window.addEventListener('clc-admin-changed', render);
   window.addEventListener('clc-site-user', render);
   window.addEventListener('clc-shared-apps', e => { if (!e.detail || e.detail.site === SITE) render(); });
-  const finish = window.clcVerseWait?.();
+  // The initial app list is already rendered from defaults/cache. Refresh without locking the page.
+  const finish = () => {};
   try {
     settingsRef().onSnapshot(snap => {
       finish?.();
