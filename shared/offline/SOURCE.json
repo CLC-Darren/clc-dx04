@@ -9,7 +9,8 @@
     },
     {
       "name": "offline-navigation.v2.js",
-      "sha": "256bbcefffa02b7fb6b38093a54f687d1ee7f5a4"
+      "sha": "12edae007cd14da591a097dee46acbcd7ecf5999",
+      "source_revision": "a97b23108e54aa7fc82ad066ad05bf033c04ae48"
     },
     {
       "name": "public-reading.test.cjs",
@@ -22,6 +23,12 @@
     {
       "name": "release-lifecycle.test.cjs",
       "sha": "3051bc1667e944e861e41ca477052dd82d452bc8"
+    },
+    {
+      "name": "mounted-guides.test.cjs",
+      "sha": "dca92b61cf98c363046c69e3ae4453a40213e9d5",
+      "source_revision": "a97b23108e54aa7fc82ad066ad05bf033c04ae48"
     }
-  ]
+  ],
+  "note": "Mounted guide navigation revision pinned per file; other source revisions retained."
 }

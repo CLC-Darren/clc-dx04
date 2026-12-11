@@ -10,6 +10,24 @@ function offlineHomeURLs(base) {
   const defaultHome = host === alias + lf ? base.origin + '/' : host === alias + dx ? base.origin + '/lf/' : lfOrigin + '/';
   return {allowed, defaultHome};
 }
+// Expose only prepared, still-valid public guides in explicitly configured child scopes.
+// Never fetch, register or clear a child's worker/cache from its parent.
+async function mountedOfflineGuides(base, entries) {
+  const result=[];
+  for(const item of entries||[]){
+    if(!/^(?:[a-z0-9-]+\/)+$/.test(item.path))continue;
+    const child=new URL(item.path,base);
+    if(child.origin!==base.origin||!child.pathname.startsWith(base.pathname)||child.pathname===base.pathname)continue;
+    const key='clc-offline-'+child.pathname+'-5-integration';
+    try{
+      if(!(await caches.keys()).includes(key))continue;
+      const guide=createOfflineReading([{path:'offline/',kind:'page',label:item.label}],child,key);
+      result.push(...await guide.availablePages());
+    }catch(_){}
+  }
+  return result;
+}
+
 /* CLC 離線導覽 v2 candidate. Load public-reading.v1.js first. */
 function installOfflineNavigation(config) {
   const base = new URL('./', self.registration.scope);
@@ -84,6 +102,9 @@ function installOfflineNavigation(config) {
       }
 
       const savedPages = await reading.availablePages();
+      // Only links from child guides explicitly prepared in this same origin.
+      const childGuides = await mountedOfflineGuides(base, config.mountedReading);
+      savedPages.push(...childGuides);
       const library = savedPages.length ? '<section aria-label="已儲存的公開頁面"><h2>可離線閱讀</h2><ul>' +
         savedPages.map(item => '<li><a href="' + safeHtml(item.url) + '">' + safeHtml(item.label) + '</a><br><small>上次更新：' +
           safeHtml(new Date(item.updatedAt).toLocaleString('zh-TW', {timeZone:'Asia/Taipei'})) + '</small></li>').join('') +
