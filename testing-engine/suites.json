@@ -113,6 +113,14 @@
       "profile": "unit",
       "level": "L2",
       "timeoutSeconds": 60
+    },
+    {
+      "id": "header-logo-mount",
+      "path": "tests/home/header-logo-mount.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
     }
   ]
 }
