@@ -41,3 +41,29 @@ test('DX preview host behaves like DX', () => {
   const P = 'https://lf-mount.clc-dx04.pages.dev';
   assert.equal(resolver(P + '/')(inside, P + '/events/christmas-2026/', FB).embed, true);
 });
+
+test('Hymn legacy and canonical entry always embeds beneath the DX/YA/SR Header', () => {
+  const HY = 'https://hymn-system.pages.dev';
+  for (const page of [DX + '/', DX + '/ya/', DX + '/sr/']) {
+    const r = resolver(page);
+    for (const mode of [{}, inside, { openMode: 'external' }]) {
+      assert.deepEqual(r(mode, HY + '/hymn-lyrics.html?songId=1#x', FB), { href: DX + '/hymn/hymn-lyrics.html?songId=1#x', newTab: false, embed: true });
+      assert.equal(r(mode, 'hymn-lyrics.html?mode=chords', FB).href, DX + '/hymn/hymn-lyrics.html?mode=chords');
+      assert.equal(r(mode, DX + '/hymn/', FB).embed, true);
+    }
+  }
+  const YA = 'https://clc-ya-portal.pages.dev', SR = 'https://clc-sr-portal.pages.dev';
+  for (const page of [YA + '/', SR + '/']) {
+    const r = resolver(page);
+    assert.deepEqual(r({}, 'hymn-lyrics.html?mode=chords#x', FB), { href: HY + '/hymn-lyrics.html?mode=chords#x', newTab: false, embed: true });
+  }
+  const CP = { mount: '/dx', v: p => p.indexOf('/dx/') === 0 ? p.slice(3) : '/lf' + p, local: h => h.replace(DX, LF + '/dx').replace(YA, LF + '/dx/ya').replace(SR, LF + '/dx/sr') };
+  for (const page of [LF + '/dx/', LF + '/dx/ya/', LF + '/dx/sr/']) {
+    const r = resolver(page, CP);
+    assert.equal(r({}, HY + '/', FB).href, LF + '/dx/hymn/');
+    assert.equal(r({}, 'hymn-lyrics.html?mode=chords', FB).href, LF + '/dx/hymn/hymn-lyrics.html?mode=chords');
+    assert.equal(r({}, DX + '/hymn/', FB).embed, true);
+  }
+  assert.equal(resolver(DX + '/')({}, 'https://example.com/', FB), FB);
+  assert.equal(resolver(DX + '/')({}, 'javascript:alert(1)', FB), FB);
+});
