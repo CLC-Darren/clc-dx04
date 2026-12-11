@@ -68,7 +68,9 @@
     } catch (_) {}
     return null;
   }
-  window.clcVerseWait = function ({ timeout = 8000, delay = 200, index = -1 } = {}) {
+  window.clcVerseWait = function ({ timeout = 8000, delay = 200, index = -1, background = false } = {}) {
+    // Background reads never acquire the global interaction lock or consume the transition verse.
+    if (background) return () => {};
     const held = carry < 0 && !overlay && shellHold(timeout);
     if (held) return held;
     clearTimeout(hideTimer);
@@ -100,6 +102,7 @@
         // 淡出再拿掉（直接 remove 的話，暗色＋模糊那層會「跳」掉；換站的快照蓋板跟著同一刻一起淡出，見 clc-site-enter.js）
         hideTimer = setTimeout(() => {
           const el = overlay; overlay = null;
+          if (!el) return;
           blockedEvents.forEach(type => window.removeEventListener(type, blockInteraction, true));
           window.dispatchEvent(new Event('clc-verse-wait-hide'));
           el.style.opacity = '0';

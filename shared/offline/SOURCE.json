@@ -1,0 +1,34 @@
+{
+  "repository": "DX04L/shared-engines",
+  "revision": "6ad3ff76f18d3c7bc0c0c9784fdd3d49dcd75467",
+  "status": "integration",
+  "files": [
+    {
+      "name": "public-reading.v1.js",
+      "sha": "d2206a00cd186f662d732cbf0e5b77e8585f2198"
+    },
+    {
+      "name": "offline-navigation.v2.js",
+      "sha": "12edae007cd14da591a097dee46acbcd7ecf5999",
+      "source_revision": "a97b23108e54aa7fc82ad066ad05bf033c04ae48"
+    },
+    {
+      "name": "public-reading.test.cjs",
+      "sha": "b768062142b1f8a40bd916689659dc9563e3491d"
+    },
+    {
+      "name": "offline-home.test.cjs",
+      "sha": "10616b90ad484ab54fe533055b67626f89bca5ef"
+    },
+    {
+      "name": "release-lifecycle.test.cjs",
+      "sha": "3051bc1667e944e861e41ca477052dd82d452bc8"
+    },
+    {
+      "name": "mounted-guides.test.cjs",
+      "sha": "dca92b61cf98c363046c69e3ae4453a40213e9d5",
+      "source_revision": "a97b23108e54aa7fc82ad066ad05bf033c04ae48"
+    }
+  ],
+  "note": "Mounted guide navigation revision pinned per file; other source revisions retained."
+}

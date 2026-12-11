@@ -106,7 +106,13 @@
     const now = Date.now();
     // 登入確定是「沒登入」（DX 鎖著、已不在確認中）：馬上收掉，讓歡迎／登入畫面出來
     if (d.classList.contains('dx-locked') && !d.classList.contains('dx-auth-pending') && document.readyState !== 'loading') return finish();
-    const ok = document.readyState !== 'loading' && !d.classList.contains('dx-locked') && now - last >= 500 && (!d.dataset.clcWait || d.dataset.clcWait === 'video') && pageWaitDone() && imgsDone() && videosDone() && framesDone();
+    // On home screens the app cards/header are usable before thumbnails and embeds finish.
+    // Authentication remains a hard gate; do not change role or reveal protected content.
+    const home = isHome(vp);
+    const header = document.getElementById('clc-header');
+    const headerReady = !header || !!header.firstElementChild;
+    const mediaReady = home ? headerReady : imgsDone() && videosDone() && framesDone();
+    const ok = document.readyState !== 'loading' && !d.classList.contains('dx-locked') && !d.classList.contains('dx-auth-pending') && now - last >= 500 && (!d.dataset.clcWait || d.dataset.clcWait === 'video') && pageWaitDone() && mediaReady;
     if (ok || now - start > 6000) finish(); else setTimeout(tick, 100);
   }
   function begin() {

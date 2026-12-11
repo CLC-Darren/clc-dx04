@@ -28,7 +28,13 @@ test('Worker：/hymn/ 轉送到 hymn-system.pages.dev，只插登入保管箱（
   const s = read('_worker.js');
   assert.match(s, /APP_PROXIES = \{ hymn: 'https:\/\/hymn-system\.pages\.dev' \}/);
   assert.match(s, /pathname\.startsWith\('\/hymn\/'\)\) return proxyApp\(request, 'hymn', url\)/);
-  assert.match(s, /if \(!location\) return injectVault\(upstream\)/);
+  const handler = s.slice(s.indexOf('async function proxyApp('), s.indexOf('async function proxy(request'));
+  assert.match(handler, /if \(!location\) \{/);
+  // The only unwrapped HTML response is the explicit public offline guide.
+  assert.match(handler, /key === 'hymn' && request\.method === 'GET' && url\.pathname === prefix \+ '\/offline\/' && !url\.search/);
+  assert.match(handler, /upstream\.status === 200 && upstream\.headers\.get\('X-CLC-Offline-Public'\) === '1'/);
+  assert.match(handler, /!upstream\.headers\.has\('set-cookie'\)[^\n]+return upstream;\s*return injectVault\(upstream\);/);
+  assert.match(handler, /rewriteLocation\(location, upstreamUrl, prefix, url\.origin\)/);
 });
 
 test('登入：Hymn（/hymn/ App）打開時跟著所在入口的登入；入口由打開它的站台決定', () => {

@@ -4,7 +4,7 @@
   <script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{var C=window.CLCPath,V=function(x){return C?C.v(x):x};if(top===self&&!new URLSearchParams(location.search).has('welcome')&&!new URLSearchParams(location.search).has('sleep')&&(!window.CLCVault||(['dx','lf'].includes(window.CLCVault.entry)&&window.CLCVault.has('firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]')))&&/^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(V(location.pathname))&&matchMedia('(pointer:coarse)').matches&&localStorage.getItem('clc_track_ok')==='1'){var p=V(location.pathname),h=new URLSearchParams(location.search).get('lfhome');location.replace((C?C.r('/sites/'):'/sites/')+'?site='+(p.indexOf('/ya/')===0?'ya':p.indexOf('/sr/')===0?'sr':'dx')+(h?'&lfhome='+encodeURIComponent(h):''))}}catch(e){}})()</script>
   <link rel="stylesheet" href="/login-gate.css?v=20261119-verse-wait">
   <link rel="stylesheet" href="/light-theme.css?v=4">
-  <script src="/verse-wait.js?v=9"></script>
+  <script src="/verse-wait.js?v=20261209-entry2"></script>
   <script src="/login-gate.js?v=20261204-entryfix2"></script>
   <link rel="stylesheet" href="/shared/desktop/dashboard-widgets.v1.css?v=1">
   <link rel="stylesheet" href="/shared/desktop/desktop.v1.css?v=20">
@@ -12,20 +12,21 @@
   <link rel="stylesheet" href="/shared/desktop/desk-cards.v1.css?v=2">
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=1">
   <script src="/shared/desktop/desktop.v1.js?v=38"></script>
+  <script src="/shared/desktop/scroll-chain.v2.js?v=2.0.0" data-scroll-chain-roots="#dxDesk,#dxUtility" defer></script>
   <script src="/shared/desktop/app-entries.v1.js?v=11"></script>
   <script src="/shared/desktop/app-cabinet.v1.js?v=3"></script>
   <script src="/shared/platform/platform-ui.v1.js?v=1" data-platform-site="dx"></script>
   <script src="/shared/toolbar/toolbar.v1.js?v=1"></script>
   <script src="/reorder.js?v=shared-todo-4"></script>
   <link rel="stylesheet" href="/shared/desktop/dashboard-todos.v1.css?v=1">
-  <script src="/shared/desktop/dashboard-todos.v1.js?v=1"></script>
+  <script src="/shared/desktop/dashboard-todos.v1.js?v=20261209-entry2"></script>
   <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
-  <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=8"></script>
+  <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=9"></script>
   <script src="/shared/upload/clc-icon-upload.v1.js?v=1"></script>
   <script src="/shared/dialog/dialog-keyboard.v1.js?v=2"></script><!-- 對話框避開鍵盤（平板） -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <script src="clc-site-enter.js?v=20261201k"></script>
+  <script src="clc-site-enter.js?v=20261209-entry2"></script>
   <script>window.flatName = function (n) { return String(n || "").replace(/\s*\r?\n\s*/g, " "); };</script><!-- App 名稱可含換行（給 YA、SR 斷句），DX 本站顯示成一行 -->
   <script>document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive:false });</script><!-- iPhone／iPad 雙指縮放（主頁鎖縮放，同 LF） -->
   <style>html { touch-action:manipulation; } @media (pointer:coarse) { input, textarea, select { font-size:16px !important; } }</style><!-- 關雙擊放大；觸控裝置輸入框 16px，iPhone 點輸入框才不會自動放大 -->
@@ -915,6 +916,7 @@
 
   <footer class="border-t border-slate-200 dark:border-white/10 py-3.5 text-center text-[10px] md:text-xs text-slate-500 dark:text-brand-muted">
     <p>© 2026 CLC. Powered by Cloudflare &amp; GitHub.</p>
+    <p><a href="offline/" class="underline">離線閱讀</a></p>
   </footer>
 
   <script src="clc-sso.js?v=20261209-entryfix1"></script>
@@ -1322,7 +1324,7 @@
             items: merged,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
             updatedBy: String(window.currentAdminEmail || '')
-          });
+          }, { merge:true });
           return merged;
         });
         apps = items.filter(inArea);
@@ -1502,17 +1504,49 @@
         }
       });
 
+      // One-time arcade cabinet publication; only the authorized administrator can write.
+      const ARCADE_APPS = [
+        {id:'pac-man',name:'Pac-Man 小精靈',url:'/lf/games/pac-man/',icon:'/lf/games/pac-man/icon.svg',homeVisible:false,embeddable:true},
+        {id:'brick-breaker',name:'Brick Breaker 打磚塊',url:'/lf/games/brick-breaker/',icon:'/lf/games/brick-breaker/icon.svg',homeVisible:false,embeddable:true}
+      ];
+      let arcadeSeedBusy=false, arcadeSeedState=null;
+      const arcadeKey = url => String(url || '').replace(/^https?:\/\/[^/]+/i,'').replace(/^\/lf\//,'/').replace(/\/?(?:index\.html)?(?:[?#].*)?$/,'/');
+      function seedArcadeApps() {
+        if (!isAdmin() || arcadeSeedBusy || !arcadeSeedState || ARCADE_APPS.every(a=>arcadeSeedState.includes(a.id))) return;
+        arcadeSeedBusy=true;
+        const ref=window.db.collection('dx04_settings').doc('apps');
+        window.db.runTransaction(async tx=>{
+          const snap=await tx.get(ref), d=snap.exists?snap.data():{};
+          const saved=Array.isArray(d.items)?d.items:DEFAULT_APPS;
+          const seeded=new Set(Array.isArray(d.arcadeSeeded)?d.arcadeSeeded:[]);
+          const next=saved.slice();
+          let changed=false;
+          for(const item of ARCADE_APPS){
+            if(seeded.has(item.id))continue;
+            if(!next.some(a=>a&& (a.id===item.id||arcadeKey(a.url)===arcadeKey(item.url)))){
+              if(next.length>=MAX_APPS)continue;
+              next.push({...item});
+            }
+            seeded.add(item.id);changed=true;
+          }
+          if(changed)tx.set(ref,{items:next,arcadeSeeded:[...seeded],updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:String(window.currentAdminEmail||'')},{merge:true});
+        }).catch(err=>console.warn('Arcade cabinet publication failed',err)).finally(()=>{arcadeSeedBusy=false});
+      }
       // ---------- 讀取 ----------
       render();
       checkEmbeds();
       window.addEventListener('clc-admin-changed', render);
-      const finish = window.clcVerseWait?.();
+      window.addEventListener('clc-admin-changed', seedArcadeApps);
+      // App list refresh after the existing auth gate; keep the rendered desktop interactive.
+      const finish = () => {};
       try {
         window.db.collection('dx04_settings').doc('apps').onSnapshot(snap => {
           finish?.();
           const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : DEFAULT_APPS;
+          arcadeSeedState=Array.isArray(snap.data()?.arcadeSeeded)?snap.data().arcadeSeeded:[];
           const valid = items.filter(validItem);
           apps = valid.filter(inArea);
+          seedArcadeApps();
           try { localStorage.setItem(CACHE_KEY, JSON.stringify(valid)); } catch (_) {}
           render();
           checkEmbeds();
@@ -1577,7 +1611,7 @@
 
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(err => console.warn('SW 失敗', err));
+        navigator.serviceWorker.register(new URL('sw.js', location.href.split(/[?#]/)[0])).catch(err => console.warn('SW 失敗', err));
       });
     }
 

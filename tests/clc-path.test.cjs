@@ -45,6 +45,10 @@ test('legacy LF proxy removes only native mount injection before adding old entr
   fn(res,'lf',null);
   assert.equal(handlers[0][0],'script[data-clc-lf-mount]');
   let removed=false; handlers[0][1].element({remove(){removed=true;}}); assert.equal(removed,true);
-  assert.equal(handlers[1][0],'head');
+  assert.equal(handlers[1][0],'script[src^="/dx/shared/widgets/assist/assist-bubble.v1.js?"]');
+  let assistantSrc='/dx/shared/widgets/assist/assist-bubble.v1.js?v=32';
+  handlers[1][1].element({getAttribute(name){assert.equal(name,'src');return assistantSrc;},setAttribute(name,value){assert.equal(name,'src');assistantSrc=value;}});
+  assert.equal(assistantSrc,'/shared/widgets/assist/assist-bubble.v1.js?v=32');
+  assert.equal(handlers[2][0],'head');
   handlers.length=0; fn(res,'sr',null); assert.equal(handlers.length,1); assert.equal(handlers[0][0],'head');
 });
