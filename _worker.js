@@ -1,3 +1,4 @@
+import { relay as secondBrainRelay } from './shared/auth/second-brain-relay.v1.mjs';
 import { handlePlatform } from './shared/platform/platform-worker.v1.mjs';
 import { handleSharedApps } from './shared/platform/shared-apps.v1.mjs';
 /*
@@ -756,6 +757,7 @@ export default {
       }
     }
 
+    if (url.pathname.startsWith('/api/second-brain/')) return secondBrainRelay(request);
     if (url.pathname === '/api/platform/v1') return handlePlatform(request, env);
     if (url.pathname === '/api/site-info') return handleSiteInfo(request, ctx);
     if (url.pathname === '/api/shared-apps') return handleSharedApps(request, ctx);

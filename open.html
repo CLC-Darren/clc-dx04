@@ -92,12 +92,15 @@
       const id = new URLSearchParams(location.search).get('id') || '';
       const frame = document.getElementById('appFrame');
       const msg = document.getElementById('appMessage');
+      const sb=new URLSearchParams(location.search).get('secondBrain');
+      if(sb!==null){if(!['/','/management','/architecture'].includes(sb)){msg.textContent='找不到 Second Brain 頁面。';return}const script=document.createElement('script');script.src=(window.CLCPath?window.CLCPath.r('/shared/auth/second-brain-dx-login.v1.js'):'/shared/auth/second-brain-dx-login.v1.js')+'?v=20261212-1';document.body.append(script);return}
       function safeUrl(v) {
         try { const u = new URL(String(v || ''), location.href); return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : ''; } catch (_) { return ''; }
       }
       function show(app) {
         const url = app && safeUrl(app.url);
         if (!url) { msg.textContent = '找不到這個分站，可能已被移除。'; return false; }
+        const target=new URL(url);if(target.origin==='https://second-brain-portal.darren710404.workers.dev'&&['/','/management','/architecture'].includes(target.pathname)){const dest='/open.html?'+new URLSearchParams({secondBrain:target.pathname});location.replace(window.CLCPath?window.CLCPath.r(dest):dest);return true}
         document.title = app.name + ' | CLC DX04';
         if (app.embeddable === false) { location.replace(url); return true; }
         checkEmbed(url);
