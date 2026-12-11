@@ -73,6 +73,46 @@
       "profile": "unit",
       "level": "L2",
       "timeoutSeconds": 60
+    },
+    {
+      "id": "vault-storage",
+      "path": "tests/assist/vault.test.js",
+      "kind": "script",
+      "profile": "browser",
+      "level": "L3",
+      "timeoutSeconds": 120
+    },
+    {
+      "id": "site-card-auth",
+      "path": "tests/assist/site-card.test.mjs",
+      "kind": "script",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "header-invariants",
+      "path": "tests/home/header-invariants.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "home-shared-apps",
+      "path": "tests/home/home-shared-apps.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "shared-apps-api",
+      "path": "tests/platform/shared-apps.test.mjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
     }
   ]
 }
