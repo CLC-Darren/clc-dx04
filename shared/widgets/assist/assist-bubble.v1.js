@@ -23,7 +23,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '30';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '31';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40, CW = 150, CH = 209;   // CW/CH：浮動時全身貓的大小（頭約是貼邊小頭的兩倍）
@@ -211,14 +211,14 @@
     function fromLF() {
       if (o.always === true) return true;
       try {
-        if (location.hostname === 'linfamily.pages.dev' || /^\/lf(?:\/|$)/.test(location.pathname)) return true;
+        if ((/^(?:[a-z0-9-]{1,63}\.)?linfamily\.pages\.dev$/.test(location.hostname)) || /^\/lf(?:\/|$)/.test(location.pathname)) return true;
         if (new URLSearchParams(location.search).get('lfhome')) return true;
         if (sessionStorage.getItem('lfHome') || sessionStorage.getItem('clc_entry_site') === 'lf') return true;
       } catch (_) {}
       return false;
     }
     var DEF_EDGE = o.side === 'right' ? 'right' : 'left';
-    var hoverMode = /^\/lf(?:\/|$)/.test(location.pathname) || location.hostname === 'linfamily.pages.dev';
+    var hoverMode = /^\/lf(?:\/|$)/.test(location.pathname) || (/^(?:[a-z0-9-]{1,63}\.)?linfamily\.pages\.dev$/.test(location.hostname));
     var hoverTimer = null, hoverOpened = false;
     var items = [{ id: 'copy-link', order: 90, label: '複製網址', icon: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>', onSelect: copyLink }], active = false, hidden = false, isOpen = false, nodes = [], extra = [], off = 0, swiped = false;
     var MAXV = 4;   // 一次最多顯示 4 格，其餘像滑軌（carousel）往上滑才看得見

@@ -3,7 +3,7 @@ on:
   push:
     branches: ['integration/offline-entry-20261209', 'integration/offline-release-20261210']
   pull_request:
-    paths: ['sw.js','shared/offline/**','offline/**','_headers']
+    paths: ['sw.js','shared/offline/**','offline/**','_headers','shared/widgets/assist/**','tests/assist/pinky-hover.browser.cjs']
 permissions:
   contents: read
 jobs:
@@ -32,3 +32,6 @@ jobs:
           NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/vault.test.js
       - name: Existing assistant and LF shell regression (pinned LF fixture)
         run: LF_DIR="$GITHUB_WORKSPACE/tests/assist/fixtures/lf" NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/regression.js
+
+      - name: Pinky-L mouse hover and touch regression across LF origins
+        run: NODE_PATH="$RUNNER_TEMP/offline-pw/node_modules" node tests/assist/pinky-hover.browser.cjs
