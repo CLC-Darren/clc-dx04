@@ -124,7 +124,8 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     const IMG = 'data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs=';
     await p.goto(H + '/sr/a.html'); await p.waitForTimeout(300);
     const vw0 = await p.evaluate(() => innerWidth);
-    await p.evaluate(({ img, w }) => { localStorage.setItem('clc_card_sr', JSON.stringify([{ w, h: 800, bg: '#112233', img, at: Date.now() }]));
+    await p.addInitScript(() => { if(sessionStorage.getItem('snapshot-fixture')==='1' && /^\/(sr|ya)\/(?:e\.html|index\.html)?$/.test(location.pathname)) { window.CLCVault={entry:'sr'}; window.auth={currentUser:{email:'snapshot@example.test',emailVerified:true}}; } });
+    await p.evaluate(({ img, w }) => { sessionStorage.setItem('snapshot-fixture','1'); localStorage.setItem('clc_card_sr', JSON.stringify([{ w, h: 800, bg: '#112233', img, at: Date.now(), revision:'dx-card-20261212-1',owner:'sr:snapshot@example.test' }]));
       sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), verse: 2 })); sessionStorage.setItem('clc_verse_next', '2'); }, { img: IMG, w: vw0 });
     await p.addInitScript(() => { if (!/^\/sr\/(e\.html)?$/.test(location.pathname)) return; window.__busy = false;
       new MutationObserver(() => { const c = document.getElementById('clc-site-enter'); if (c && window.__first === undefined) window.__first = { img: /gif/.test(c.style.backgroundImage), bg: c.style.backgroundColor, layers: c.children.length, filter: c.style.filter || '', verse: !!c.querySelector('[data-v]') }; if (c && document.getElementById('clc-sso-busy')) window.__busy = true; }).observe(document, { childList: true, subtree: true }); });
@@ -150,6 +151,8 @@ let fail = 0; const ok = (tag, name, cond, extra) => { if (!cond) fail++; consol
     await p.evaluate(() => { localStorage.removeItem('clc_card_sr'); });
     await p.goto(H + '/sr/', { waitUntil: 'commit' }); await p.waitForTimeout(400);
     ok(tag, '站卡：沒有站卡的直接開首頁不蓋', await p.evaluate(() => !document.getElementById('clc-site-enter')));
+
+    await p.evaluate(() => { sessionStorage.removeItem('snapshot-fixture'); });
 
     // I. LF 框裡換站：不換頁，新站在背後的框載好前舊框一直蓋著（零時差），好了才淡出；返回回上一站
     await p.goto(H + '/lf/t.html'); await p.waitForTimeout(800);

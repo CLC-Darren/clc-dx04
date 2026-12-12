@@ -27,7 +27,7 @@
     return false;
   }
 
-  function paint(noImages) {
+  function paint(noImages, publicCard = false) {
     const W = innerWidth, H = innerHeight, bg = pageBg();
     const c = document.createElement('canvas'); c.width = Math.round(W * K); c.height = Math.round(H * K);
     const g = c.getContext('2d'); g.scale(K, K);
@@ -87,6 +87,7 @@
       g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
       try { g.letterSpacing = cs.letterSpacing === 'normal' ? '0px' : cs.letterSpacing; } catch (_) {}
       const upper = cs.textTransform === 'uppercase';
+      if (publicCard) continue; // public fallback is layout-only; never draw private text or photos
       for (const t of el.childNodes) {
         if (t.nodeType !== 3 || chars > 4000) continue;
         const s = t.textContent;
@@ -112,7 +113,7 @@
     o.filter = `blur(${BLUR}px)`; o.drawImage(c, -BLUR * 2, -BLUR * 2, out.width + BLUR * 4, out.height + BLUR * 4);
     o.filter = 'none'; o.fillStyle = DIM; o.fillRect(0, 0, out.width, out.height);
     let img = '';
-    try { img = out.toDataURL('image/jpeg', .72); } catch (_) { return noImages ? null : paint(true); } // 有圖片讓畫布不能輸出：不畫圖片再試一次
+    try { img = out.toDataURL('image/jpeg', .72); } catch (_) { return noImages ? null : paint(true, publicCard); } // 有圖片讓畫布不能輸出：不畫圖片再試一次
     return { img, bg };
   }
 
@@ -123,24 +124,25 @@
       if (scrolled()) return; // 捲動過：保留上一張（頂端的樣子）
       const p = paint();
       if (!p) return;
-      window.CLCSiteEnter.putCard(i, { w: innerWidth, h: innerHeight, bg: p.bg, img: p.img, at: Date.now() });
-      upload(i, p);
+      if (window.CLCSiteEnter.putCard(i, { w: innerWidth, h: innerHeight, bg: p.bg, img: p.img, at: Date.now() })) upload(i);
     } catch (_) {} // 畫到外部圖片等：這次不存
   }
   // YA、SR 的站卡也上傳一份到網站，當作第一次來的人的預設站卡（_worker.js /api/site-card）。只有 Superuser、最多 6 小時一次。
-  function upload(i, p) {
-    if (!i || !window.isSuperuser) return;
-    const form = innerWidth < 768 ? 'phone' : 'desktop', mark = 'clc_card_up_' + i + '_' + form;
+  const uploading = new Set();
+  function upload(i) {
+    if (!i || !window.isSuperuser || !window.CLCSnapshotEngine) return;
+    const form = innerWidth < 768 ? 'phone' : 'desktop', mark = 'clc_card_up_' + i + '_' + form + '_' + window.CLCSiteEnter.revision;
     let tok = null;
     try {
       if (Date.now() - (+localStorage.getItem(mark) || 0) < 6 * 3600000) return;
       const o = JSON.parse(localStorage.getItem('clc_sso_google') || 'null');
       if (o && o.t && o.exp > Date.now() + 60000) tok = o.t;
     } catch (_) {}
-    if (!tok) return;
-    try { localStorage.setItem(mark, String(Date.now())); } catch (_) {}
+    if (!tok || uploading.has(mark)) return;
+    const p = paint(true,true); if(!p) return;
+    uploading.add(mark);
     fetch(window.CLCPath ? window.CLCPath.r('/api/site-card') : '/api/site-card', { method: 'POST', keepalive: p.img.length < 60000, headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ idToken: tok, site: ['dx', 'ya', 'sr'][i], form, img: p.img, bg: p.bg }) }).catch(() => {});
+      body: JSON.stringify({ idToken: tok, site: ['dx', 'ya', 'sr'][i], form, img: p.img, bg: p.bg, revision:window.CLCSiteEnter.revision }) }).then(r=>window.CLCSnapshotEngine.markUploaded(localStorage,mark,r)).catch(()=>{}).finally(()=>uploading.delete(mark));
   }
   function clear() { try { window.CLCSiteEnter && window.CLCSiteEnter.clearCards(); } catch (_) {} }
 

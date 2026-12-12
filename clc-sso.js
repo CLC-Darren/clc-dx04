@@ -461,7 +461,7 @@
   function installSiteSwipe() {
     if (trackPage || framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
-      const s = document.createElement('script'); s.src = CP.r('/clc-site-snap.js?v=20261201e'); s.async = true; document.head.appendChild(s);
+      const s = document.createElement('script'); s.src = CP.r('/clc-site-snap.js?v=20261212-snapshot1'); s.async = true; document.head.appendChild(s);
     }
     let gesture = null, visual = null, navigating = false;
     // 只在 DX、YA、SR 各自的首頁可以換站；子頁（例如 /sr/events/…、/ya/hymn-lyrics.html、admin-xxx.html）不能左右滑、沒有箭頭、鍵盤 ← → 也不換站
@@ -474,7 +474,7 @@
     let verseIdx = -1;
     if (!window.clcVerseWait) import(CP.r('/verse-wait.js?v=20261209-entry2')).catch(() => {}); // 站卡上的經文（很小，先載）
     function saveSelf() {
-      if (document.prerendering || !snap() || navigating || visual || gesture || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('clc-site-entering')) return;
+      if (document.prerendering || !snap() || !window.isSuperuser || window.__clcShellHidden || navigating || visual || gesture || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('dx-auth-pending') || document.documentElement.classList.contains('clc-site-entering')) return;
       snap().save(currentSite());
     }
     function setParts(t) { visual.parts.forEach(el => { el.style.transform = t; }); }
@@ -641,6 +641,22 @@
       // 若驗證比初始輪詢晚完成，仍能進軌道，不必重開 PWA。
       if (window.isSuperuser && window.clcSiteRoleState === 'superuser' && window.top === window && matchMedia('(pointer:coarse)').matches && ['dx','lf'].includes(entry.key) && isHome()) preload();
     });
+    // Refresh after the visible home settles, including returning to a preloaded station.
+    // Limit mutation-triggered work to one attempt per 30s; no canvas work during a gesture.
+    let snapshotTimer=0, lastSnapshotAttempt=0;
+    function scheduleSnapshot() {
+      if (!isHome() || window.__clcShellHidden || document.hidden || !window.isSuperuser || snapshotTimer) return;
+      snapshotTimer=setTimeout(()=>{
+        snapshotTimer=0;
+        if (window.__clcShellHidden || document.hidden || !isHome()) return;
+        lastSnapshotAttempt=Date.now(); saveTries=0; settledSave();
+      },Math.max(1500,30000-(Date.now()-lastSnapshotAttempt)));
+    }
+    window.addEventListener('clc-shell-visibility',e=>{if(e.detail?.visible)scheduleSnapshot()});
+    window.addEventListener('clc-admin-changed',scheduleSnapshot);
+    window.addEventListener('pageshow',scheduleSnapshot);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSnapshot()});
+    if(isHome() && document.body) new MutationObserver(scheduleSnapshot).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','src','hidden']});
     window.addEventListener('pagehide', saveSelf); // 離開首頁（開 App、換頁）時存下畫面
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSelf(); });
 
