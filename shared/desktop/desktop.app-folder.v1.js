@@ -46,6 +46,7 @@
     }
     function folderCanEdit(){return !!folderApi && canEdit() && (!opts.folderCanEdit || opts.folderCanEdit());}
     if(folderApi) folderUI=folderApi.mount({canEdit:folderCanEdit,getFolders:function(){return folderState;},getApps:folderApps,
+      getMetrics:function(){var icon=root.querySelector('.dk-app [data-dk-app-icon],.dk-app .af-mini');return {icon:icon?.offsetWidth||icon?.getBoundingClientRect().width||0};},
       getTrigger:function(fid){var f=folderState.find(function(x){return x.id===fid;});if(!f)return null;var view=f.members.map(folderFor).find(function(x){return x&&x.id===fid;});return items.get(view?.anchor||f.anchor)?.el?.querySelector('.af-tile');},
       onChange:function(next){if(!folderCanEdit())return;setFolders(next);return opts.saveFolders(next);}});
     function paintFolder(id,o){

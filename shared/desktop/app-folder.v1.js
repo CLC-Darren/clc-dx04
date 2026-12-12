@@ -1,7 +1,10 @@
 /* App Folder v1 candidate — Samsung-inspired, no host side effects until mount. */
 (function appFolderModule(root){
   "use strict";
-  const COLORS=["default","blue","green","pink","purple","yellow"];
+  const COLORS=["default","blue","green","pink","purple","yellow"], PAGE_SIZE=16;
+  const pageCount=members=>Math.max(1,Math.ceil(members.length/PAGE_SIZE));
+  const pageSlice=(members,page)=>members.slice(Math.max(0,Math.min(pageCount(members)-1,page))*PAGE_SIZE,Math.max(0,Math.min(pageCount(members)-1,page))*PAGE_SIZE+PAGE_SIZE);
+  function moveMember(members,id,index){const from=members.indexOf(id);if(from<0)return members.slice();const next=members.filter(x=>x!==id);next.splice(Math.max(0,Math.min(next.length,index)),0,id);return next;}
   const isId=x=>typeof x==="string"&&x.length>0&&x.length<=200;
   const title=x=>typeof x==="string"?x.trim().slice(0,40):"";
   function normalize(input){
@@ -58,7 +61,7 @@
   // Host owns authorization, persistence and original app launching. No app records are mutated.
   function mount(options){
     const o=options,doc=o.document||root.document;
-    let dialog=null,opened=null,focusReturn=null,activeDrag=null;
+    let dialog=null,opened=null,focusReturn=null,activeDrag=null,page=0,clearGesture=null;
     const canEdit=()=>!!o.canEdit();
     const folders=()=>normalize(o.getFolders());
     const apps=()=>new Map(o.getApps().filter(x=>x&&isId(x.id)).map(x=>[x.id,x]));
@@ -80,15 +83,15 @@
       t.setAttribute("aria-label",label(f));t.dataset.folderId=f.id;return t;
     }
     function close(){
-      activeDrag=null;
+      activeDrag=null;clearGesture?.();clearGesture=null;
       if(dialog){const d=dialog;dialog=null;opened=null;d.close();d.remove();}
       if(focusReturn?.isConnected)focusReturn.focus();focusReturn=null;
     }
-    function open(id,trigger){
+    function open(id,trigger,initialPage=0){
       const f=get(id);if(!f)return;
       if(dialog)close();
-      opened=id;focusReturn=trigger||doc.activeElement;
-      const d=node(doc,"dialog","af-dialog");dialog=d;d.setAttribute("aria-label",label(f));
+      opened=id;page=initialPage;focusReturn=trigger||doc.activeElement;
+      const d=node(doc,"dialog","af-dialog af-folder-dialog");dialog=d;d.setAttribute("aria-label",label(f));
       d.addEventListener("cancel",e=>{e.preventDefault();close();});
       d.addEventListener("click",e=>{if(e.target===d)close();});
       d.addEventListener("dragover",e=>{if(activeDrag&&!e.target.closest(".af-panel")){e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="move";}});
@@ -98,7 +101,7 @@
     // Both create and add use the same icon-grid picker. Nothing is saved until Done.
     function openPicker(config,trigger){
       if(!canEdit())return false;
-      const source=config.sourceId,folderId=config.folderId;
+      const source=config.sourceId,folderId=config.folderId,returnPage=page;
       const initial=apps(),taken=new Set(folders().flatMap(f=>f.members));
       if(source&&(!initial.has(source)||taken.has(source)))return false;
       if(folderId&&!get(folderId))return false;
@@ -120,7 +123,7 @@
       footer.append(done);wrap.append(header,search,grid,hint,footer);d.append(wrap);
       function cancelPicker(){
         const prev=focusReturn;close();
-        if(folderId&&get(folderId))open(folderId,o.getTrigger?.(folderId)||prev);
+        if(folderId&&get(folderId))open(folderId,o.getTrigger?.(folderId)||prev,returnPage);
       }
       function eligible(){
         const current=apps(),used=new Set(folders().flatMap(f=>f.members));
@@ -160,7 +163,7 @@
         else apply({type:"add",folderId:id,members});
         const f=get(id);
         if(!f||!members.some(m=>f.members.includes(m))){render();return;}
-        const prev=focusReturn;close();open(id,o.getTrigger?.(id)||prev);
+        const prev=focusReturn;close();open(id,o.getTrigger?.(id)||prev,folderId?returnPage:0);
       }
       d.addEventListener("cancel",e=>{e.preventDefault();cancelPicker();});
       d.addEventListener("click",e=>{if(e.target===d)cancelPicker();});
@@ -181,73 +184,127 @@
       wrap.append(grid);d.append(wrap);d.addEventListener("cancel",e=>{e.preventDefault();close();});d.addEventListener("click",e=>{if(e.target===d)close();});doc.body.append(d);d.showModal();return true;
     }
     function paint(){
-      if(!dialog)return;
+      if(!dialog||!opened)return;
       const f=get(opened);if(!f){close();return;}
-      const d=dialog,available=apps(),editable=canEdit();d.replaceChildren();
-      const wrap=node(doc,"section","af-panel");wrap.dataset.color=f.color;
+      clearGesture?.();clearGesture=null;
+      const d=dialog,available=apps(),editable=canEdit();
+      const members=f.members.filter(id=>available.has(id)),total=pageCount(members);
+      page=Math.max(0,Math.min(page,total-1));
+      d.replaceChildren();
+      const wrap=node(doc,"section","af-panel af-folder-panel");wrap.dataset.color=f.color;
+      const metrics=o.getMetrics?.()||{};
+      if(Number.isFinite(metrics.icon)&&metrics.icon>0)wrap.style.setProperty("--af-app-size",Math.round(metrics.icon)+"px");
       const header=node(doc,"header","af-header"),name=node(doc,"input","af-name");name.value=f.name;name.placeholder="資料夾名稱";name.maxLength=40;name.readOnly=!editable;name.setAttribute("aria-label","資料夾名稱");
       name.addEventListener("change",()=>{apply({type:"rename",folderId:f.id,name:name.value});d.setAttribute("aria-label",name.value.trim()||"資料夾");});
       name.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();name.blur();}});
       header.append(name);
+      const tools=node(doc,"div","af-header-tools"),colors=node(doc,"div","af-colors");colors.hidden=true;
       if(editable){
-        const palette=button(doc,"af-palette","●",()=>{colors.hidden=!colors.hidden;});palette.setAttribute("aria-label","資料夾顏色");header.append(palette);
+        const plus=button(doc,"af-header-add","+",()=>openPicker({folderId:f.id},o.getTrigger?.(f.id)||focusReturn));plus.setAttribute("aria-label","新增 App");tools.append(plus);
+        const palette=button(doc,"af-palette","",()=>{colors.hidden=!colors.hidden;palette.setAttribute("aria-expanded",String(!colors.hidden));});palette.setAttribute("aria-label","資料夾顏色");palette.setAttribute("aria-expanded","false");palette.dataset.color=f.color;tools.append(palette);
+        for(const color of COLORS){const swatch=button(doc,"af-swatch","",()=>{apply({type:"color",folderId:f.id,color});paint();});swatch.dataset.color=color;swatch.setAttribute("aria-label",color);swatch.setAttribute("aria-pressed",String(color===f.color));colors.append(swatch);}
       }
-      header.append(button(doc,"af-close","×",close));header.lastChild.setAttribute("aria-label","關閉資料夾");wrap.append(header);
-      const colors=node(doc,"div","af-colors");colors.hidden=true;
-      for(const color of COLORS){const b=button(doc,"af-swatch","",()=>{apply({type:"color",folderId:f.id,color});paint();});b.dataset.color=color;b.setAttribute("aria-label",color);b.setAttribute("aria-pressed",String(color===f.color));colors.append(b);}
-      wrap.append(colors);
-      const grid=node(doc,"div","af-grid");
-      for(const id of f.members){
-        const app=available.get(id);if(!app)continue;
-        const b=node(doc,"div","af-app");
-        let suppressUntil=0;
-        b.dataset.appId=id;
+      const exit=button(doc,"af-close","×",close);exit.setAttribute("aria-label","關閉資料夾");exit.autofocus=true;tools.append(exit);header.append(tools);wrap.append(header,colors);
+      const grid=node(doc,"div","af-grid");grid.setAttribute("aria-label","第 "+(page+1)+" 頁，共 "+total+" 頁");
+      let gesture=null,suppressUntil=0,menu=null,menuDocHandler=null;
+      function dismissMenu(){if(menu){menu.remove();menu=null;}if(menuDocHandler){doc.removeEventListener("pointerdown",menuDocHandler,true);menuDocHandler=null;}}
+      function go(next){const target=Math.max(0,Math.min(total-1,next));if(target===page)return;page=target;paint();}
+      function reorder(id,targetIndex){if(!canEdit()||!get(f.id)?.members.includes(id))return;const current=get(f.id).members;apply({type:"reorder",folderId:f.id,members:moveMember(current,id,targetIndex)});paint();}
+      function moveRelative(id,offset){const current=get(f.id)?.members||[],i=current.indexOf(id);if(i<0)return;const target=Math.max(0,Math.min(current.length-1,i+offset));const visibleIndex=members.indexOf(id);page=Math.floor(Math.max(0,Math.min(members.length-1,visibleIndex+offset))/PAGE_SIZE);reorder(id,target);}
+      function moveOut(id){if(!canEdit())return;apply({type:"remove",folderId:f.id,member:id});paint();}
+      function memberMenu(id,anchor,expanded=false){
+        if(!canEdit())return;dismissMenu();
+        const m=node(doc,"div","dk-menu dk-app-menu af-member-menu");menu=m;m.setAttribute("role","menu");m.setAttribute("aria-label",available.get(id)?.name||id);
+        const h=node(doc,"div","dk-app-menu-header");h.append(node(doc,"strong","",available.get(id)?.name||id));m.append(h);
+        const action=(text,run)=>{const b=button(doc,"",text,e=>{e.stopPropagation();dismissMenu();run();});b.setAttribute("role","menuitem");m.append(b);};
+        if(!expanded)action("移動",()=>memberMenu(id,anchor,true));
+        else{
+          const i=members.indexOf(id);
+          if(i>0)action("往前移動",()=>moveRelative(id,-1));
+          if(i<members.length-1)action("往後移動",()=>moveRelative(id,1));
+          if(page>0)action("移至上一頁",()=>moveRelative(id,-PAGE_SIZE));
+          if(page<total-1)action("移至下一頁",()=>moveRelative(id,PAGE_SIZE));
+          action("移出資料夾",()=>moveOut(id));
+        }
+        d.append(m);
+        const r=anchor.getBoundingClientRect(),dr=d.getBoundingClientRect(),w=m.offsetWidth||200,hgt=m.offsetHeight||110;
+        m.style.left=Math.max(8,Math.min(r.left,(root.innerWidth||dr.right)-w-8))+"px";
+        m.style.top=Math.max(8,Math.min(r.bottom+4,(root.innerHeight||dr.bottom)-hgt-8))+"px";
+        menuDocHandler=e=>{if(menu&&!menu.contains(e.target))dismissMenu();};
+        doc.addEventListener("pointerdown",menuDocHandler,true);
+      }
+      function stopGesture(){
+        if(gesture){clearTimeout(gesture.timer);gesture.cell?.classList.remove("af-moving");gesture=null;}
+        activeDrag=null;
+      }
+      clearGesture=()=>{stopGesture();dismissMenu();};
+      grid.addEventListener("click",e=>{if(Date.now()<suppressUntil||activeDrag){e.preventDefault();e.stopImmediatePropagation();}},true);
+      for(const id of pageSlice(members,page)){
+        const app=available.get(id),cell=node(doc,"div","af-app");cell.dataset.appId=id;
         const real=typeof app.makeTile==="function"?app.makeTile():null;
         if(real){
-          b.append(real);
-          b.addEventListener("click",e=>{
-            const link=e.target.closest("a[href]");
-            if(activeDrag){e.preventDefault();e.stopPropagation();return;}
-            if(link && !link.classList.contains("dk-entry-trigger") && Date.now()>=suppressUntil)close();
-          },true);
+          cell.append(real);
+          cell.addEventListener("click",e=>{const link=e.target.closest("a[href]");if(link&&!link.classList.contains("dk-entry-trigger"))close();},true);
         }else{
-          const trigger=button(doc,"af-launch","",()=>{if(activeDrag)return;const current=apps().get(id);if(!current)return;close();current.launch?.();});
-          trigger.append(icon(app),node(doc,"span","af-label",app.name||id));b.append(trigger);
+          const trigger=button(doc,"af-launch","",()=>{const current=apps().get(id);if(!current)return;close();current.launch?.();});
+          trigger.append(icon(app),node(doc,"span","af-label",app.name||id));cell.append(trigger);
         }
         if(editable){
-          b.draggable=true;b.classList.add("af-editable");
-          b.addEventListener("dragstart",e=>{activeDrag=id;e.dataTransfer?.setData("text/plain",id);if(e.dataTransfer)e.dataTransfer.effectAllowed="move";});
-          b.addEventListener("dragend",()=>{activeDrag=null;});
-          b.addEventListener("dragover",e=>{if(activeDrag)e.preventDefault();});
-          b.addEventListener("drop",e=>{if(!activeDrag)return;e.preventDefault();if(activeDrag===id){activeDrag=null;return;}const next=f.members.filter(x=>x!==activeDrag);next.splice(f.members.indexOf(id),0,activeDrag);activeDrag=null;apply({type:"reorder",folderId:f.id,members:next});paint();});
-          const memberMenu=()=>{
-            d.querySelectorAll(".af-member-menu").forEach(m=>m.remove());
-            const menu=node(doc,"div","af-member-menu"),pos=f.members.indexOf(id);
-            const move=offset=>{const next=f.members.slice(),j=pos+offset;[next[pos],next[j]]=[next[j],next[pos]];apply({type:"reorder",folderId:f.id,members:next});paint();};
-            if(pos>0)menu.append(button(doc,"","往前移動",()=>move(-1)));
-            if(pos<f.members.length-1)menu.append(button(doc,"","往後移動",()=>move(1)));
-            menu.append(button(doc,"","移出資料夾",()=>{apply({type:"remove",folderId:f.id,member:id});paint();}),button(doc,"","取消",()=>menu.remove()));b.after(menu);
-          };
-          b.addEventListener("contextmenu",e=>{e.preventDefault();memberMenu();});
-          let hold=null,touch=null;
-          b.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"||e.target.closest(".af-member-control,.af-member-menu,.dk-entry-menu"))return;touch={x:e.clientX,y:e.clientY};hold=setTimeout(()=>{activeDrag=id;suppressUntil=Date.now()+1000;root.navigator?.vibrate?.(12);b.classList.add("af-moving");},500);});
-          b.addEventListener("pointermove",e=>{if(touch&&!activeDrag&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>12){clearTimeout(hold);touch=null;}});
-          b.addEventListener("pointerup",e=>{clearTimeout(hold);if(activeDrag===id&&touch){const hit=doc.elementFromPoint(e.clientX,e.clientY),target=hit?.closest(".af-app[data-app-id]");const far=Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>20;activeDrag=null;b.classList.remove("af-moving");suppressUntil=Date.now()+700;if(far&&target&&target.dataset.appId!==id){const next=f.members.filter(x=>x!==id);next.splice(f.members.indexOf(target.dataset.appId),0,id);apply({type:"reorder",folderId:f.id,members:next});paint();}else if(far&&!hit?.closest(".af-panel")){apply({type:"remove",folderId:f.id,member:id});paint();}else memberMenu();}touch=null;});
-          b.addEventListener("pointercancel",()=>{clearTimeout(hold);touch=null;activeDrag=null;b.classList.remove("af-moving");});
-          b.addEventListener("click",e=>{if(Date.now()<suppressUntil&&!e.target.closest(".af-member-menu,.af-member-control")){e.preventDefault();e.stopImmediatePropagation();}},true);
-          const manage=button(doc,"af-member-control","⋮",e=>{e.stopPropagation();memberMenu();});manage.setAttribute("aria-label","管理 "+(app.name||id));b.append(manage);
+          cell.draggable=true;cell.classList.add("af-editable");
+          cell.addEventListener("dragstart",e=>{dismissMenu();activeDrag=id;e.dataTransfer?.setData("text/plain",id);if(e.dataTransfer)e.dataTransfer.effectAllowed="move";});
+          cell.addEventListener("dragend",()=>{activeDrag=null;});
+          cell.addEventListener("dragover",e=>{if(activeDrag)e.preventDefault();});
+          cell.addEventListener("drop",e=>{if(!activeDrag)return;e.preventDefault();e.stopPropagation();const from=activeDrag;activeDrag=null;if(from!==id)reorder(from,get(f.id).members.indexOf(id));});
+          cell.addEventListener("contextmenu",e=>{e.preventDefault();e.stopPropagation();if(gesture)return;memberMenu(id,cell);});
+          cell.addEventListener("keydown",e=>{if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){e.preventDefault();memberMenu(id,cell);}});
         }
-        grid.append(b);
+        grid.append(cell);
       }
-      if(editable){
-        const plus=button(doc,"af-app af-add","",()=>openPicker({folderId:f.id},o.getTrigger?.(f.id)||focusReturn));plus.append(node(doc,"span","af-icon","+"),node(doc,"span","af-label","新增"));grid.append(plus);
+      // Empty slots keep the same four rows even when only two apps are present.
+      for(let i=pageSlice(members,page).length;i<PAGE_SIZE;i++){
+        const empty=node(doc,"div","af-empty");empty.setAttribute("aria-hidden","true");
+        if(editable){empty.addEventListener("dragover",e=>{if(activeDrag)e.preventDefault();});empty.addEventListener("drop",e=>{if(!activeDrag)return;e.preventDefault();e.stopPropagation();const id=activeDrag;activeDrag=null;reorder(id,get(f.id).members.length-1);});}
+        grid.append(empty);
       }
+      grid.addEventListener("pointerdown",e=>{
+        if(e.pointerType==="mouse"||e.target.closest(".dk-entry-menu"))return;
+        stopGesture();const cell=e.target.closest(".af-app[data-app-id]");
+        gesture={id:e.pointerId,x:e.clientX,y:e.clientY,cell,held:false,timer:null};
+        if(editable&&cell)gesture.timer=setTimeout(()=>{if(!gesture)return;gesture.held=true;activeDrag=cell.dataset.appId;cell.classList.add("af-moving");root.navigator?.vibrate?.(12);},500);
+      });
+      grid.addEventListener("pointermove",e=>{
+        if(!gesture||gesture.id!==e.pointerId)return;
+        if(!gesture.held&&Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y)>12)clearTimeout(gesture.timer);
+      });
+      grid.addEventListener("pointerup",e=>{
+        if(!gesture||gesture.id!==e.pointerId)return;
+        const g=gesture,dx=e.clientX-g.x,dy=e.clientY-g.y,held=g.held,id=g.cell?.dataset.appId;
+        stopGesture();
+        if(held&&id){
+          suppressUntil=Date.now()+800;
+          const hit=doc.elementFromPoint(e.clientX,e.clientY),target=hit?.closest(".af-app[data-app-id]");
+          if(Math.hypot(dx,dy)>20&&target&&target.dataset.appId!==id)reorder(id,get(f.id).members.indexOf(target.dataset.appId));
+          else if(Math.hypot(dx,dy)>20&&hit?.closest(".af-empty"))reorder(id,get(f.id).members.length-1);
+          else if(Math.hypot(dx,dy)>20&&!hit?.closest(".af-panel"))moveOut(id);
+          else memberMenu(id,g.cell);
+        }else if(Math.abs(dx)>=42&&Math.abs(dx)>Math.abs(dy)*1.2){
+          suppressUntil=Date.now()+500;go(page+(dx<0?1:-1));
+        }
+      });
+      grid.addEventListener("pointercancel",stopGesture);
+      grid.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){if(total>1){e.preventDefault();go(page+(e.key==="ArrowRight"?1:-1));}}});
       wrap.append(grid);
-      if(editable)wrap.append(button(doc,"af-dissolve","解除資料夾",()=>{apply({type:"dissolve",folderId:f.id});close();}));d.append(wrap);
+      const dots=node(doc,"nav","af-pages");dots.setAttribute("aria-label","資料夾分頁");
+      for(let i=0;i<total;i++){const dot=button(doc,"af-page-dot","",()=>go(i));dot.setAttribute("aria-label","第 "+(i+1)+" 頁");dot.setAttribute("aria-current",i===page?"page":"false");
+        if(editable){dot.addEventListener("dragover",e=>{if(activeDrag)e.preventDefault();});dot.addEventListener("drop",e=>{if(!activeDrag)return;e.preventDefault();const id=activeDrag;activeDrag=null;const dest=members[Math.min(members.length-1,i*PAGE_SIZE)];page=i;reorder(id,get(f.id).members.indexOf(dest));});}
+        dots.append(dot);
+      }
+      if(total===1)dots.classList.add("af-pages-single");
+      wrap.append(dots);d.append(wrap);
     }
     return {tile,open,close,refresh:paint,change:apply,opened:()=>opened,openPicker,moveToFolder};
   }
-  const api={normalize,change,mount,COLORS};
+  const api={normalize,change,mount,COLORS,PAGE_SIZE,pageCount,pageSlice,moveMember};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.clcAppFolder=api;
   return api;
