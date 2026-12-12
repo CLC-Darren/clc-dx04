@@ -135,7 +135,7 @@ async function proxy(request, site, url, env) {
 function injectSso(res, key, card) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
-  const pre = TRACK_GO + (card ? '<script>window.CLC_DEFAULT_CARD=' + JSON.stringify({ site: key, img: card.img, bg: card.bg }).replace(/</g, '\\u003c') + '</script>' : '');
+  const pre = TRACK_GO + (card ? '<script>window.CLC_DEFAULT_CARD=' + JSON.stringify({ site: key, img: card.img, bg: card.bg, at: card.at, revision: card.revision }).replace(/</g, '\\u003c') + '</script>' : '');
   const rw = new HTMLRewriter();
   // 舊 DX /lf/ 仍相容：LF 正式根站已經插入原生掛載腳本時，移除該組後由 DX 插入原有相容腳本。
   // 只移除 LF middleware 明確標記的注入，不觸碰原本頁面腳本或權限。
@@ -147,7 +147,7 @@ function injectSso(res, key, card) {
     } });
   }
   return rw.on('head', {
-    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=20261209-entry2"></script><script src="/clc-site-enter.js?v=20261209-entry2"></script><script src="/clc-sso.js?v=20261209-entryfix1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=20261209-entry2"></script><script src="/shared/snapshot/snapshot.v1.js?v=1"></script><script src="/clc-site-enter.js?v=20261209-entry2&snapshot=1"></script><script src="/clc-sso.js?v=20261209-entryfix1&snapshot=1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 
@@ -694,15 +694,17 @@ async function handleDump(request, env, url) {
   POST { idToken（Google 登入憑證）, site: ya|sr, form: phone|desktop, img: data:image/jpeg, bg }
   只收 email 在 SITE_CARD_EMAILS（沒設就用 DUMP_EMAILS）裡的人。DX 不上傳（只有 Henry 用，首頁有個人資料）。 */
 const CARD_SITES = ['ya', 'sr'], CARD_FORMS = ['phone', 'desktop'];
+const CARD_REVISION = 'dx-card-20261212-1';
+const validSiteCard = v => v?.revision===CARD_REVISION && Number.isFinite(v.at) && v.at>0 && v.at<=Date.now() && Date.now()-v.at<=86400000;
 const cardMem = {};
 async function getSiteCard(env, site, form) {
   if (!env.DUMP_BUCKET || !CARD_FORMS.includes(form)) return null;
   const k = site + '/' + form, m = cardMem[k];
-  if (m && Date.now() - m.at < 300000) return m.v;
+  if (m && Date.now() - m.at < 300000) return validSiteCard(m.v) ? m.v : null;
   let v = null;
   try { const o = await env.DUMP_BUCKET.get('site-card/' + k + '.json'); v = o ? await o.json() : null; } catch (_) {}
   cardMem[k] = { v, at: Date.now() };
-  return v;
+  return validSiteCard(v) ? v : null;
 }
 let googleKeys = null;
 async function googleVerify(idToken, allow) {
@@ -735,7 +737,8 @@ async function handleSiteCard(request, env) {
   const allow = String(env.SITE_CARD_EMAILS || env.DUMP_EMAILS || '').toLowerCase().split(/[\s,，;；]+/).filter(Boolean);
   const who = await googleVerify(b.idToken, allow).catch(() => null);
   if (!who) return json({ ok: false }, 403);
-  const v = { img: b.img, bg, at: Date.now() };
+  if (b.revision !== CARD_REVISION) return json({ok:false,error:'revision'},400);
+  const v = { img: b.img, bg, at: Date.now(), revision:CARD_REVISION };
   await env.DUMP_BUCKET.put('site-card/' + b.site + '/' + b.form + '.json', JSON.stringify(v), { httpMetadata: { contentType: 'application/json' } });
   cardMem[b.site + '/' + b.form] = { v, at: Date.now() };
   return json({ ok: true });
