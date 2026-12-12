@@ -131,7 +131,7 @@
   const uploading = new Set();
   function upload(i) {
     if (!i || !window.isSuperuser || !window.CLCSnapshotEngine) return;
-    const form = innerWidth < 768 ? 'phone' : 'desktop', mark = 'clc_card_up_' + i + '_' + form;
+    const form = innerWidth < 768 ? 'phone' : 'desktop', mark = 'clc_card_up_' + i + '_' + form + '_' + window.CLCSiteEnter.revision;
     let tok = null;
     try {
       if (Date.now() - (+localStorage.getItem(mark) || 0) < 6 * 3600000) return;
