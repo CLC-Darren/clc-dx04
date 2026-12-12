@@ -19,7 +19,8 @@
   <script src="/shared/toolbar/toolbar.v1.js?v=1"></script>
   <script src="/reorder.js?v=shared-todo-4"></script>
   <link rel="stylesheet" href="/shared/desktop/dashboard-todos.v1.css?v=1">
-  <script src="/shared/desktop/dashboard-todos.v1.js?v=20261209-entry2"></script>
+  <link rel="stylesheet" href="/shared/reminders/todo-bridge.css?v=1">
+  <script src="/shared/desktop/dashboard-todos.v1.js?v=20261213-reminder-candidate"></script>
   <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
   <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=10"></script>
   <script src="/shared/upload/clc-icon-upload.v1.js?v=1"></script>
@@ -948,7 +949,7 @@
       desk: { cols: { desktop: 16, phone: 4 }, cell: { desktop: 104, phone: 88 }, ratio: 1.3, margin: { desktop: 11, phone: 8 }, waitLayout: true },
       canEdit: isAdmin,
       home: () => deskRef('home'),
-      todos: { collection: () => window.db.collection('dx04_todos'), db: () => window.db, transcribeUrl: window.CLCPath ? window.CLCPath.r('/api/transcribe') : '/api/transcribe' },
+      todos: { collection: () => window.db.collection('dx04_todos'), db: () => window.db, transcribeUrl: window.CLCPath ? window.CLCPath.r('/api/transcribe') : '/api/transcribe', reminder: {source:'dx-todo',getUser:()=>window.CLC_REMINDER_ENABLED===true && window.isSuperuser ? window.auth?.currentUser : null, endpoint:location.hostname==='linfamily.pages.dev'?'/api/reminders':'/lf/api/reminders'} },
       defaultCards: [{ id: 'clock', type: 'clock', title: '' }, { id: 'todo', type: 'todo', title: '' }],
       seed: seedFromAccount,
       noticeEl: $id('dxNotice'),
