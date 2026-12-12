@@ -32,7 +32,7 @@
 
     // App Folder v1: keep original app records and grid IDs; only the visible anchor becomes a folder tile.
     var folderApi = opts.saveFolders && window.clcAppFolder, folderState = [], folderIndex = new Map(), folderUI = null;
-    var folderSyncPending = false, folderMuteSave = false;
+    var folderSyncPending = false, folderMuteSave = false, folderGeneration = 0;
     function folderFor(id) { return folderIndex.get(id); }
     function folderHidden(id) { var f = folderFor(id); return !!f && f.anchor !== id; }
     function folderApps() {
@@ -65,7 +65,7 @@
       });
       var structure=function(m){return JSON.stringify(Array.from(m.entries()).map(function(p){return [p[0],p[1].id,p[1].anchor];}).sort());};
       folderIndex=next;
-      if(reset){clearTimeout(saveT);saveT=null;folderUI.close();}
+      if(reset){folderGeneration++;clearTimeout(saveT);saveT=null;folderUI.close();}
       var changed=structure(old)!==structure(next);
       if(changed&&grid){
         folderMuteSave=!!reset;
@@ -447,18 +447,18 @@
         var target=hoverTarget&&Date.now()-hoverSince>=450?hoverTarget:null, before=pre, sourceId=me&&me.id, oldTemp=Object.assign({},temp);
         clearFolderHover();folderTargets=[];lastDragPoint=null;
         if(target&&sourceId&&folderCanEdit()){
-          var targetId=target.id;
+          var targetId=target.id, generation=folderGeneration, dragMode=mode;
           var positions=new Map();before?.forEach(function(p,n){positions.set(n.id,p);});
           pre=null;limitY=null;dragNode=null;justDragged=Date.now();
           setTimeout(function(){
-            if(!folderCanEdit()||!items.has(sourceId)||!items.has(targetId))return;
+            if(generation!==folderGeneration||dragMode!==mode||!folderCanEdit()||!items.has(sourceId)||!items.has(targetId))return;
             // Cancel transient collision positions, restore the pre-drag desktop, then group.
             clearTimeout(saveT);saveT=null;grid.batchUpdate();grid.removeAll(false);
             order.filter(function(id){return !folderHidden(id);}).forEach(function(id){add(id,positions.get(id)||null);});
             grid.batchUpdate(false);temp=oldTemp;derived=false;queueSave();
             var existing=folderFor(targetId);
             if(existing)folderUI.change({type:'add',folderId:existing.id,members:[sourceId]});
-            else folderUI.change({type:'create',id:'af-'+crypto.randomUUID(),source:sourceId,target:targetId});
+            else {var fid='af-'+crypto.randomUUID();folderUI.change({type:'create',id:fid,source:sourceId,target:targetId});if(folderFor(targetId)?.id===fid)folderUI.open(fid,items.get(targetId)?.el?.querySelector('.af-tile'));}
           },0);
           return;
         }

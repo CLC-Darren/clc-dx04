@@ -57,7 +57,7 @@
     const apps=()=>new Map(o.getApps().filter(x=>x&&isId(x.id)).map(x=>[x.id,x]));
     const get=id=>folders().find(f=>f.id===id);
     const label=f=>f.name||"資料夾";
-    const apply=a=>{if(!canEdit())return;const allowed=new Set(apps().keys());const current=folders();const prepared=a.type==="create"||a.type==="add"?change(current,{type:"prune"},allowed):current;return o.onChange(change(prepared,a,allowed),a);};
+    const apply=a=>{if(!canEdit())return;const allowed=new Set(apps().keys()),current=folders(),next=change(current,a,allowed);if(JSON.stringify(current)!==JSON.stringify(next))return o.onChange(next,a);};
     function icon(app){
       const e=node(doc,"span","af-icon");
       if(app&&typeof app.makeIcon==="function"){const i=app.makeIcon();if(i)e.append(i);}
@@ -84,6 +84,8 @@
       const d=node(doc,"dialog","af-dialog");dialog=d;d.setAttribute("aria-label",label(f));
       d.addEventListener("cancel",e=>{e.preventDefault();close();});
       d.addEventListener("click",e=>{if(e.target===d)close();});
+      d.addEventListener("dragover",e=>{if(activeDrag&&!e.target.closest(".af-panel")){e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="move";}});
+      d.addEventListener("drop",e=>{if(activeDrag&&!e.target.closest(".af-panel")){e.preventDefault();const member=activeDrag;activeDrag=null;apply({type:"remove",folderId:id,member});paint();}});
       doc.body.append(d);paint();d.showModal();
     }
     function paint(){
@@ -121,9 +123,9 @@
           trigger.append(icon(app),node(doc,"span","af-label",app.name||id));b.append(trigger);
         }
         if(editable){
-          b.draggable=true;
+          b.draggable=true;b.classList.add("af-editable");
           b.addEventListener("dragstart",e=>{activeDrag=id;e.dataTransfer?.setData("text/plain",id);if(e.dataTransfer)e.dataTransfer.effectAllowed="move";});
-          b.addEventListener("dragend",e=>{const dragged=activeDrag;activeDrag=null;if(dragged===id&&e.dataTransfer?.dropEffect==="none"&&e.clientX&&e.clientY&&!doc.elementFromPoint(e.clientX,e.clientY)?.closest(".af-panel")){apply({type:"remove",folderId:f.id,member:id});paint();}});
+          b.addEventListener("dragend",()=>{activeDrag=null;});
           b.addEventListener("dragover",e=>{if(activeDrag)e.preventDefault();});
           b.addEventListener("drop",e=>{if(!activeDrag)return;e.preventDefault();if(activeDrag===id){activeDrag=null;return;}const next=f.members.filter(x=>x!==activeDrag);next.splice(f.members.indexOf(id),0,activeDrag);activeDrag=null;apply({type:"reorder",folderId:f.id,members:next});paint();});
           const memberMenu=()=>{
@@ -136,7 +138,7 @@
           };
           b.addEventListener("contextmenu",e=>{e.preventDefault();memberMenu();});
           let hold=null,touch=null;
-          b.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"||e.target.closest(".af-member-control"))return;touch={x:e.clientX,y:e.clientY};hold=setTimeout(()=>{activeDrag=id;suppressUntil=Date.now()+1000;root.navigator?.vibrate?.(12);b.classList.add("af-moving");},500);});
+          b.addEventListener("pointerdown",e=>{if(e.pointerType==="mouse"||e.target.closest(".af-member-control,.af-member-menu,.dk-entry-menu"))return;touch={x:e.clientX,y:e.clientY};hold=setTimeout(()=>{activeDrag=id;suppressUntil=Date.now()+1000;root.navigator?.vibrate?.(12);b.classList.add("af-moving");},500);});
           b.addEventListener("pointermove",e=>{if(touch&&!activeDrag&&Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>12){clearTimeout(hold);touch=null;}});
           b.addEventListener("pointerup",e=>{clearTimeout(hold);if(activeDrag===id&&touch){const hit=doc.elementFromPoint(e.clientX,e.clientY),target=hit?.closest(".af-app[data-app-id]");const far=Math.hypot(e.clientX-touch.x,e.clientY-touch.y)>20;activeDrag=null;b.classList.remove("af-moving");suppressUntil=Date.now()+700;if(far&&target&&target.dataset.appId!==id){const next=f.members.filter(x=>x!==id);next.splice(f.members.indexOf(target.dataset.appId),0,id);apply({type:"reorder",folderId:f.id,members:next});paint();}else if(far&&!hit?.closest(".af-panel")){apply({type:"remove",folderId:f.id,member:id});paint();}else memberMenu();}touch=null;});
           b.addEventListener("pointercancel",()=>{clearTimeout(hold);touch=null;activeDrag=null;b.classList.remove("af-moving");});

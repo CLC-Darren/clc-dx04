@@ -189,15 +189,15 @@
       return list;
     }
 
-    let folderEpoch=0, folderPending=0, folderConfirmed=[];
+    let folderEpoch=0, folderSession=0, folderAck=0, folderPending=0, folderConfirmed=[];
     function saveFolders(next){
       if(!key||!loaded||!canEdit())return Promise.resolve();
-      const account=key,epoch=++folderEpoch,ref=o.home();folderPending++;
+      const account=key,session=folderSession,epoch=++folderEpoch,ref=o.home();folderPending++;
       return ref.set({folders:next,updatedAt:ts()},{merge:true}).then(()=>{
-        if(key===account&&epoch===folderEpoch){folderConfirmed=next;notice('');}
+        if(key===account&&session===folderSession&&epoch>=folderAck){folderAck=epoch;folderConfirmed=next;if(epoch===folderEpoch)notice('');}
       },err=>{
-        if(key===account&&epoch===folderEpoch){desk.setFolders(folderConfirmed);notice('資料夾儲存失敗：'+errText(err));}
-      }).finally(()=>{if(key===account)folderPending=Math.max(0,folderPending-1);});
+        if(key===account&&session===folderSession&&epoch===folderEpoch){desk.setFolders(folderConfirmed);notice('資料夾儲存失敗：'+errText(err));}
+      }).finally(()=>{if(key===account&&session===folderSession)folderPending=Math.max(0,folderPending-1);});
     }
     const desk = window.clcDesktop(root, Object.assign({}, o.desk, {
       canEdit,
@@ -333,7 +333,7 @@
       next = next || '';
       if (next === key) return;
       unsub?.(); unsub = null;
-      key = next; loaded = false; cards = [];folderEpoch++;folderPending=0;folderConfirmed=[];desk.setFolders?.([],true);
+      key = next; loaded = false; cards = [];folderSession++;folderEpoch++;folderAck=0;folderPending=0;folderConfirmed=[];desk.setFolders?.([],true);
       watchLayouts();
       syncCards(); notice('');
       todoApi?.refresh?.();
