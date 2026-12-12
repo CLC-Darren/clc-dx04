@@ -23,6 +23,13 @@
       case "create":
         if(!isId(a.id)||folders.some(x=>x.id===a.id)||a.source===a.target||!permitted(a.source)||!permitted(a.target)||owner(a.source)||owner(a.target))return folders;
         return [...folders,{id:a.id,name:"",color:"default",members:[a.target,a.source],anchor:a.target}];
+      case "createMany": {
+        const anchor=a.source;
+        if(!isId(a.id)||folders.some(x=>x.id===a.id)||!permitted(anchor)||owner(anchor))return folders;
+        const picked=[...new Set(Array.isArray(a.members)?a.members:[])].filter(id=>id!==anchor&&permitted(id)&&!owner(id));
+        if(!picked.length)return folders;
+        return [...folders,{id:a.id,name:"",color:"default",members:[anchor,...picked],anchor}];
+      }
       case "add":
         if(!f)return folders;
         for(const id of Array.isArray(a.members)?a.members:[])if(permitted(id)&&!owner(id))f.members.push(id);
@@ -88,6 +95,91 @@
       d.addEventListener("drop",e=>{if(activeDrag&&!e.target.closest(".af-panel")){e.preventDefault();const member=activeDrag;activeDrag=null;apply({type:"remove",folderId:id,member});paint();}});
       doc.body.append(d);paint();d.showModal();
     }
+    // Both create and add use the same icon-grid picker. Nothing is saved until Done.
+    function openPicker(config,trigger){
+      if(!canEdit())return false;
+      const source=config.sourceId,folderId=config.folderId;
+      const initial=apps(),taken=new Set(folders().flatMap(f=>f.members));
+      if(source&&(!initial.has(source)||taken.has(source)))return false;
+      if(folderId&&!get(folderId))return false;
+      if(!source&&!folderId)return false;
+      if(dialog)close();
+      focusReturn=trigger||doc.activeElement;
+      const d=node(doc,"dialog","af-dialog af-picker-dialog");dialog=d;
+      const heading=source?"建立資料夾":"新增 App";
+      d.setAttribute("aria-label",heading);
+      const wrap=node(doc,"section","af-panel af-picker-panel");wrap.dataset.color="default";
+      const header=node(doc,"header","af-picker-header");
+      const cancel=button(doc,"af-picker-cancel","取消",cancelPicker);cancel.autofocus=true;
+      header.append(cancel,node(doc,"h2","af-picker-title",heading));
+      const count=node(doc,"span","af-picker-count");count.setAttribute("aria-live","polite");header.append(count);
+      const search=node(doc,"input","af-picker-search");search.type="search";search.placeholder="搜尋 App";search.setAttribute("aria-label","搜尋 App");
+      const grid=node(doc,"div","af-picker-grid"),chosen=new Set(),footer=node(doc,"footer","af-picker-footer");
+      const done=button(doc,"af-picker-done","完成",submit);
+      const hint=node(doc,"p","af-picker-hint");
+      footer.append(done);wrap.append(header,search,grid,hint,footer);d.append(wrap);
+      function cancelPicker(){
+        const prev=focusReturn;close();
+        if(folderId&&get(folderId))open(folderId,o.getTrigger?.(folderId)||prev);
+      }
+      function eligible(){
+        const current=apps(),used=new Set(folders().flatMap(f=>f.members));
+        return [...current.values()].filter(a=>a.id!==source&&!used.has(a.id));
+      }
+      function updateCount(){
+        count.textContent="已選取 "+(chosen.size+(source?1:0))+" 個";
+        done.disabled=!chosen.size;
+        done.textContent="完成"+(chosen.size?"（"+(chosen.size+(source?1:0))+"）":"");
+      }
+      function render(){
+        const entries=eligible(),valid=new Set(entries.map(a=>a.id));
+        chosen.forEach(id=>{if(!valid.has(id))chosen.delete(id);});
+        const q=search.value.trim().toLocaleLowerCase();grid.replaceChildren();
+        const current=apps();
+        function row(app,locked){
+          const item=node(doc,"label","af-picker-option"),c=node(doc,"input");
+          c.type="checkbox";c.checked=locked||chosen.has(app.id);c.disabled=locked;
+          c.setAttribute("aria-label",app.name||app.id);
+          item.dataset.appId=app.id;item.dataset.selected=String(c.checked);
+          c.addEventListener("change",()=>{if(c.checked)chosen.add(app.id);else chosen.delete(app.id);item.dataset.selected=String(c.checked);updateCount();});
+          item.append(icon(app),node(doc,"span","af-picker-label",app.name||app.id),c);
+          grid.append(item);
+        }
+        if(source&&current.has(source))row(current.get(source),true);
+        const visible=entries.filter(a=>String(a.name||a.id).toLocaleLowerCase().includes(q));
+        visible.forEach(a=>row(a,false));
+        hint.textContent=visible.length?"":q?"沒有符合的 App":"沒有其他可加入的 App";
+        hint.hidden=!!visible.length;updateCount();
+      }
+      function submit(){
+        if(!canEdit())return cancelPicker();
+        const valid=new Set(eligible().map(a=>a.id)),members=[...chosen].filter(id=>valid.has(id));
+        if(!members.length){render();return;}
+        const id=folderId||("af-"+root.crypto.randomUUID());
+        if(source)apply({type:"createMany",id,source,members});
+        else apply({type:"add",folderId:id,members});
+        const f=get(id);
+        if(!f||!members.some(m=>f.members.includes(m))){render();return;}
+        const prev=focusReturn;close();open(id,o.getTrigger?.(id)||prev);
+      }
+      d.addEventListener("cancel",e=>{e.preventDefault();cancelPicker();});
+      d.addEventListener("click",e=>{if(e.target===d)cancelPicker();});
+      search.addEventListener("input",render);doc.body.append(d);render();d.showModal();
+      return true;
+    }
+    function moveToFolder(sourceId,trigger){
+      if(!canEdit()||!apps().has(sourceId)||folders().some(f=>f.members.includes(sourceId)))return false;
+      const available=folders().filter(f=>f.members.filter(id=>apps().has(id)).length>=2);
+      if(!available.length)return false;
+      if(dialog)close();focusReturn=trigger||doc.activeElement;
+      const d=node(doc,"dialog","af-dialog af-picker-dialog");dialog=d;d.setAttribute("aria-label","移至資料夾");
+      const wrap=node(doc,"section","af-panel af-picker-panel");wrap.dataset.color="default";
+      const header=node(doc,"header","af-picker-header");const cancel=button(doc,"af-picker-cancel","取消",close);cancel.autofocus=true;
+      header.append(cancel,node(doc,"h2","af-picker-title","移至資料夾"));wrap.append(header);
+      const grid=node(doc,"div","af-picker-grid");
+      available.forEach(f=>{const b=button(doc,"af-picker-folder","",()=>{if(!canEdit()||!get(f.id)||!apps().has(sourceId))return close();apply({type:"add",folderId:f.id,members:[sourceId]});if(!get(f.id)?.members.includes(sourceId))return close();const prev=focusReturn;close();open(f.id,o.getTrigger?.(f.id)||prev);});const mini=node(doc,"span","af-mini");mini.dataset.color=f.color;f.members.slice(0,9).forEach(id=>{const a=apps().get(id);if(a)mini.append(icon(a));});b.append(mini,node(doc,"span","af-picker-label",label(f)));grid.append(b);});
+      wrap.append(grid);d.append(wrap);d.addEventListener("cancel",e=>{e.preventDefault();close();});d.addEventListener("click",e=>{if(e.target===d)close();});doc.body.append(d);d.showModal();return true;
+    }
     function paint(){
       if(!dialog)return;
       const f=get(opened);if(!f){close();return;}
@@ -148,18 +240,12 @@
         grid.append(b);
       }
       if(editable){
-        const plus=button(doc,"af-app af-add","",()=>{picker.hidden=!picker.hidden;});plus.append(node(doc,"span","af-icon","+"),node(doc,"span","af-label","新增"));grid.append(plus);
+        const plus=button(doc,"af-app af-add","",()=>openPicker({folderId:f.id},o.getTrigger?.(f.id)||focusReturn));plus.append(node(doc,"span","af-icon","+"),node(doc,"span","af-label","新增"));grid.append(plus);
       }
       wrap.append(grid);
-      const picker=node(doc,"div","af-picker");picker.hidden=true;
-      if(editable){
-        const taken=new Set(folders().flatMap(x=>x.members)),chosen=new Set();
-        for(const app of available.values())if(!taken.has(app.id)){const l=node(doc,"label","af-option"),c=node(doc,"input");c.type="checkbox";c.addEventListener("change",()=>{if(c.checked)chosen.add(app.id);else chosen.delete(app.id);});l.append(c,node(doc,"span","",app.name||app.id));picker.append(l);}
-        picker.append(button(doc,"af-confirm","完成",()=>{apply({type:"add",folderId:f.id,members:[...chosen]});paint();}));
-      }
-      wrap.append(picker);if(editable)wrap.append(button(doc,"af-dissolve","解除資料夾",()=>{apply({type:"dissolve",folderId:f.id});close();}));d.append(wrap);
+      if(editable)wrap.append(button(doc,"af-dissolve","解除資料夾",()=>{apply({type:"dissolve",folderId:f.id});close();}));d.append(wrap);
     }
-    return {tile,open,close,refresh:paint,change:apply,opened:()=>opened};
+    return {tile,open,close,refresh:paint,change:apply,opened:()=>opened,openPicker,moveToFolder};
   }
   const api={normalize,change,mount,COLORS};
   if(typeof module==="object"&&module.exports)module.exports=api;
