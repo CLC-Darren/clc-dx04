@@ -30,6 +30,58 @@
     var loaded = { desktop: !opts.waitLayout, phone: !opts.waitLayout };
     var grid = null, saveT = null, justDragged = 0, placeAt = null, menuEl = null, dlg = null;
 
+    // App Folder v1: keep original app records and grid IDs; only the visible anchor becomes a folder tile.
+    var folderApi = opts.saveFolders && window.clcAppFolder, folderState = [], folderIndex = new Map(), folderUI = null;
+    var folderSyncPending = false, folderMuteSave = false;
+    function folderFor(id) { return folderIndex.get(id); }
+    function folderHidden(id) { var f = folderFor(id); return !!f && f.anchor !== id; }
+    function folderApps() {
+      return order.filter(function(id){return items.get(id)?.type === 'app';}).map(function(id){
+        var it=items.get(id);
+        return {id:id,name:opts.appMenu?.(id)||it.content.querySelector('[data-dk-app-name]')?.textContent||id,
+          makeIcon:function(){return it.content.querySelector('[data-dk-app-icon]')?.cloneNode(true);},
+          makeTile:it.opt.folderTile || function(){return null;},
+          launch:function(){it.content.click();}};
+      });
+    }
+    function folderCanEdit(){return !!folderApi && canEdit() && (!opts.folderCanEdit || opts.folderCanEdit());}
+    if(folderApi) folderUI=folderApi.mount({canEdit:folderCanEdit,getFolders:function(){return folderState;},getApps:folderApps,
+      onChange:function(next){if(!folderCanEdit())return;setFolders(next);return opts.saveFolders(next);}});
+    function paintFolder(id,o){
+      if(!o.el||o.type!=='app')return;
+      var c=o.el.firstElementChild, f=folderFor(id);
+      if(f&&f.anchor===id&&folderUI){
+        c.replaceChildren(folderUI.tile(f.id));
+      }else if(c.firstElementChild!==o.content){c.replaceChildren(o.content);}
+    }
+    function rebuildFolders(reset){
+      if(!folderApi)return;
+      var old=folderIndex, next=new Map(), available=new Set(folderApps().map(function(a){return a.id;}));
+      folderState.forEach(function(f){
+        var members=f.members.filter(function(id){return available.has(id);});
+        if(members.length<2)return;
+        var view=Object.assign({},f,{anchor:members.includes(f.anchor)?f.anchor:members[0]});
+        members.forEach(function(id){next.set(id,view);});
+      });
+      var structure=function(m){return JSON.stringify(Array.from(m.entries()).map(function(p){return [p[0],p[1].id,p[1].anchor];}).sort());};
+      folderIndex=next;
+      if(reset){clearTimeout(saveT);saveT=null;folderUI.close();}
+      var changed=structure(old)!==structure(next);
+      if(changed&&grid){
+        folderMuteSave=!!reset;
+        try{relayout();}finally{folderMuteSave=false;}
+      }
+      if(changed||next.size||old.size)items.forEach(function(o,id){if(!folderHidden(id))paintFolder(id,o);});
+    }
+    function setFolders(next,reset){
+      if(!folderApi)return;
+      folderState=folderApi.normalize(next);
+      rebuildFolders(reset);
+    }
+    function scheduleFolderSync(){
+      if(!folderApi||folderSyncPending)return;folderSyncPending=true;
+      Promise.resolve().then(function(){folderSyncPending=false;rebuildFolders(false);});
+    }
     root.classList.add('grid-stack', 'dk-root');
     // 手指還是滑鼠：一開始看裝置（任何一種是觸控就算），之後每次按下依實際輸入切換 .dk-touch（CSS 依此決定調整大小的方式）
     root.classList.toggle('dk-touch', matchMedia('(pointer:coarse), (any-pointer:coarse)').matches);
@@ -101,10 +153,10 @@
       var it = document.createElement('div'); it.className = 'grid-stack-item dk-item dk-' + o.type; it.setAttribute('gs-id', id);
       var c = document.createElement('div'); c.className = 'grid-stack-item-content';
       if (o.type === 'app') c.classList.add('dk-handle');
-      c.appendChild(o.content); it.appendChild(c); o.el = it; return it;
+      c.appendChild(o.content); it.appendChild(c); o.el = it; paintFolder(id,o); return it;
     }
     function add(id, pos) {
-      var o = items.get(id); if (!o.el) wrap(id, o);
+      var o = items.get(id); if (!o.el) wrap(id, o); else paintFolder(id,o);
       var s = defSize(o), it = o.el;
       ['gs-x', 'gs-y', 'gs-auto-position'].forEach(function (a) { it.removeAttribute(a); });
       delete temp[id];
@@ -128,7 +180,8 @@
       grid.removeAll(false);
       colCss(curCols); temp = {};
       grid.column(cols(), 'none');
-      var ids = order.slice();
+      var ids = order.filter(function(id){return !folderHidden(id);});
+      order.forEach(function(id){if(folderHidden(id))items.get(id)?.el?.remove();});
       if (ord) ids.sort(function (a, b) { var i = ord.indexOf(a), j = ord.indexOf(b); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); });
       ids.filter(function (id) { return !ord && m[id]; }).forEach(function (id) { add(id, m[id]); });
       ids.filter(function (id) { return ord || !m[id]; }).forEach(function (id) { add(id, null); });
@@ -147,7 +200,7 @@
     }
     var derived = false;
     function queueSave() {
-      if (!loaded[mode] || derived) return; // 照順序自動排的（這個欄數沒調整過）不存，使用者動過才存 // 雲端排列還沒讀到，不要蓋掉
+      if (folderMuteSave || !loaded[mode] || derived) return; // 照順序自動排的（這個欄數沒調整過）不存，使用者動過才存 // 雲端排列還沒讀到，不要蓋掉
       clearTimeout(saveT);
       saveT = setTimeout(doSave, 400);
     }
@@ -159,7 +212,7 @@
         var key = srcCols && srcCols < c && Object.keys(m).every(function (k) { return m[k].x + m[k].w <= srcCols; }) ? srcCols : c;
         // 還沒載入的項目（例如待辦卡片比 App 晚到）保留原本存的位置，不要因為「這時候還不在桌面上」就被存掉；真的刪除的在 drop() 已經拿掉
         var prev = by[key] || (Object.keys(by).length ? {} : strip(all));
-        Object.keys(prev).forEach(function (k) { if (!(k in m) && !items.has(k)) m[k] = prev[k]; });
+        Object.keys(prev).forEach(function (k) { if (!(k in m) && (!items.has(k) || folderHidden(k))) m[k] = prev[k]; });
         if (order.length && !Object.keys(m).length) return; // 保險：桌面上明明有東西卻抓到空白排列，不存
         by[key] = m;
         var out = Object.assign({}, m, { __byW: by });
@@ -183,14 +236,16 @@
       closeMenu();
       var item = id && items.get(id);
       var list = (opts.menu ? opts.menu({ id: id, type: item ? item.type : null, cell: cell }) : []) || [];
-      var appName = item && item.type === 'app' && opts.appMenu && opts.appMenu(id);
+      var group=folderFor(id);
+      if(group&&group.anchor===id&&folderUI){list=[{label:'開啟資料夾',run:function(){folderUI.open(group.id,item.el.querySelector('.af-tile'));}},{label:'解除資料夾',run:function(){folderUI.change({type:'dissolve',folderId:group.id});}}];}
+      var appName = group ? (group.name||'資料夾') : item && item.type === 'app' && opts.appMenu && opts.appMenu(id);
       var appIcon = appName && item.el.querySelector('[data-dk-app-icon]');
       if (appIcon && window.clcAppEntries?.manage) {
         window.clcAppEntries.manage({ name: appName, icon: appIcon, touch: lp.touch, actions: list,
           remove: opts.onDelete ? function () { opts.onDelete(id, item.type); } : null });
         return;
       }
-      if (id && opts.onDelete) list = list.concat([{ label: '刪除', danger: true, run: function () { confirmDelete(id); } }]);
+      if (id && !group && opts.onDelete) list = list.concat([{ label: '刪除', danger: true, run: function () { confirmDelete(id); } }]);
       if (!list.length) return;
       if (id && lp.touch) select(items.get(id) && items.get(id).el); // 手機：長按選取的卡片出現調整大小的圓點
       menuEl = document.createElement('div'); menuEl.className = 'dk-menu'; menuEl.setAttribute('role', 'menu');
@@ -352,12 +407,24 @@
       // 拖曳時最多只能放到「目前最下面一排」再往下 2 排；要更下面就再拖一次（手機、電腦都一樣）。新增的卡片不受限制。
       function setMaxRow(n) { grid.opts.maxRow = n; if (grid.engine) grid.engine.maxRow = n; }
       // 拖曳／調整大小開始：記下每一格原本的位置；拖曳另外算出「最多到哪一排」（不算正在拖的這張）
-      var pre = null, limitY = null;
+      var pre = null, limitY = null, folderTargets = [], hoverTarget = null, hoverSince = 0, lastDragPoint = null;
+      function clearFolderHover(){if(hoverTarget)hoverTarget.el?.classList.remove('af-drop-target');hoverTarget=null;hoverSince=0;}
+      function updateFolderHover(e){
+        if(!folderTargets.length)return;
+        var x=e&&e.clientX,y=e&&e.clientY;if(Number.isFinite(x)&&Number.isFinite(y))lastDragPoint={x:x,y:y};
+        if(!lastDragPoint)return;var p=lastDragPoint;
+        var target=folderTargets.find(function(t){return p.x>=t.r.left&&p.x<=t.r.right&&p.y>=t.r.top&&p.y<=t.r.bottom;});
+        if(target!==hoverTarget){clearFolderHover();if(target){hoverTarget=target;hoverSince=Date.now();target.el?.classList.add('af-drop-target');}}
+      }
       // 注意：gridstack 的 dragstart／dragstop 等事件每種只能掛一個處理函式（後掛的會蓋掉前面的），所以全部寫在同一個裡
       grid.on('dragstart resizestart', function (e, el) {
         closeMenu(); // 開始移動或調整大小就收起選單
         var me = el && el.gridstackNode, b = 0; pre = new Map();
-        grid.engine.nodes.forEach(function (n) { pre.set(n, { x: n.x, y: n.y }); if (n !== me) b = Math.max(b, n.y + n.h); });
+        clearFolderHover();folderTargets=[];lastDragPoint=null;
+        if(e.type==='dragstart'&&me&&folderCanEdit()&&items.get(me.id)?.type==='app'&&!folderFor(me.id)){
+          grid.engine.nodes.forEach(function(n){if(n===me||items.get(n.id)?.type!=='app')return;var icon=n.el.querySelector('.af-mini,[data-dk-app-icon]');if(!icon)return;var r=icon.getBoundingClientRect();if(!r.width||!r.height)return;folderTargets.push({id:n.id,el:n.el,r:{left:r.left+r.width*.15,right:r.right-r.width*.15,top:r.top+r.height*.15,bottom:r.bottom-r.height*.15}});});
+        }
+        grid.engine.nodes.forEach(function (n) { pre.set(n, { x: n.x, y: n.y, w: n.w, h: n.h }); if (n !== me) b = Math.max(b, n.y + n.h); });
         limitY = e.type === 'dragstart' && me ? Math.max(b + 2, me.y) : null; // 這張的上緣最多到其他東西最下面再往下 2 排
         dragNode = limitY != null ? me : null;
         if (limitY != null) setMaxRow(limitY + me.h);
@@ -372,9 +439,29 @@
       function overlaps(n, x, y) {
         return grid.engine.nodes.some(function (o) { return o !== n && x < o.x + o.w && x + n.w > o.x && y < o.y + o.h && y + n.h > o.y; });
       }
+      if(folderApi)grid.on('drag',function(e){updateFolderHover(e);});
       grid.on('dragstop resizestop', function (e, el) {
         var me = el && el.gridstackNode;
         setMaxRow(0);
+        if(e.type==='dragstop'&&folderTargets.length)updateFolderHover(e);
+        var target=hoverTarget&&Date.now()-hoverSince>=450?hoverTarget:null, before=pre, sourceId=me&&me.id, oldTemp=Object.assign({},temp);
+        clearFolderHover();folderTargets=[];lastDragPoint=null;
+        if(target&&sourceId&&folderCanEdit()){
+          var targetId=target.id;
+          var positions=new Map();before?.forEach(function(p,n){positions.set(n.id,p);});
+          pre=null;limitY=null;dragNode=null;justDragged=Date.now();
+          setTimeout(function(){
+            if(!folderCanEdit()||!items.has(sourceId)||!items.has(targetId))return;
+            // Cancel transient collision positions, restore the pre-drag desktop, then group.
+            clearTimeout(saveT);saveT=null;grid.batchUpdate();grid.removeAll(false);
+            order.filter(function(id){return !folderHidden(id);}).forEach(function(id){add(id,positions.get(id)||null);});
+            grid.batchUpdate(false);temp=oldTemp;derived=false;queueSave();
+            var existing=folderFor(targetId);
+            if(existing)folderUI.change({type:'add',folderId:existing.id,members:[sourceId]});
+            else folderUI.change({type:'create',id:'af-'+crypto.randomUUID(),source:sourceId,target:targetId});
+          },0);
+          return;
+        }
         // 保險：拖曳中沒擋住的話，放手時拉回到限制內
         if (me && limitY != null && me.y > limitY && !overlaps(me, me.x, limitY)) grid.update(me.el, { y: limitY });
         dragNode = null;
@@ -428,15 +515,17 @@
         var cur = items.get(id);
         if (cur) {
           if (cur.content !== content) { cur.content.replaceWith(content); cur.content = content; }
-          cur.opt = o; return;
+          cur.opt = o; if(folderFor(id))scheduleFolderSync(); return;
         }
         items.set(id, { type: o.type || 'app', content: content, opt: o, el: null }); order.push(id);
-        if (grid) { var m = currentMap(); add(id, m.__order ? null : m[id]); if (!m[id]) queueSave(); } // 新加入（還沒有位置紀錄）的：放好就存，重新整理才不會跑位
+        if (grid && !folderHidden(id)) { var m = currentMap(); add(id, m.__order ? null : m[id]); if (!m[id]) queueSave(); }
+        if(o.type==='app'||!o.type)scheduleFolderSync(); // 新加入（還沒有位置紀錄）的：放好就存，重新整理才不會跑位
       },
       drop: function (id) {
         var o = items.get(id); if (!o) return;
-        if (grid && o.el) grid.removeWidget(o.el, true);
+        if (grid && o.el && grid.engine.nodes.some(function(n){return n.el===o.el;})) grid.removeWidget(o.el, true); else o.el?.remove();
         items.delete(id); order = order.filter(function (x) { return x !== id; });
+        if(o.type==='app')scheduleFolderSync();
         ['desktop', 'phone'].forEach(function (md) { // 刪掉的不再保留位置（每個欄數的那份都拿掉）
           var L = layouts[md]; if (!L) return;
           L = Object.assign({}, L); delete L[id];
@@ -464,12 +553,16 @@
         order.forEach(function (id) {
           var o = items.get(id), txt = o.opt.searchText ? o.opt.searchText() : (o.content.textContent || '');
           var ok = !q || String(txt).toLowerCase().indexOf(q) >= 0;
-          if (o.el) o.el.classList.toggle('dk-dim', !ok);
+          var f=folderFor(id);if(q&&f&&String(f.name||'資料夾').toLowerCase().includes(q))ok=true;
+          if (o.el && !f) o.el.classList.toggle('dk-dim', !ok);
           if (q && ok) hits.push(id);
         });
+        folderIndex.forEach(function(f,id){if(f.anchor===id)items.get(id)?.el?.classList.toggle('dk-dim',!!q&&!f.members.some(function(m){return hits.includes(m);}));});
         return hits;
       },
       element: function (id) { var o = items.get(id); return o && o.el; },
+      setFolders: setFolders,
+      activateFolderApp: function(id){var f=folderFor(id);if(!f||!folderUI)return false;folderUI.open(f.id,items.get(f.anchor)?.el?.querySelector('.af-tile'));return true;},
       placeNext: function (cell) { placeAt = cell; },
       openMenu: openMenu, closeMenu: closeMenu, relayout: relayout
     };
