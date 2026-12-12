@@ -155,10 +155,12 @@ function injectSso(res, key, card) {
 const TRACK_GO = '<script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{var C=window.CLCPath,V=function(x){return C?C.v(x):x};if(top===self&&!new URLSearchParams(location.search).has(\'welcome\')&&!new URLSearchParams(location.search).has(\'sleep\')&&(!window.CLCVault||([\'dx\',\'lf\'].includes(window.CLCVault.entry)&&window.CLCVault.has(\'firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]\')))&&/^\\/(?:(?:ya|sr)\\/)?(?:index\\.html)?$/.test(V(location.pathname))&&matchMedia(\'(pointer:coarse)\').matches&&localStorage.getItem(\'clc_track_ok\')===\'1\'){var p=V(location.pathname),h=new URLSearchParams(location.search).get(\'lfhome\');location.replace((C?C.r(\'/sites/\'):\'/sites/\')+\'?site=\'+(p.indexOf(\'/ya/\')===0?\'ya\':p.indexOf(\'/sr/\')===0?\'sr\':\'dx\')+(h?\'&lfhome=\'+encodeURIComponent(h):\'\'))}}catch(e){}})()</script>';
 const VAULT = '<script src="/shared/auth/vault.v1.js?v=20261209-entryfix1"></script>'; // 登入保管箱：要在所有程式之前（入口＝App 沙盒，2026-12-02）
 const LF_BACK = '<script src="https://linfamily.pages.dev/js/scrollbars.js?v=20261118-1"></script><script src="/lf-back.js?v=20261211-pinkyhover" defer></script>';
-function injectVault(res) {
+function injectVault(res, stayOnPublicPage = false) {
   const type = res.headers.get('content-type') || '';
   if (res.status !== 200 || type.indexOf('text/html') === -1 || typeof HTMLRewriter === 'undefined') return res;
-  return new HTMLRewriter().on('head', { element(el) { el.prepend(VAULT, { html: true }); } }).transform(res);
+  // Public Christmas pages remain available after a platform logout; the Vault still clears credentials.
+  const stay = stayOnPublicPage ? '<script>if(window.top===window){window.addEventListener("clc-entry-logout",function(event){event.preventDefault();window.location.reload();});}</script>' : '';
+  return new HTMLRewriter().on('head', { element(el) { el.prepend(stay + VAULT, { html: true }); } }).transform(res);
 }
 
 function injectLfBack(res) {
@@ -790,7 +792,7 @@ export default {
         out.headers.set('Access-Control-Allow-Origin', '*');
         return out;
       }
-      if (url.pathname === '/events/christmas-2026' || url.pathname.startsWith('/events/christmas-2026/')) return injectVault(res); // 只插登入保管箱（App 跟著站台登入登出）
+      if (url.pathname === '/events/christmas-2026' || url.pathname.startsWith('/events/christmas-2026/')) return injectVault(res, true); // 公開聖誕頁登出後留在原頁，不跳平台歡迎頁
       return injectLfBack(res);
     }
     return new Response('Not found', { status: 404 });
