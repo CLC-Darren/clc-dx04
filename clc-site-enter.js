@@ -4,6 +4,19 @@
 // 什麼時候蓋：剛從別站滑過來；或直接開首頁且這台裝置有這站的站卡。等頁面全好了才淡出一次。
 (function () {
   const SITES = ['dx', 'ya', 'sr'];
+  const engine = window.CLCSnapshotEngine, revision = 'dx-card-20261212-1';
+  // Read only the identity of the current vault session; never include credentials in diagnostics.
+  function owner() {
+    try {
+      const vault = window.CLCVault;
+      if (!vault || (vault.entry === 'dx' && vault.entrySession() !== true)) return null;
+      const keys = ['AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8','AIzaSyDAEOzDZQ4afNc4dWl2XuF9a-1x9Z1LeUA','AIzaSyDq4QVCPxV9RHC0ciWSJgrZ9QnOsKK4B9w'];
+      const emails = new Set(keys.map(k=>{try{const u=JSON.parse(sessionStorage.getItem('firebase:authUser:'+k+':[DEFAULT]')||'null');return u?.emailVerified&&u.email?u.email.toLowerCase():null}catch(_){return null}}).filter(Boolean));
+      const u=window.auth?.currentUser;
+      if(u?.emailVerified&&u.email)emails.add(u.email.toLowerCase());
+      return emails.size===1 ? vault.entry+':'+[...emails][0] : null;
+    } catch (_) { return null; }
+  }
   const siteOf = p => /^\/ya(?:\/|$)/.test(p) ? 1 : /^\/sr(?:\/|$)/.test(p) ? 2 : 0;
   const isHome = p => /^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(p);
   const key = i => 'clc_card_' + SITES[i];
@@ -11,18 +24,20 @@
   function card(i) {
     try {
       const list = JSON.parse(localStorage.getItem(key(i)) || '[]');
-      const own = list.find(c => c && c.img && Math.abs(c.w - innerWidth) <= 2);
+      const who = owner();
+      const own = who && engine && list.find(c => c && c.img && Math.abs(c.w - innerWidth) <= 2 && engine.inspect(c,{revision,owner:who}).valid);
       if (own) return own;
     } catch (_) {}
     // 這台裝置沒有：用網站寫進 HTML 的預設站卡（_worker.js，只有這一站自己的）
     const d = window.CLC_DEFAULT_CARD;
-    return d && d.site === SITES[i] && d.img ? d : null;
+    return d && d.site === SITES[i] && d.img && engine?.inspect(d,{revision}).valid ? d : null;
   }
   function putCard(i, c) {
     try {
-      const list = JSON.parse(localStorage.getItem(key(i)) || '[]').filter(x => x && Math.abs(x.w - c.w) > 2);
-      list.unshift(c);
-      localStorage.setItem(key(i), JSON.stringify(list.slice(0, 3)));
+      const who = owner(); if (!engine || !who) return false;
+      const list = JSON.parse(localStorage.getItem(key(i)) || '[]').filter(x => x && Math.abs(x.w - c.w) > 2 && engine.inspect(x,{revision,owner:who}).valid);
+      list.unshift(engine.stamp(c,revision,who));
+      return engine.write(localStorage,key(i),list.slice(0,3));
     } catch (_) {}
   }
   function clearCards() { SITES.forEach((_, i) => { try { localStorage.removeItem(key(i)); } catch (_) {} }); }
@@ -42,7 +57,8 @@
     }
     return el;
   }
-  window.CLCSiteEnter = { card, putCard, clearCards, cover, siteOf, isHome };
+  function status(i) { try { const list=JSON.parse(localStorage.getItem(key(i))||'[]'); const c=list.find(x=>x&&Math.abs(x.w-innerWidth)<=2); const who=owner(); return who&&engine?engine.inspect(c,{revision,owner:who}):{valid:false,reason:'identity-or-engine-unavailable'}; } catch (_) { return {valid:false,reason:'storage'}; } }
+  window.CLCSiteEnter = { card, putCard, clearCards, cover, siteOf, isHome, revision, status };
 
   let info = null;
   try { info = JSON.parse(sessionStorage.getItem('clc_site_enter') || 'null'); sessionStorage.removeItem('clc_site_enter'); } catch (_) {}
