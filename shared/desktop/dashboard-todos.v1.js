@@ -1,4 +1,5 @@
 // 同一份待辦介面和操作程式，由各站接自己的資料來源。
+var clcTodoScriptUrl = document.currentScript?.src;
 window.clcBuildTodoFields = function (area) {
   const template = document.createElement('template');
   template.innerHTML = `<div class="flex items-center justify-between gap-3">
@@ -83,13 +84,17 @@ window.clcTodoTitleEdit = function (h, { canEdit, save, fallback = '代辦事項
   if (!h.title) h.title = touch ? '點一下修改名稱' : '點兩下修改名稱';
 };
 window.clcMountTodos = function (dashboard, {
-  store, access = () => !!window.isSuperuser && !!window.db,
+  store, reminder, access = () => !!window.isSuperuser && !!window.db,
   account = () => window.currentAdminEmail, orderNamespace = 'clc_dx04_todo_order',
   transcribeUrl = '/api/transcribe',
   // 資料位置（每筆待辦一份文件；區域 id 放在文件 id 前面 ~area-…~）：DX＝dx04_todos；LF＝users/{uid}/todos
   collection = () => window.db.collection('dx04_todos'), db = () => window.db
 } = {}) {
     // 今日待辦：Firestore dx04_todos（僅 Superuser）。文字或語音輸入，會自動辨識日期、時間與 #標籤。
+    const reminderScriptUrl=clcTodoScriptUrl;
+    let reminderModule, reminderBridge;
+    const loadReminder = () => reminderModule ||= import(new URL('../reminders/todo-bridge.mjs?v=1',reminderScriptUrl)).then(m => ({...m, bridge: reminderBridge ||= m.createTodoBridge(reminder)})).catch(err => { reminderModule=null; throw err; });
+    const reminderEnabled = () => !!reminder?.getUser?.();
     const todoAreas = new Map();
     const sharedTodoDocs = new Map();
     let stopTodoDiscovery;
@@ -295,6 +300,7 @@ window.clcMountTodos = function (dashboard, {
         }
         label.append(hit, text);
         li.append(label);
+        if (reminderEnabled() && !todo.done) loadReminder().then(m => m.bridge.attach(todo,label,{signal,exists:async()=>canUse() && !!(await todoCollection().doc(todo.id).get({source:'server'})).exists,onError:err=>setStatus(err.message||'提醒服務無法使用')})).catch(err=>setStatus(err.message));
         return li;
       }
       function group(title, cls, items, opts) {
@@ -332,7 +338,9 @@ window.clcMountTodos = function (dashboard, {
       async function crossMove(id, drop) {
         const destination = todoAreas.get(drop.widget);
         if (!destination || drop.widget.hidden) return;
-        const toId = store ? id : destination.prefix + todoCollection().doc().id;
+        const priorAccount=account(), priorUser=reminder?.getUser?.();
+        const toId = store ? id : destination.prefix + (reminderEnabled() ? (await loadReminder()).stableTodoId(id) : todoCollection().doc().id);
+        if(!canUse()||account()!==priorAccount||reminder?.getUser?.()!==priorUser)return;
         const ids = Array.from(destination.body.querySelectorAll('.todo-row'), row => row.dataset.sortId);
         const index = ids.indexOf(drop.target);
         ids.splice(index < 0 ? 0 : index + Number(drop.after), 0, toId);
@@ -340,6 +348,7 @@ window.clcMountTodos = function (dashboard, {
           const from = todoCollection().doc(id);
           const doc = await tx.get(from);
           if (!doc.exists) return false;
+          if (reminderEnabled() && (await tx.get(todoCollection().doc(toId))).exists) throw Error('目的分區已有同一筆待辦');
           tx.set(todoCollection().doc(toId), doc.data());
           tx.delete(from);
           return true;
@@ -541,9 +550,14 @@ window.clcMountTodos = function (dashboard, {
         try { localStorage.setItem(orderKey(), JSON.stringify([id, ...previousIds.filter(previous => previous !== id)])); } catch (_) {}
         render();
       }
-      function toggleDone(todo, done) {
-        updateTodo(todo.id, { done, doneAt: done ? timestamp() : null, updatedAt: timestamp() })
-          .catch(err => { console.warn('待辦更新失敗', err); setStatus(errText(err)); render(); });
+      async function toggleDone(todo, done) {
+        const priorAccount=account(),priorUser=reminder?.getUser?.();
+        let cancelled=false;
+        try {
+          if(done && reminderEnabled())cancelled=await (await loadReminder()).bridge.cancelForTask(todo.id);
+          if(!canUse()||account()!==priorAccount||reminder?.getUser?.()!==priorUser)return;
+          await updateTodo(todo.id,{done,doneAt:done?timestamp():null,updatedAt:timestamp()});
+        }catch(err){console.warn('待辦更新失敗',err);setStatus(cancelled?'提醒已取消，但待辦更新失敗。':err.message||errText(err));render();}
       }
       const undoEntries = new Map(), deleting = new Set();
       let undoBar = null, undoBusy = false;
@@ -577,10 +591,14 @@ window.clcMountTodos = function (dashboard, {
       async function removeTodo(todo) {
         if (deleting.has(todo.id) || !canUse()) return;
         deleting.add(todo.id);
+        const priorAccount=account(),priorUser=reminder?.getUser?.();
+        let cancelled=false;
         try {
+          if(reminderEnabled())cancelled=await (await loadReminder()).bridge.cancelForTask(todo.id);
+          if(!canUse()||account()!==priorAccount||reminder?.getUser?.()!==priorUser)return;
           await deleteTodo(todo.id);
           rememberUndo(todo.id, () => setTodo(todo.id, todo.raw));
-        } catch (err) { console.warn('待辦刪除失敗', err); setStatus(errText(err)); }
+        } catch (err) { console.warn('待辦刪除失敗', err); setStatus(cancelled?'提醒已取消，但待辦刪除失敗。':err.message||errText(err)); }
         finally { deleting.delete(todo.id); }
       }
       async function undoChanges() {
