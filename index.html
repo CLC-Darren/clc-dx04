@@ -11,9 +11,7 @@
   <link rel="stylesheet" href="/shared/desktop/desktop-tokens.v1.css?v=1">
   <link rel="stylesheet" href="/shared/desktop/desk-cards.v1.css?v=2">
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=1">
-  <link rel="stylesheet" href="/shared/desktop/app-folder.v1.css?v=2">
-  <script src="/shared/desktop/app-folder.v1.js?v=2"></script>
-  <script src="/shared/desktop/desktop.v1.js?v=40-app-folder"></script>
+  <script src="/shared/desktop/desktop.v1.js?v=38"></script>
   <script src="/shared/desktop/scroll-chain.v2.js?v=2.0.0" data-scroll-chain-roots="#dxDesk,#dxUtility" defer></script>
   <script src="/shared/desktop/app-entries.v1.js?v=11"></script>
   <script src="/shared/desktop/app-cabinet.v1.js?v=3"></script>
@@ -22,7 +20,19 @@
   <script src="/reorder.js?v=shared-todo-4"></script>
   <link rel="stylesheet" href="/shared/desktop/dashboard-todos.v1.css?v=1">
   <script src="/shared/desktop/dashboard-todos.v1.js?v=20261209-entry2"></script>
-  <script src="/shared/desktop/desk-cards.v1.js?v=6-app-folder"></script>
+  <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
+  <!-- App Folder preview: opt-in only; default retains the original desktop scripts. -->
+  <script>
+    (function(){
+      var q=new URLSearchParams(location.search).get('appFolder'),on=q==='1';
+      try { if(q==='0')sessionStorage.removeItem('clc-app-folder-preview');else if(q==='1')sessionStorage.setItem('clc-app-folder-preview','1');if(q===null)on=sessionStorage.getItem('clc-app-folder-preview')==='1'; }catch(_){}
+      if(!on)return;
+      window.clcAppFolderPreview=true;
+      var base='/shared/desktop/';
+      document.write('<link rel="stylesheet" href="'+base+'app-folder.v1.css?v=2">');
+      ['app-folder.v1.js?v=2','desktop.app-folder.v1.js?v=1','desk-cards.app-folder.v1.js?v=1'].forEach(function(p){document.write('<script src="'+base+p+'"><\/script>');});
+    })();
+  </script>
   <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=10"></script>
   <script src="/shared/upload/clc-icon-upload.v1.js?v=1"></script>
   <script src="/shared/dialog/dialog-keyboard.v1.js?v=2"></script><!-- 對話框避開鍵盤（平板） -->
