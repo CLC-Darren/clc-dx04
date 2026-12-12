@@ -22,7 +22,7 @@ function dateAt(s,now){
   let hour=integer(m[3]),minute=m[4]==='半'?30:m[4]?integer(m[4].slice(0,-1)):0
   const period=m[2]
   if(!Number.isInteger(hour)||!Number.isInteger(minute)||minute>59||minute<0)return null
-  if(period){if(hour<1||hour>12)return null;hour=hour%12+(['下午','晚上','中午'].includes(period)?12:0)}else if(hour<13||hour>23)return null
+  if(period){if(hour<1||hour>12||(period==='晚上'&&hour===12))return null;hour=hour%12+(['下午','晚上','中午'].includes(period)?12:0)}else if(hour<13||hour>23)return null
   const date=new Date(now+8*3600000+day*86400000).toISOString().slice(0,10)
   const at=date+'T'+String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0')+':00+08:00'
   return validInstant(at)?{at,rest:s.slice(m[0].length)}:null
