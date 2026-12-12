@@ -46,6 +46,7 @@
     }
     function folderCanEdit(){return !!folderApi && canEdit() && (!opts.folderCanEdit || opts.folderCanEdit());}
     if(folderApi) folderUI=folderApi.mount({canEdit:folderCanEdit,getFolders:function(){return folderState;},getApps:folderApps,
+      getTrigger:function(fid){var f=folderState.find(function(x){return x.id===fid;});if(!f)return null;var view=f.members.map(folderFor).find(function(x){return x&&x.id===fid;});return items.get(view?.anchor||f.anchor)?.el?.querySelector('.af-tile');},
       onChange:function(next){if(!folderCanEdit())return;setFolders(next);return opts.saveFolders(next);}});
     function paintFolder(id,o){
       if(!o.el||o.type!=='app')return;
@@ -237,6 +238,12 @@
       var item = id && items.get(id);
       var list = (opts.menu ? opts.menu({ id: id, type: item ? item.type : null, cell: cell }) : []) || [];
       var group=folderFor(id);
+      if(folderCanEdit()&&item?.type==='app'&&!group&&!folderState.some(function(f){return f.members.includes(id);})){
+        var trigger=item.content;
+        list=list.concat([{label:'建立資料夾',run:function(){folderUI.openPicker({sourceId:id},trigger);}}]);
+        if(folderState.some(function(f){return f.members.filter(function(m){return items.get(m)?.type==='app';}).length>=2;}))
+          list=list.concat([{label:'移至資料夾',run:function(){folderUI.moveToFolder(id,trigger);}}]);
+      }
       if(group&&group.anchor===id&&folderUI){list=[{label:'開啟資料夾',run:function(){folderUI.open(group.id,item.el.querySelector('.af-tile'));}},{label:'解除資料夾',run:function(){folderUI.change({type:'dissolve',folderId:group.id});}}];}
       var appName = group ? (group.name||'資料夾') : item && item.type === 'app' && opts.appMenu && opts.appMenu(id);
       var appIcon = appName && item.el.querySelector('[data-dk-app-icon]');
