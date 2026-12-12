@@ -1,3 +1,4 @@
+import { parseReminderCommand } from './shared/reminders/brain-command.mjs';
 import { relay as secondBrainRelay } from './shared/auth/second-brain-relay.v1.mjs';
 import { handlePlatform } from './shared/platform/platform-worker.v1.mjs';
 import { handleSharedApps } from './shared/platform/shared-apps.v1.mjs';
@@ -627,6 +628,35 @@ async function dumpAppend(token, line) {
   return 'GitHub 寫入衝突，請再試一次';
 }
 
+
+// Reminder commands use the same private engine and LF ID token. Do not append a second scheduler.
+async function dumpReminder(env,b,content){
+ const id=String(b.reminderRequestId||'')
+ const requested=Number(b.reminderRequestedAt)
+ if(!/^[a-f0-9-]{36}$/.test(id)||!Number.isFinite(requested)||requested>Date.now()+30000)return {error:'請重新開啟 Brain Dump 再送出提醒。',status:400}
+ const parsed=parseReminderCommand(content,requested)
+ if(parsed.state==='not-reminder')return null
+ if(parsed.state==='clarify')return {error:'請說明確的提醒內容與時間，例如「五分鐘後提醒我拿包裹」。',status:422}
+ if(!env.REMINDER_SERVICE?.fetch)return {error:'提醒服務尚未接通，尚未建立提醒。',status:503}
+ const commandId='brain-'+id
+ const post=p=>env.REMINDER_SERVICE.fetch(new Request('https://reminder.internal/reminders',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+b.idToken},body:JSON.stringify(p)}))
+ try{
+  const existing=await post({action:'get',id:commandId})
+  if(existing.ok){
+   const row=await existing.json()
+   if(row.id===commandId&&row.source==='pinky-brain-dump'&&row.rev>=1&&['pending','sending','accepted','partial'].includes(row.state))return {row}
+   return {error:'這筆提醒已被修改或取消，請重新建立。',status:409}
+  }
+  if(existing.status!==404)return {error:'提醒服務未取得授權或暫時無法使用。',status:existing.status}
+  if(Date.now()-requested>15*60000||Date.parse(parsed.at)<=Date.now())return {error:'提醒時間已過或送出太久，請重新指定時間。',status:422}
+  const res=await post({action:'set',id:commandId,rev:1,source:'pinky-brain-dump',title:parsed.title,at:parsed.at})
+  if(!res.ok)return {error:'未確認提醒已儲存，請重試同一筆。',status:res.status}
+  const row=await res.json()
+  if(row.id!==commandId||row.rev!==1||row.source!=='pinky-brain-dump'||row.title!==parsed.title||row.due!==Date.parse(parsed.at)||row.state!=='pending')return {error:'未確認提醒已儲存。',status:502}
+  return {row}
+ }catch{return {error:'提醒連線失敗，請重試同一筆。',status:503}}
+}
+
 async function handleDump(request, env, url) {
   const origin = request.headers.get('Origin') || '';
   const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'vary': 'Origin' };
@@ -681,6 +711,15 @@ async function handleDump(request, env, url) {
     } else text = '（轉文字失敗，請聽錄音）';
   }
 
+  if (env.REMINDER_ENABLED === '1') {
+    const input = [typed,text].filter(Boolean).join('\n');
+    const intent = parseReminderCommand(input, Number(b.reminderRequestedAt)||Date.now());
+    if (intent.state !== 'not-reminder') {
+      const result = await dumpReminder(env,b,input);
+      if (result?.error) return json({ok:false,error:result.error},result.status);
+      if (result?.row) return json({ok:true,reminder:true,title:result.row.title,due:result.row.due,state:result.row.state});
+    }
+  }
   const one = s => String(s).replace(/\s*[\r\n]+\s*/g, ' ／ ').trim();
   const body = [typed, text].filter(Boolean).map(one).join(' ／ ');
   const line = '- 🎙️ ' + tw.slice(0, 16).replace('T', ' ') + '｜' + (DUMP_TAGS[tag] || '未分類') + '｜' + (title ? '**' + one(title) + '**：' : '') + body +

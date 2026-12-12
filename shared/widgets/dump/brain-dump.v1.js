@@ -169,23 +169,26 @@
       r.onerror = rej; r.readAsDataURL(blob);
     });
   }
+  var reminderSubmission = null;
   function save() {
     if (busy || rec) return;
     var text = $('.bd-text').value.trim();
+    if(!reminderSubmission||reminderSubmission.text!==text||reminderSubmission.clip!==clip||reminderSubmission.tag!==tag){reminderSubmission={text,clip,tag,id:crypto.randomUUID(),at:Date.now()};}
+    var attempt=reminderSubmission;
     busy = true; refresh();
     var api = o.api || (location.hostname === 'clc-dx04.pages.dev' ? '/api/dump' : 'https://clc-dx04.pages.dev/api/dump');
     Promise.all([Promise.resolve(o.getToken && o.getToken()), clip ? b64(clip.blob) : ''])
       .then(function (r) {
         if (!r[0]) throw new Error('請先登入 LinFamily');
         return fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken: r[0], text: text, tag: tag, audio: r[1], mimeType: clip ? clip.mime : '' }) });
+          body: JSON.stringify({ idToken: r[0], text: text, tag: tag, audio: r[1], mimeType: clip ? clip.mime : '', reminderRequestId:attempt.id, reminderRequestedAt:attempt.at }) });
       })
       .then(function (res) { return res.json().catch(function () { return { ok: false, error: '伺服器回應錯誤（' + res.status + '）' }; }); })
       .then(function (d) {
         if (!d.ok) throw new Error(d.error || '存檔失敗');
-        setClip(null); $('.bd-text').value = ''; store(''); tag = '';
+        reminderSubmission=null;setClip(null); $('.bd-text').value = ''; store(''); tag = '';
         if (o.anchor && o.anchor.emote) setTimeout(function () { o.anchor.emote('success', 2200); }, 0);
-        toast('已存進收件匣' + (d.title ? '：' + d.title : '') + (d.full ? '（本月錄音已滿，只存文字）' : ''));
+        toast(d.reminder ? '提醒已建立：'+d.title+' · '+new Date(d.due).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}) : '已存進收件匣' + (d.title ? '：' + d.title : '') + (d.full ? '（本月錄音已滿，只存文字）' : ''));
       })
       .catch(function (e) { if (o.anchor && o.anchor.emote) setTimeout(function () { o.anchor.emote('error', 1800); }, 0); toast((e && e.message) || '存檔失敗，請再試一次'); })
       .then(function () { busy = false; refresh(); });
