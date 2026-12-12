@@ -23,7 +23,7 @@
 (function (root) {
   'use strict';
   if (root.CLCAssist) return; // 同一頁被載入兩次（例如音樂和 Brain Dump 各載一次）時，沿用第一份，才不會出現兩顆鈕
-  var inst = null, BUILD = '31';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
+  var inst = null, BUILD = '33';   // 每次改這個檔、換載入網址的 ?v= 時一起加一
   var SV = function (d) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
   var I = { reset: SV('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>') };
   var W = 60, H = 48, B = 40, CW = 150, CH = 209;   // CW/CH：浮動時全身貓的大小（頭約是貼邊小頭的兩倍）
@@ -324,7 +324,12 @@
       var r = main.getBoundingClientRect(), my = r.top + r.height / 2;
       if (pos.edge === 'left') return { x: W / 2, y: my, side: 'left' };
       if (pos.edge === 'right') return { x: innerWidth - W / 2, y: my, side: 'right' };
-      var mx = r.left + r.width / 2, sd = mx < innerWidth / 2 ? 'left' : 'right';
+      // Free-position CSS left/top can still be transitioning after the first undock.
+      // Anchor the menu to the final placed position and final body dimensions, not an intermediate rect.
+      var left = parseFloat(main.style.left), top = parseFloat(main.style.top);
+      var mx = Number.isFinite(left) ? left + mw() / 2 : r.left + r.width / 2;
+      my = Number.isFinite(top) ? top + mh() / 2 : my;
+      var sd = mx < innerWidth / 2 ? 'left' : 'right';
       if (wantCat()) mx += (sd === 'left' ? 1 : -1) * (CW - W) / 2;   // 全身貓比小頭寬：弧形圓心往外推，選項才不會疊在貓身上
       return { x: mx, y: my, side: sd };
     }
