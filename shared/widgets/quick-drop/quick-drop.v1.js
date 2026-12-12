@@ -2,13 +2,14 @@
 (() => {
  const endpoint=()=>window.CLC_QUICK_DROP_ENDPOINT || 'https://quick-drop.darren710404.workers.dev';
  let dialog, activeUser, busy=false, controller, adapter, draftOwner='', draftText='', opener;
+ let fileSelecting=false,fileDeleting=false,fileWrite=false,fileLoading=false,fileEpoch=0,fileRows=[];const fileSelected=new Set();
  const tiles=new Set(); let feedbackTimer, noteTimer, noteEpoch=0, noteLoading=false, noteWrite=false, noteBusy=false, noteSignature='', tab='files';
  function feedback(state,label='',pct=0){clearTimeout(feedbackTimer);for(const t of tiles){if(!t.isConnected){tiles.delete(t);continue;}t.dataset.qdState=state;const s=t.querySelector('.qd-tile-status');if(s)s.textContent=label;const bar=t.querySelector('.qd-tile-bar');if(bar)bar.style.width=pct+'%';}if(state==='done')feedbackTimer=setTimeout(()=>feedback('idle'),3500);}
  function init(options){const user=options?.getUser?.();if(!user||!['lf','dx'].includes(options.site))return false;if(busy)return adapter?.site===options.site&&activeUser===user.uid;const owner=options.site+':'+user.uid;if(draftOwner!==owner){draftOwner=owner;draftText='';if(dialog)q('noteText').value='';}adapter=options;activeUser=user.uid;controller=new AbortController();if(!dialog)mount();return true;}
  const tickets=new Map();
  const scriptURL=document.currentScript?.src||'https://clc-dx04.pages.dev/shared/widgets/quick-drop/quick-drop.v1.js';
  let confirmLoad, thumbObserver, thumbEpoch=0;const thumbURLs=new Set(), backfilled=new Set();let activeThumbJobs=0;const thumbQueue=[];
- const iconPaths={pin:'<path d="M16 3l5 5-4 1-4 4v4l-2 2-3-3-5 5 5-5-3-3 2-2h4l4-4 1-4z"/>',eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>'};
+ const iconPaths={pin:'<path d="M16 3l5 5-4 1-4 4v4l-2 2-3-3-5 5 5-5-3-3 2-2h4l4-4 1-4z"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/>',copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>'};
  function iconButton(kind,label,fn,pressed){const b=button(label,fn);b.className='qd-icon-button'+(kind==='pin'?' qd-pin':'');b.title=label;b.setAttribute('aria-label',label);if(pressed!==undefined)b.setAttribute('aria-pressed',String(pressed));b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+iconPaths[kind]+'</svg>';return b;}
  async function ask(message,title,ok='刪除'){const owner=draftOwner,initialTab=tab;try{if(!window.CLCDialog){if(!confirmLoad)confirmLoad=new Promise((resolve,reject)=>{const js=document.createElement('script');js.src=new URL('../../dialog/confirm.v1.js?v=1',scriptURL).href;js.onload=()=>resolve();js.onerror=()=>{confirmLoad=null;js.remove();reject(Error('確認視窗載入失敗，請重新整理'));};document.head.append(js);});await confirmLoad;}if(!window.CLCDialog)throw Error('確認視窗尚未載入');if(!dialog.open||draftOwner!==owner||tab!==initialTab)return false;const yes=await window.CLCDialog.confirm(message,{title,ok,danger:true});return !!yes&&dialog.open&&draftOwner===owner&&tab===initialTab;}catch(e){if(dialog?.open)(tab==='notes'?q('noteStatus'):q('status')).textContent=e.message;return false;}}
  const isImage=f=>/\.(jpe?g|png|webp|gif|avif|heic|heif)$/i.test(f.name);
@@ -35,11 +36,11 @@
   dialog=document.createElement('dialog');dialog.className=adapter.site==='lf'?'lf-dialog':'clc-quick-drop-dialog';dialog.id='lfQuickDrop';
   dialog.setAttribute('aria-labelledby','lfQDTitle');
   const theme=()=>{const dark=document.documentElement.classList.contains('dark')||document.body.classList.contains('dark')||getComputedStyle(document.documentElement).colorScheme==='dark';for(const [k,v] of Object.entries(dark?{'bg':'#1b2029','fg':'#f1f5f9','muted':'#b8c2cf','btn':'#303844'}:{'bg':'#ffffff','fg':'#17212b','muted':'#52616d','btn':'#edf1f4'}))dialog.style.setProperty('--qd-dialog-'+k,v);};theme();dialog.addEventListener('qd-theme',theme);
-  dialog.setAttribute('closedby','closerequest');dialog.addEventListener('cancel',e=>{if(noteBusy)e.preventDefault();});
+  dialog.setAttribute('closedby','closerequest');dialog.addEventListener('cancel',e=>{if(noteBusy||fileDeleting)e.preventDefault();});
   let outsideDown=false;
   const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);};
   dialog.addEventListener('pointerdown',e=>{outsideDown=outside(e);});
-  dialog.addEventListener('click',e=>{if(outsideDown&&outside(e)&&!noteBusy)dialog.close();outsideDown=false;});
+  dialog.addEventListener('click',e=>{if(outsideDown&&outside(e)&&!noteBusy&&!fileDeleting)dialog.close();outsideDown=false;});
   dialog.innerHTML='<style>#lfQuickDrop{width:min(92vw,520px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;margin:auto;padding:0;border:0;border-radius:20px;background:var(--qd-dialog-bg);color:var(--qd-dialog-fg);font:inherit;box-shadow:var(--shadow,0 12px 60px #0004)}#lfQuickDrop::backdrop{background:rgba(5,15,28,.6)}#lfQuickDrop .qd-body{padding:22px;display:flex;flex-direction:column;gap:12px}#lfQuickDrop h3{margin:0;font-size:18px;font-weight:800}#lfQuickDrop .qd-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px;flex-wrap:wrap}#lfQuickDrop .qd-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border,#8fbfb044)}#lfQuickDrop .qd-name{flex:1;min-width:0;overflow-wrap:anywhere}#lfQuickDrop button{font-family:inherit;font-size:15px;font-weight:700;color:inherit;background:var(--qd-dialog-btn);border:0;border-radius:12px;min-height:42px;padding:0 14px;cursor:pointer}#lfQuickDrop button:disabled{opacity:.5;cursor:default}#lfQuickDrop .qd-drop{border:1px dashed var(--teal,#4e8b7e);border-radius:12px;padding:18px;text-align:center}#lfQuickDrop progress{width:100%;accent-color:var(--teal,#4e8b7e)}#lfQuickDrop progress[hidden],#lfQuickDrop input[hidden]{display:none}#lfQuickDrop small{font-size:13px;color:var(--qd-dialog-muted);line-height:1.6}#lfQuickDrop [data-q="status"]{font-size:13px;overflow-wrap:anywhere}#lfQuickDrop [data-q="status"]:empty{display:none}</style><div class="qd-body"><h3 id="lfQDTitle">Quick Drop</h3><div data-q="usage"></div><progress data-q="capacity" max="5000000000" value="0"></progress><div class="qd-drop"><button type="button" data-q="choose">＋ 上傳檔案</button><input type="file" multiple hidden data-q="input"><div><small>拖曳或選取檔案・單檔 2 GB</small></div></div><div data-q="status" role="status"></div><progress data-q="progress" max="100" value="0" hidden></progress><div data-q="list"></div><small>總容量 5 GB・一般檔案保留 30 天・Keep 不自動清除</small><div class="qd-actions"><button type="button" data-q="refresh">重新整理</button><button type="button" data-q="close">關閉</button></div></div>';
   const extra=document.createElement('style');extra.textContent='#lfQuickDrop [hidden]{display:none!important}#lfQuickDrop .qd-tabs{display:flex;gap:6px;border-bottom:1px solid var(--border,#8fbfb044);padding-bottom:8px}#lfQuickDrop .qd-tabs button{flex:1;background:transparent}#lfQuickDrop .qd-tabs button[aria-selected=true]{background:var(--qd-dialog-btn);color:var(--teal,#4e8b7e)}#lfQuickDrop .qd-panel{display:flex;flex-direction:column;gap:10px;min-height:0}#lfQuickDrop .qd-note-list{display:flex;flex-direction:column;gap:10px;max-height:40dvh;overflow:auto;overscroll-behavior:contain;padding:2px}#lfQuickDrop .qd-note{background:var(--qd-dialog-btn);border-radius:14px 14px 4px 14px;padding:12px;min-width:0}#lfQuickDrop .qd-note-text{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:15px;line-height:1.55}#lfQuickDrop .qd-note-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:8px}#lfQuickDrop .qd-note-meta button{font-size:13px;min-height:32px;padding:0 9px;background:var(--qd-dialog-bg)}#lfQuickDrop textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:86px;max-height:30dvh;padding:12px;border:1px solid var(--border,#8fbfb088);border-radius:12px;font:inherit;font-size:16px;color:inherit;background:var(--qd-dialog-bg)}#lfQuickDrop .qd-compose{display:flex;align-items:center;justify-content:space-between;gap:8px}#lfQuickDrop [data-q=noteSend]{background:var(--teal,#4e8b7e);color:white}#lfQuickDrop .qd-actions .qd-clear{color:#c65d56;margin-right:auto;align-self:center}#lfQuickDrop .qd-actions{align-items:center;flex-wrap:nowrap}#lfQuickDrop .qd-actions button{padding-inline:clamp(8px,2vw,14px);white-space:nowrap}';dialog.prepend(extra);
   const layout=document.createElement('style');layout.textContent=`
@@ -76,6 +77,19 @@
  #lfQuickDrop .qd-body{padding:14px max(16px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 }
 `;dialog.append(layout);
+  const selectionStyle=document.createElement('style');selectionStyle.textContent=`
+#lfQuickDrop button.qd-file-icon{position:relative;flex:0 0 48px;width:48px;height:48px;min-height:48px;padding:0;border:1px solid currentColor;border-radius:8px;background:transparent;color:var(--teal,#548e80);font-size:11px}
+#lfQuickDrop button.qd-file-icon:focus-visible{outline:2px solid var(--teal,#4e8b7e);outline-offset:2px}
+#lfQuickDrop .qd-file-icon img{pointer-events:none}
+#lfQuickDrop .qd-row-actions{align-items:center}
+#lfQuickDrop .qd-select-all{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;border-bottom:1px solid var(--border,#8fbfb044);font-size:14px;cursor:pointer}
+#lfQuickDrop .qd-select-all small{margin-left:auto;white-space:nowrap}
+#lfQuickDrop .qd-file-check{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;cursor:pointer}
+#lfQuickDrop input[type=checkbox]{appearance:auto;accent-color:var(--teal,#4e8b7e);width:20px;height:20px;margin:0;cursor:pointer}
+#lfQuickDrop .qd-actions .qd-clear[data-q=clearFiles]{background:var(--qd-dialog-btn);color:var(--qd-dialog-fg)}
+#lfQuickDrop .qd-actions .qd-clear[data-q=fileCancel]{color:inherit}
+#lfQuickDrop .qd-actions .qd-delete-selected{color:#fff;background:#b63b35}
+`;dialog.append(selectionStyle);
   const body=dialog.querySelector('.qd-body'),heading=body.querySelector('h3'),actions=body.querySelector('.qd-actions');
   const header=document.createElement('div');header.className='qd-header';heading.before(header);header.append(heading);
   const close=actions.querySelector('[data-q=close]');close.textContent='';close.setAttribute('aria-label','關閉 Quick Drop');close.title='關閉 Quick Drop';close.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';header.append(close);
@@ -84,7 +98,15 @@
   header.after(tabs);
   const files=document.createElement('div');files.id='qd-files-panel';files.dataset.q='filesPanel';files.className='qd-panel';files.setAttribute('role','tabpanel');files.setAttribute('aria-labelledby','qd-files-tab');
   for(let node=tabs.nextElementSibling;node&&node!==actions;){const next=node.nextElementSibling;files.append(node);node=next;}body.insertBefore(files,actions);
-  const clear=button('全部清除',()=>void clearFiles());clear.className='qd-clear';clear.dataset.q='clearFiles';clear.disabled=true;actions.prepend(clear);
+  const clear=iconButton('trash','選取要刪除的檔案',()=>setFileSelecting(true));clear.classList.add('qd-clear');clear.dataset.q='clearFiles';clear.disabled=true;
+  const cancel=button('取消',()=>setFileSelecting(false));cancel.dataset.q='fileCancel';cancel.className='qd-clear';cancel.hidden=true;
+  const remove=button('刪除所選',()=>void deleteSelectedFiles());remove.dataset.q='fileDelete';remove.className='qd-delete-selected';remove.hidden=true;
+  actions.prepend(clear,cancel);actions.append(remove);
+  const all=document.createElement('label');all.className='qd-select-all';all.dataset.q='fileSelectBar';all.hidden=true;
+  const allBox=document.createElement('input');allBox.type='checkbox';allBox.dataset.q='fileSelectAll';allBox.setAttribute('aria-label','全選一般檔案');
+  const allText=document.createElement('span');allText.textContent='全選（不含 Keep）';const count=document.createElement('small');count.dataset.q='fileSelectedCount';
+  all.append(allBox,allText,count);files.querySelector('[data-q=list]').before(all);
+  allBox.onchange=()=>{if(!fileSelecting||fileDeleting)return;for(const x of fileRows)if(!x.keep){if(allBox.checked)fileSelected.add(x.id);else fileSelected.delete(x.id);}syncFileSelection();};
   const notes=document.createElement('div');notes.id='qd-notes-panel';notes.dataset.q='notesPanel';notes.className='qd-panel';notes.setAttribute('role','tabpanel');notes.setAttribute('aria-labelledby','qd-notes-tab');notes.hidden=true;
   notes.innerHTML='<div class="qd-compose"><textarea data-q="noteText" aria-label="輸入留言" placeholder="貼上文字、網址或備忘…" maxlength="16000" disabled></textarea><button type="button" data-q="noteSend" aria-label="送出" title="送出" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg></button></div><div class="qd-note-info"><small data-q="noteCount">0 / 16000</small><div data-q="noteStatus" role="status"></div></div><div data-q="noteList" class="qd-note-list" aria-label="留言"></div><small>跨裝置同步・一般留言保留 30 天・Keep 不自動清除</small><button type="button" class="qd-clear" data-q="clearNotes" disabled>全部清除</button>';
   const notesClear=notes.querySelector('[data-q=clearNotes]');notesClear.hidden=true;actions.prepend(notesClear);body.insertBefore(notes,actions);document.body.append(dialog);
@@ -93,14 +115,14 @@
   const q=k=>dialog.querySelector('[data-q="'+k+'"]');
   q('choose').onclick=()=>q('input').click();q('input').onchange=()=>{const files=[...q('input').files];q('input').value='';void upload(files);};
   const drop=dialog.querySelector('.qd-drop');drop.ondragover=e=>e.preventDefault();drop.ondrop=e=>{e.preventDefault();if(!q('choose').disabled)void upload([...e.dataTransfer.files]);};
-  q('refresh').onclick=()=>tab==='notes'?void refreshNotes(true):void refresh();q('close').onclick=()=>{if(!noteBusy)dialog.close();};
-  dialog.addEventListener('close',()=>{stopNotes();clearThumbs();backfilled.clear();q('close').disabled=false;q('noteText').value=draftText;q('noteList').replaceChildren();q('notesPanel').scrollTop=0;q('noteStatus').textContent='';if(!busy)controller?.abort();tickets.clear();q('list').replaceChildren();q('choose').disabled=true;if(opener?.isConnected&&typeof opener.focus==='function')opener.focus({preventScroll:true});opener=null;});
+  q('refresh').onclick=()=>tab==='notes'?void refreshNotes(true):void refresh();q('close').onclick=()=>{if(!noteBusy&&!fileDeleting)dialog.close();};
+  dialog.addEventListener('close',()=>{fileEpoch++;fileLoading=false;fileWrite=false;fileSelecting=false;fileRows=[];fileSelected.clear();stopNotes();clearThumbs();backfilled.clear();q('close').disabled=false;q('noteText').value=draftText;q('noteList').replaceChildren();q('notesPanel').scrollTop=0;q('noteStatus').textContent='';if(!busy)controller?.abort();tickets.clear();q('list').replaceChildren();q('choose').disabled=true;if(opener?.isConnected&&typeof opener.focus==='function')opener.focus({preventScroll:true});opener=null;});
  }
  const q=k=>dialog.querySelector('[data-q="'+k+'"]');
  const status=t=>q('status').textContent=t;
  function stopNotes(){clearInterval(noteTimer);noteTimer=null;noteEpoch++;noteLoading=false;noteWrite=false;noteBusy=false;noteSignature='';}
  function syncDraft(){const input=q('noteText');draftText=input.value;q('close').disabled=noteBusy;q('noteCount').textContent=input.value.length+' / 16000';input.disabled=!noteWrite||noteBusy;q('noteSend').disabled=!noteWrite||noteBusy||!input.value.trim();q('clearNotes').disabled=!noteWrite||noteBusy||!q('noteList').querySelector('.qd-note[data-keep=false]');q('filesTab').disabled=noteBusy;}
- function switchTab(key){if(noteBusy)return;stopNotes();tab=key;for(const k of ['files','notes']){q(k+'Tab').setAttribute('aria-selected',String(k===key));q(k+'Panel').hidden=k!==key;q(k==='files'?'clearFiles':'clearNotes').hidden=k!==key;}if(key==='notes'){q('notesPanel').scrollTop=0;q('noteList').replaceChildren();q('noteStatus').textContent='讀取留言中…';syncDraft();void refreshNotes();noteTimer=setInterval(()=>{if(!document.hidden)void refreshNotes();},5000);}else{q('filesTab').disabled=false;void refresh();}}
+ function switchTab(key){if(noteBusy||fileDeleting)return;fileSelecting=false;fileSelected.clear();stopNotes();tab=key;syncFileSelection();for(const k of ['files','notes']){q(k+'Tab').setAttribute('aria-selected',String(k===key));q(k+'Panel').hidden=k!==key;q(k==='files'?'clearFiles':'clearNotes').hidden=k!==key;}if(key==='notes'){q('notesPanel').scrollTop=0;q('noteList').replaceChildren();q('noteStatus').textContent='讀取留言中…';syncDraft();void refreshNotes();noteTimer=setInterval(()=>{if(!document.hidden)void refreshNotes();},5000);}else{q('filesTab').disabled=false;void refresh();}}
  async function refreshNotes(force=false){
   if(noteLoading||noteBusy||!dialog.open||tab!=='notes')return;const epoch=noteEpoch;noteLoading=true;
   try{
@@ -119,38 +141,66 @@
  async function mutateNotes(path,method,body,success){if(!noteWrite||noteBusy||tab!=='notes')return;const epoch=++noteEpoch;noteLoading=false;noteBusy=true;syncDraft();q('noteStatus').textContent='處理中…';try{await api(path,method,body);if(epoch!==noteEpoch)return;if(method==='POST'){draftText='';q('noteText').value='';}q('noteStatus').textContent=success;}catch(e){if(epoch===noteEpoch)q('noteStatus').textContent=e.message;}finally{if(epoch===noteEpoch){noteBusy=false;syncDraft();await refreshNotes(true);if(method==='POST'||method==='PUT'){q('noteList').scrollTop=0;q('notesPanel').scrollTop=0;}}}}
  function sendNote(){const text=q('noteText').value;if(text.trim())return mutateNotes('/notes','POST',{text},'已送出');}
  async function clearNotes(){if(noteWrite&&!noteBusy&&await ask('將永久清除 LF 與 DX 共用的非 Keep 留言。Keep 資料不受影響。','全部清除？','全部清除'))return mutateNotes('/notes','DELETE',undefined,'已清除非 Keep 留言');}
- async function clearFiles(){if(busy||q('clearFiles').disabled||!await ask('將永久清除 LF 與 DX 共用的非 Keep 檔案。Keep 資料不受影響。','全部清除？','全部清除'))return;busy=true;q('clearFiles').disabled=true;q('choose').disabled=true;try{const d=await api('/clear','DELETE');status('已清除 '+d.count+' 個檔案');tickets.clear();}catch(e){status(e.message);}finally{busy=false;if(dialog.open)await refresh();}}
+ function setFileSelecting(value){
+  if(fileDeleting||tab!=='files'||(value&&(!fileWrite||busy||fileLoading||!fileRows.length)))return;
+  fileSelecting=value;fileSelected.clear();syncFileSelection();(value?q('fileSelectAll'):q('clearFiles')).focus({preventScroll:true});
+ }
+ function syncFileSelection(){
+  const mode=tab==='files'&&fileSelecting,visible=tab==='files',recent=fileRows.filter(x=>!x.keep),n=fileSelected.size;
+  q('fileSelectBar').hidden=!mode;q('fileCancel').hidden=!mode;q('fileDelete').hidden=!mode;q('clearFiles').hidden=!visible||mode;q('refresh').hidden=mode;
+  q('clearFiles').disabled=!fileWrite||busy||fileLoading||!fileRows.length;
+  q('choose').disabled=!fileWrite||busy||fileLoading||mode;
+  q('fileCancel').disabled=fileDeleting;q('fileDelete').disabled=!n||busy||fileLoading||!fileWrite;q('fileDelete').textContent=n?'刪除所選 ('+n+')':'刪除所選';
+  const all=q('fileSelectAll'),selectedRecent=recent.filter(x=>fileSelected.has(x.id)).length;
+  all.checked=recent.length>0&&selectedRecent===recent.length;all.indeterminate=selectedRecent>0&&selectedRecent<recent.length;all.disabled=fileDeleting||!recent.length;
+  q('fileSelectedCount').textContent='已選 '+n+' 項';q('notesTab').disabled=fileDeleting;q('close').disabled=fileDeleting||noteBusy;
+  for(const x of fileRows){if(!x.row.isConnected)continue;x.checkWrap.hidden=!mode||!fileWrite;x.check.checked=fileSelected.has(x.id);x.check.disabled=fileDeleting;x.actions.hidden=mode;x.row.draggable=!mode;x.icon.disabled=fileDeleting;}
+ }
+ async function deleteSelectedFiles(){
+  if(tab!=='files'||!fileSelecting||!fileWrite||busy||fileLoading||!fileSelected.size)return;
+  const targets=fileRows.filter(x=>fileSelected.has(x.id));const kept=targets.filter(x=>x.keep).length;
+  if(!targets.length||!await ask('將永久刪除 LF 與 DX 共用的 '+targets.length+' 個檔案'+(kept?'（含 '+kept+' 個 Keep 檔案）':'')+'，無法復原。','刪除所選檔案？','刪除'))return;
+  if(!dialog.open||tab!=='files'||!fileSelecting||!fileWrite||busy||fileLoading)return;
+  const owner=draftOwner;busy=true;fileDeleting=true;syncFileSelection();let deleted=0,failed=0;
+  try{for(const x of targets){if(draftOwner!==owner||!dialog.open||adapter?.getUser()?.uid!==activeUser)break;try{await api('/delete/'+encodeURIComponent(x.id),'DELETE');fileSelected.delete(x.id);tickets.delete(x.id);deleted++;}catch(_){failed++;}}}
+  finally{busy=false;fileDeleting=false;if(dialog.open&&draftOwner===owner){if(!failed){fileSelecting=false;fileSelected.clear();}await refresh();status('已刪除 '+deleted+' 個檔案'+(failed?'，'+failed+' 個失敗，請重試':''));syncFileSelection();}}
+ }
 
  async function refresh(){
-  q('choose').disabled=true;q('clearFiles').disabled=true;
+  const epoch=++fileEpoch;fileLoading=true;syncFileSelection();
   try{
-   const d=await api('/list');if(!dialog.open)return;
+   const d=await api('/list');if(!dialog.open||epoch!==fileEpoch)return;
+   fileWrite=!!d.write;if(!fileWrite){fileSelecting=false;fileSelected.clear();}
+   const available=new Set(d.files.map(f=>f.id));for(const id of fileSelected)if(!available.has(id))fileSelected.delete(id);
+   fileRows=[];
    q('usage').textContent=fmt(d.used)+' / 5 GB';q('capacity').value=d.used;
-   q('choose').disabled=busy||!d.write;q('clearFiles').disabled=busy||!d.write||!d.files.some(f=>!f.keep);clearThumbs();q('list').replaceChildren();
+   clearThumbs();q('list').replaceChildren();
    let group=null;for(const f of d.files.sort((a,b)=>Number(!!b.keep)-Number(!!a.keep)||(a.keep&&b.keep?(b.keptAt||0)-(a.keptAt||0):b.expires-a.expires))){const next=f.keep?'Keep':'Recent';if(group!==next){group=next;q('list').append(headingRow(group));}
     const row=document.createElement('div');row.className='qd-row';
     const name=document.createElement('div');name.className='qd-name';name.textContent=f.name;
-    const details=document.createElement('small');details.textContent=fmt(f.size)+' ・ '+(f.keep?'永久保留':Math.max(0,Math.ceil((f.expires-Date.now())/86400000))+' 天後清除');const meta=document.createElement('div');meta.className='qd-file-meta';meta.append(details);if(d.write)meta.append(iconButton('pin',f.keep?'取消 Keep':'Keep',async()=>{try{await api('/keep-file/'+f.id+'/'+(f.keep?'0':'1'),'PUT');status(f.keep?'已取消 Keep':'已保留');await refresh();}catch(e){status(e.message);}},!!f.keep));name.append(meta);
+    const details=document.createElement('small');details.textContent=fmt(f.size)+' ・ '+(f.keep?'永久保留':Math.max(0,Math.ceil((f.expires-Date.now())/86400000))+' 天後清除');const meta=document.createElement('div');meta.className='qd-file-meta';meta.append(details);const pin=d.write?iconButton('pin',f.keep?'取消 Keep':'Keep',async()=>{try{await api('/keep-file/'+f.id+'/'+(f.keep?'0':'1'),'PUT');status(f.keep?'已取消 Keep':'已保留');await refresh();}catch(e){status(e.message);}},!!f.keep):null;name.append(meta);
     row.draggable=true;
     // Prefetch short-lived download ticket for Chromium DownloadURL drag; click remains universal.
     const prepare=async()=>{try{const d=await api('/ticket/'+f.id,'POST');tickets.set(f.id,{ticket:d.ticket,at:Date.now()});}catch(_){}};
-    row.addEventListener('pointerenter',()=>{const t=tickets.get(f.id);if(!t||Date.now()-t.at>60000)void prepare();});
-    row.addEventListener('dragstart',e=>{const t=tickets.get(f.id);if(!t||Date.now()-t.at>90000){e.preventDefault();void prepare();status('正在準備拖曳下載，請再拖一次或點擊下載');return;}e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('DownloadURL','application/octet-stream:'+f.name.replace(/[:\r\n]/g,'_')+':'+endpoint().replace(/\/$/,'')+'/download/'+t.ticket);});
+    row.addEventListener('pointerenter',()=>{if(fileSelecting)return;const t=tickets.get(f.id);if(!t||Date.now()-t.at>60000)void prepare();});
+    row.addEventListener('dragstart',e=>{if(fileSelecting){e.preventDefault();return;}const t=tickets.get(f.id);if(!t||Date.now()-t.at>90000){e.preventDefault();void prepare();status('正在準備拖曳下載，請再拖一次或點擊下載');return;}e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('DownloadURL','application/octet-stream:'+f.name.replace(/[:\r\n]/g,'_')+':'+endpoint().replace(/\/$/,'')+'/download/'+t.ticket);});
     const dl=iconButton('download','下載',async()=>{try{const d=await api('/ticket/'+f.id,'POST');const a=document.createElement('a');a.href=endpoint().replace(/\/$/,'')+'/download/'+d.ticket;a.referrerPolicy='no-referrer';a.click();}catch(e){status(e.message);}});
-    const icon=document.createElement('span');icon.className='qd-file-icon';const ext=f.name.split('.').pop().toLowerCase();const image=isImage(f);icon.textContent=image?'▧':({pdf:'PDF',doc:'W',docx:'W',xls:'X',xlsx:'X',ppt:'P',pptx:'P',zip:'ZIP',mp4:'▶',mp3:'♫'}[ext]||'FILE');
-    const actions=document.createElement('div');actions.className='qd-row-actions';row.append(icon,name,actions);
-    if(image&&f.size<=25*1024*1024){const preview=iconButton('eye','預覽',async()=>{try{const blob=await original(f);if(!dialog.open)return;const url=URL.createObjectURL(blob);const view=document.createElement('dialog');view.dataset.stack='';view.setAttribute('aria-label','圖片預覽');view.style.cssText='border:0;border-radius:16px;padding:12px;max-width:95vw;background:var(--surface,Canvas);color:var(--text,CanvasText)';const img=document.createElement('img');img.src=url;img.alt=f.name;img.style.cssText='max-width:85vw;max-height:75dvh;object-fit:contain;display:block';img.onerror=()=>{img.alt='此格式無法直接預覽，請下載原圖';};const close=button('關閉',()=>view.close());close.style.cssText='display:block;margin:8px 0 0 auto;min-height:44px';view.append(img,close);view.addEventListener('close',()=>{URL.revokeObjectURL(url);view.remove();if(preview.isConnected)preview.focus({preventScroll:true});});document.body.append(view);view.showModal();if(d.write&&!f.thumb){const owner=draftOwner;void(async()=>{try{const small=await makeThumb(blob);if(small&&dialog.open&&draftOwner===owner){await api('/thumb/'+f.id,'PUT',small);if(dialog.open&&draftOwner===owner)await refresh();}}catch(_){}})();}}catch(e){status(e.message);}});actions.append(preview);}
-    actions.append(dl);
-    if(d.write)actions.append(iconButton('trash','刪除',async()=>{if(!await ask(f.name+(f.keep?'（Keep）':'')+' 將永久刪除，無法復原。','刪除檔案？'))return;try{await api('/delete/'+f.id,'DELETE');await refresh();}catch(e){status(e.message);}}));
+    const image=isImage(f),canPreview=image&&f.size<=25*1024*1024;const icon=document.createElement(canPreview?'button':'span');icon.className='qd-file-icon';const ext=f.name.split('.').pop().toLowerCase();icon.textContent=image?'▧':({pdf:'PDF',doc:'W',docx:'W',xls:'X',xlsx:'X',ppt:'P',pptx:'P',zip:'ZIP',mp4:'▶',mp3:'♫'}[ext]||'FILE');
+    const actions=document.createElement('div');actions.className='qd-row-actions';
+    const checkWrap=document.createElement('label');checkWrap.className='qd-file-check';checkWrap.hidden=true;
+    const check=document.createElement('input');check.type='checkbox';check.setAttribute('aria-label','選取 '+f.name);checkWrap.append(check);check.onchange=()=>{if(!fileSelecting||fileDeleting)return;if(check.checked)fileSelected.add(f.id);else fileSelected.delete(f.id);syncFileSelection();};
+    row.append(checkWrap,icon,name,actions);fileRows.push({id:f.id,keep:!!f.keep,row,check,checkWrap,actions,icon});
+    if(canPreview){const preview=icon;preview.type='button';preview.setAttribute('aria-label','預覽 '+f.name);preview.title='預覽 '+f.name;preview.onclick=async()=>{if(fileSelecting){if(!fileDeleting){check.checked=!check.checked;check.onchange();}return;}const owner=draftOwner;try{const blob=await original(f);if(!dialog.open||draftOwner!==owner||tab!=='files'||fileSelecting)return;const url=URL.createObjectURL(blob);const view=document.createElement('dialog');view.dataset.stack='';view.setAttribute('aria-label','圖片預覽');view.style.cssText='border:0;border-radius:16px;padding:12px;max-width:95vw;background:var(--surface,Canvas);color:var(--text,CanvasText)';const img=document.createElement('img');img.src=url;img.alt=f.name;img.style.cssText='max-width:85vw;max-height:75dvh;object-fit:contain;display:block';img.onerror=()=>{img.alt='此格式無法直接預覽，請下載原圖';};const close=button('關閉',()=>view.close());close.style.cssText='display:block;margin:8px 0 0 auto;min-height:44px';view.append(img,close);view.addEventListener('close',()=>{URL.revokeObjectURL(url);view.remove();if(preview.isConnected)preview.focus({preventScroll:true});});document.body.append(view);view.showModal();if(d.write&&!f.thumb){const owner=draftOwner;void(async()=>{try{const small=await makeThumb(blob);if(small&&dialog.open&&draftOwner===owner){await api('/thumb/'+f.id,'PUT',small);if(dialog.open&&draftOwner===owner)await refresh();}}catch(_){}})();}}catch(e){status(e.message);}};}
+    if(pin)actions.append(pin);actions.append(dl);
     if(image)queueThumb(f,icon,d.write);
     q('list').append(row);
    }
    if(!d.files.length)q('list').textContent='目前沒有檔案';
-  }catch(e){if(dialog.open)status(e.message);}
+  }catch(e){if(dialog.open&&epoch===fileEpoch){fileWrite=false;fileSelecting=false;fileSelected.clear();status(e.message);}}finally{if(epoch===fileEpoch){fileLoading=false;syncFileSelection();}}
  }
  async function upload(files){
-  if(busy||!files.length)return;
-  busy=true;q('choose').disabled=true;q('clearFiles').disabled=true;q('progress').hidden=false;feedback('upload','準備上傳',0);let completed=0,failed=false;
+  if(busy||fileSelecting||!files.length)return;
+  busy=true;syncFileSelection();q('progress').hidden=false;feedback('upload','準備上傳',0);let completed=0,failed=false;
   try{
    for(const f of files){
     let id;

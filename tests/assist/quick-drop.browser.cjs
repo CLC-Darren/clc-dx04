@@ -42,14 +42,19 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   const rows=q.locator('.qd-row');
   assert.match(await rows.first().innerText(),/important.pdf/);
   const photo=rows.filter({hasText:'photo.jpg'});
-  assert.deepEqual(await photo.locator('.qd-row-actions button').evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-label'))),['預覽','下載','刪除']);
+  assert.deepEqual(await photo.locator('.qd-row-actions button').evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-label'))),['Keep','下載']);
   await photo.locator('.qd-file-icon img').waitFor();assert.ok(thumbRequests>0);assert.equal(originalRequests,0);
-  await photo.getByRole('button',{name:'預覽'}).click();await page.locator('dialog[aria-label="圖片預覽"]').waitFor();assert.equal(await q.evaluate(d=>d.open),true);
+  await photo.getByRole('button',{name:'預覽 photo.jpg'}).click();await page.locator('dialog[aria-label="圖片預覽"]').waitFor();assert.equal(await q.evaluate(d=>d.open),true);
   await page.locator('dialog[aria-label="圖片預覽"]').getByRole('button',{name:'關閉'}).click();
   await photo.getByRole('button',{name:'Keep',exact:true}).click();await photo.getByRole('button',{name:'取消 Keep'}).waitFor();
-  await q.getByRole('button',{name:'全部清除'}).click();const modal=page.locator('.clc-confirm-dialog');await modal.waitFor();assert.equal(await q.evaluate(d=>d.open),true);
+  const trash=q.getByRole('button',{name:'選取要刪除的檔案'}),all=q.getByRole('checkbox',{name:'全選一般檔案'}),remove=q.getByRole('button',{name:/刪除所選/});
+  assert.equal(await q.getByRole('button',{name:'全部清除'}).count(),0);
+  const pinBox=await photo.getByRole('button',{name:'取消 Keep'}).boundingBox(),dlBox=await photo.getByRole('button',{name:'下載'}).boundingBox();assert.equal(pinBox.y,dlBox.y);
+  await trash.click();assert.equal(await remove.isDisabled(),true);await all.check();assert.equal(await q.getByRole('checkbox',{name:'選取 normal.pdf'}).isChecked(),true);assert.equal(await q.getByRole('checkbox',{name:'選取 important.pdf'}).isChecked(),false);assert.equal(await q.getByRole('checkbox',{name:'選取 photo.jpg'}).isChecked(),false);
+  await q.getByRole('checkbox',{name:'選取 important.pdf'}).check();await remove.click();const modal=page.locator('.clc-confirm-dialog');await modal.waitFor();assert.equal(await q.evaluate(d=>d.open),true);assert.match(await modal.innerText(),/含 1 個 Keep/);
   await modal.getByRole('button',{name:'取消'}).click();await modal.waitFor({state:'detached'});assert.equal(removed,0);
-  await q.getByRole('button',{name:'全部清除'}).click();await modal.getByRole('button',{name:'全部清除'}).click();await q.getByText('normal.pdf',{exact:false}).waitFor({state:'detached'});assert.equal(removed,1);
+  await q.getByRole('button',{name:'取消',exact:true}).click();await trash.click();assert.equal(await remove.isDisabled(),true);await all.check();await remove.click();await modal.getByRole('button',{name:'刪除',exact:true}).click();await q.getByText('normal.pdf',{exact:false}).waitFor({state:'detached'});assert.equal(removed,1);
+  assert.equal(await q.getByRole('checkbox',{name:'全選一般檔案'}).count(),0);
   await q.getByRole('tab',{name:'Notes'}).click();await q.getByText('important note').waitFor();
   assert.match(await q.locator('.qd-note').first().innerText(),/important note/);
   assert.deepEqual(await q.locator('.qd-note-text').allTextContents(),['important note','newer note','temporary note']);
@@ -63,7 +68,7 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   assert.equal(notes.length,1);
   await q.getByRole('button',{name:'關閉 Quick Drop'}).click();await q.waitFor({state:'hidden'});
   role=false;await page.click('#open');await q.getByText('important.pdf',{exact:false}).waitFor();assert.equal(await q.locator('.qd-row-actions button[aria-label="刪除"]').count(),0);
-  assert.equal(await q.locator('.qd-pin').count(),0);
+  assert.equal(await q.locator('.qd-pin').count(),0);assert.equal(await trash.isDisabled(),true);
   console.log('Quick Drop isolated browser regression passed');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
