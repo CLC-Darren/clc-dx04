@@ -474,7 +474,10 @@
         if (me && limitY != null && me.y > limitY && !overlaps(me, me.x, limitY)) grid.update(me.el, { y: limitY });
         dragNode = null;
         // 被擠開往下掉的格子：先往上找最近的空位補進去，沒有才留在下面（自己留的空格不動）
-        if (pre) {
+        if (pre && folderApi?.settlePushed) {
+          var oldById = new Map(); pre.forEach(function(p,n){oldById.set(n.id,p);});
+          folderApi.settlePushed(grid.engine.nodes,oldById,me,grid.getColumn(),function(n,pos){grid.update(n.el,pos);});
+        } else if (pre) {
           var cols = grid.getColumn();
           grid.engine.nodes.filter(function (n) { var p = pre.get(n); return n !== me && p && n.y > p.y; })
             .sort(function (a, b) { return pre.get(a).y - pre.get(b).y; })

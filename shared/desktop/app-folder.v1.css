@@ -91,3 +91,19 @@
 .af-tile>.af-mini[data-color=pink]{background:rgba(218,142,169,.55)}
 .af-tile>.af-mini[data-color=purple]{background:rgba(166,138,210,.55)}
 .af-tile>.af-mini[data-color=yellow]{background:rgba(217,182,109,.55)}
+
+/* One UI v1.3: only the desktop behind the modal is blurred. No tinted drag surface. */
+.af-folder-dialog .af-folder-panel,.af-folder-dialog .af-header,.af-folder-dialog .af-grid,.af-folder-dialog .af-app,.af-folder-dialog .af-member-menu{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important}
+.af-folder-panel .af-grid{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.af-folder-panel .af-slot{min-width:0;min-height:0;align-self:stretch;pointer-events:none;background:transparent;border:0;box-shadow:none}
+.af-folder-panel .af-app{position:relative;z-index:1;background:transparent!important;border:0;box-shadow:none!important;outline:none;cursor:grab}
+.af-folder-panel .af-app.af-drag-source{visibility:hidden;pointer-events:none}
+.af-folder-panel .af-app.af-drag-ghost{position:fixed!important;z-index:20;left:0;top:0;grid-row:auto!important;grid-column:auto!important;pointer-events:none!important;opacity:1!important;transform:none!important;background:transparent!important;border:0!important;box-shadow:none!important;outline:none!important;cursor:grabbing}
+.af-folder-panel .af-drag-ghost :is(.lf-app,.dx-app,.af-launch){background:transparent!important;box-shadow:none!important;outline:none!important;filter:none!important;backdrop-filter:none!important}
+.af-folder-dialog .af-member-menu{z-index:30;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.af-folder-dialog .af-app:focus-within{outline:none}.af-folder-dialog .af-app :focus-visible{outline:2px solid rgba(255,255,255,.65);outline-offset:3px}
+@media(max-width:699px){.af-folder-dialog::backdrop{background:rgba(12,14,20,.28);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}.af-folder-panel .af-grid{touch-action:none}}
+
+/* Preview desktop App drag: remove the backing sheet, not the App icon itself or widgets. */
+.dk-root .dk-app.ui-draggable-dragging>.grid-stack-item-content{background:transparent!important;box-shadow:none!important;opacity:1!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+.dk-root:has(>.dk-app.ui-draggable-dragging)>.grid-stack-placeholder>.placeholder-content{background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
