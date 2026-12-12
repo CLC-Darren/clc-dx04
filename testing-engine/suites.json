@@ -121,6 +121,22 @@
       "profile": "unit",
       "level": "L2",
       "timeoutSeconds": 60
+    },
+    {
+      "id": "snapshot-core",
+      "path": "shared/snapshot/snapshot.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
+    },
+    {
+      "id": "snapshot-adapter",
+      "path": "shared/snapshot/adapter.test.cjs",
+      "kind": "node-test",
+      "profile": "unit",
+      "level": "L2",
+      "timeoutSeconds": 60
     }
   ]
 }
