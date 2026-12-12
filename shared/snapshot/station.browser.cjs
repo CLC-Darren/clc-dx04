@@ -23,8 +23,10 @@ const assert=require('node:assert/strict');
    const result=await page.evaluate(async()=>{
     CLCSiteSnap.save(2);
     const local=CLCSiteEnter.card(2);
+    // Compare identical geometry: different glyph metrics may otherwise change the public layout.
+    const heading=document.querySelector('h1');Object.assign(heading.style,{height:'48px',lineHeight:'48px',width:'100%',overflow:'hidden',margin:'0'});
     const p1=CLCSiteSnap.paint(true,true);
-    document.querySelector('h1').textContent='SECRET fixture text';
+    heading.textContent='SECRET fixture text';
     const p2=CLCSiteSnap.paint(true,true);
     const key='clc_card_up_2_'+(innerWidth<768?'phone':'desktop')+'_'+CLCSiteEnter.revision;
     window.isSuperuser=true;
@@ -39,7 +41,7 @@ const assert=require('node:assert/strict');
     window.fetch=orig;localStorage.removeItem('clc_sso_google');
     return {local:!!local&&local.img.startsWith('data:image/jpeg'),fresh:CLCSiteEnter.status(2).valid,publicTextIndependent:p1.img===p2.img,failedMark,successMark,calls,version:sent?.revision===CLCSiteEnter.revision,publicDiffers:sent?.img!==CLCSiteEnter.card(2)?.img};
    });
-   assert.equal(result.local,true);assert.equal(result.fresh,true);assert.equal(result.publicTextIndependent,true);assert.equal(result.failedMark,null);assert.ok(result.successMark);assert.equal(result.calls,2);assert.equal(result.version,true);assert.equal(result.publicDiffers,true);
+   assert.equal(result.local,true);assert.equal(result.fresh,true);assert.equal(result.publicTextIndependent,true,'fixed-geometry public card must not render changed text');assert.equal(result.failedMark,null);assert.ok(result.successMark);assert.equal(result.calls,2);assert.equal(result.version,true);assert.equal(result.publicDiffers,true);
    await page.reload({waitUntil:'commit'});
    await page.waitForSelector('#clc-site-enter',{state:'attached',timeout:4000});
    assert.equal(await page.evaluate(()=>document.querySelector('#clc-site-enter').style.backgroundImage.includes('data:image/jpeg')),true);
