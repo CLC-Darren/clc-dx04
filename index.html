@@ -21,6 +21,18 @@
   <link rel="stylesheet" href="/shared/desktop/dashboard-todos.v1.css?v=1">
   <script src="/shared/desktop/dashboard-todos.v1.js?v=20261209-entry2"></script>
   <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
+  <!-- App Folder preview: opt-in only; default retains the original desktop scripts. -->
+  <script>
+    (function(){
+      var q=new URLSearchParams(location.search).get('appFolder'),on=q==='1';
+      try { if(q==='0')sessionStorage.removeItem('clc-app-folder-preview');else if(q==='1')sessionStorage.setItem('clc-app-folder-preview','1');if(q===null)on=sessionStorage.getItem('clc-app-folder-preview')==='1'; }catch(_){}
+      if(!on)return;
+      window.clcAppFolderPreview=true;
+      var base='/shared/desktop/';
+      document.write('<link rel="stylesheet" href="'+base+'app-folder.v1.css?v=2">');
+      ['app-folder.v1.js?v=2','desktop.app-folder.v1.js?v=1','desk-cards.app-folder.v1.js?v=1'].forEach(function(p){document.write('<script src="'+base+p+'"><\/script>');});
+    })();
+  </script>
   <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=10"></script>
   <script src="/shared/upload/clc-icon-upload.v1.js?v=1"></script>
   <script src="/shared/dialog/dialog-keyboard.v1.js?v=2"></script><!-- 對話框避開鍵盤（平板） -->
@@ -1005,6 +1017,7 @@
       onEnter: () => {
         if (tb.tab() === 'all') { if(isAdmin())$id('dxCabinetList').querySelector('a[href]')?.click(); return; }
         const id = runSearch().find(x => !kit.isCard(x));
+        if(id&&desk.activateFolderApp?.(id))return;
         const a = id && desk.element(id)?.querySelector('a[href]');
         if (a) a.click();
       }
@@ -1309,7 +1322,7 @@
         const visible = homeApps(apps);
         const keep = new Set(visible.map(a => a.id));
         shown.forEach(id => { if (!keep.has(id)) desk.drop(id); });
-        visible.forEach(app => desk.put(app.id, renderTile(app), { type: 'app', searchText: () => flatName(app.name) + ' ' + (app.url || '') }));
+        visible.forEach(app => desk.put(app.id, renderTile(app), { type: 'app', searchText: () => flatName(app.name) + ' ' + (app.url || ''), folderTile: () => renderTile(app) }));
         renderCabinet();
         shown = keep;
         tb.refresh();
