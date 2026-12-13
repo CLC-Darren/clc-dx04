@@ -130,7 +130,7 @@
 .af-merge-ready :is(.lf-app,.dx-app,.af-tile){position:relative;isolation:isolate}
 :is(.af-merge-pending,.af-merge-ready) :is(.lf-app,.dx-app,.af-tile):has(>[data-dk-app-icon],>.af-mini)::before{
   content:"";position:absolute;top:-5px;left:-5px;right:-5px;aspect-ratio:1;
-  box-sizing:border-box;border-radius:26%;background:rgba(12,14,19,.38);
+  box-sizing:border-box;border-radius:12%;background:rgba(12,14,19,.38);
   border:1px solid rgba(255,255,255,.16);pointer-events:none;z-index:-1;
   transition:background .12s ease,border-color .12s ease
 }
@@ -138,3 +138,14 @@
   background:rgba(12,14,19,.62);border-color:rgba(255,255,255,.36)
 }
 :is(.af-merge-pending,.af-merge-ready) :is([data-dk-app-icon],.af-mini){outline:none}
+
+/* Transparent top layer spans viewport; visible desktop popup retains its footprint. */
+@media(min-width:700px){
+ .af-folder-dialog[open]{position:fixed;inset:0;margin:0;width:100%;height:100dvh;max-width:none;max-height:none;display:flex;align-items:center;justify-content:center;overflow:visible}
+ .af-folder-dialog>.af-folder-panel{width:min(92vw,520px);max-height:92dvh;overflow:auto}
+}
+.af-folder-dialog{touch-action:none}
+.af-external-source{opacity:.35!important}
+.af-folder-dialog>.af-external-ghost{position:fixed;z-index:50;pointer-events:none!important;display:flex;flex-direction:column;align-items:center;gap:7px;background:transparent!important;box-shadow:none!important;outline:none!important;filter:none!important;backdrop-filter:none!important;color:inherit}
+.af-external-ghost :is(.lf-app,.dx-app){width:100%;background:transparent!important;box-shadow:none!important;outline:none!important;pointer-events:none}
+.af-external-ghost [data-dk-app-icon],.af-external-ghost>.af-icon{width:100%;height:auto;aspect-ratio:1}
