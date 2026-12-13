@@ -184,16 +184,23 @@
       content.append(preview);content.classList.add("af-live-preview-target");sourceContent.classList.add("af-live-preview-source");
       return {element:preview,clear(){preview.remove();content.classList.remove("af-live-preview-target");sourceContent.classList.remove("af-live-preview-source");}};
     }
-    function close(){
+    function close(options){
+      const launch=options?.launch===true;
       activeDrag=null;clearExternal?.();clearExternal=null;externalSlot=null;clearGesture?.();clearGesture=null;
-      if(dialog){const d=dialog;dialog=null;opened=null;d.close();d.remove();}
-      if(focusReturn?.isConnected)focusReturn.focus();focusReturn=null;
+      if(dialog){
+        const d=dialog;dialog=null;opened=null;if(d.open)d.close();
+        // Release the modal top layer now, but keep the clicked link connected
+        // until its native navigation / embed handler has completed this event.
+        if(launch)setTimeout(()=>d.remove(),0);else d.remove();
+      }
+      if(!launch&&focusReturn?.isConnected)focusReturn.focus({preventScroll:true});focusReturn=null;
     }
     function open(id,trigger,initialPage=0){
       const f=get(id);if(!f)return;
       if(dialog)close();
       opened=id;page=initialPage;focusReturn=trigger||doc.activeElement;
       const d=node(doc,"dialog","af-dialog af-folder-dialog");dialog=d;d.setAttribute("aria-label",label(f));d.tabIndex=-1;d.autofocus=true;
+      d.addEventListener("close",()=>{if(dialog===d)close();});
       d.addEventListener("cancel",e=>{e.preventDefault();close();});
       // Resolve the App behind the native modal backdrop using the host's visible tile geometry.
       let outside=null,ignoreClickUntil=0;
@@ -422,9 +429,17 @@
         const app=available.get(id),cell=node(doc,"div","af-app");cell.dataset.appId=id;place(cell,slots[id]);
         const real=typeof app.makeTile==="function"?app.makeTile():null;
         if(real){
-          cell.append(real);cell.addEventListener("click",e=>{const link=e.target.closest("a[href]");if(link&&!link.classList.contains("dk-entry-trigger"))close();},true);
+          cell.append(real);
+          cell.addEventListener("click",e=>{
+            if(e.defaultPrevented||e.button>0||Date.now()<suppressUntil||activeDrag)return;
+            const link=e.target.closest?.("a[href]");
+            // Multi-entry App's first click opens its chooser, not an App.
+            // The selected entry is itself a link and closes the folder.
+            if(link?.classList.contains("dk-entry-trigger"))return;
+            if((link&&cell.contains(link))||(real.contains(e.target)&&!real.classList.contains("dk-entry-trigger")))close({launch:true});
+          },true);
         }else{
-          const trigger=button(doc,"af-launch","",()=>{const current=apps().get(id);if(!current)return;close();current.launch?.();});
+          const trigger=button(doc,"af-launch","",()=>{const current=apps().get(id);if(!current)return;close({launch:true});current.launch?.();});
           trigger.append(icon(app),node(doc,"span","af-label",app.name||id));cell.append(trigger);
         }
         cell.addEventListener("dragstart",e=>e.preventDefault());
