@@ -123,3 +123,6 @@
 }
 /* Do not introduce a second menu style for folder apps. */
 .af-folder-dialog>.dk-app-menu{z-index:30}
+
+.af-merge-pending [data-dk-app-icon],.af-merge-pending .af-mini{outline:2px solid rgba(113,159,255,.6);outline-offset:3px}
+.af-merge-ready [data-dk-app-icon],.af-merge-ready .af-mini{outline:3px solid #719fff;outline-offset:4px}

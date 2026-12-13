@@ -436,22 +436,48 @@
       // 拖曳時最多只能放到「目前最下面一排」再往下 2 排；要更下面就再拖一次（手機、電腦都一樣）。新增的卡片不受限制。
       function setMaxRow(n) { grid.opts.maxRow = n; if (grid.engine) grid.engine.maxRow = n; }
       // 拖曳／調整大小開始：記下每一格原本的位置；拖曳另外算出「最多到哪一排」（不算正在拖的這張）
-      var pre = null, limitY = null, folderTargets = [], hoverTarget = null, hoverSince = 0, lastDragPoint = null;
-      function clearFolderHover(){if(hoverTarget)hoverTarget.el?.classList.remove('af-drop-target');hoverTarget=null;hoverSince=0;}
-      function updateFolderHover(e){
-        if(!folderTargets.length)return;
-        var x=e&&e.clientX,y=e&&e.clientY;if(Number.isFinite(x)&&Number.isFinite(y))lastDragPoint={x:x,y:y};
-        if(!lastDragPoint)return;var p=lastDragPoint;
-        var target=folderTargets.find(function(t){return p.x>=t.r.left&&p.x<=t.r.right&&p.y>=t.r.top&&p.y<=t.r.bottom;});
-        if(target!==hoverTarget){clearFolderHover();if(target){hoverTarget=target;hoverSince=Date.now();target.el?.classList.add('af-drop-target');}}
+      var pre = null, limitY = null, folderTargets = [], intent = null, intentTimer = null, intentOffset = null, lastDragPoint = null, blockedMove = null, folderCancelled = false;
+      function clearFolderHover(){
+        clearTimeout(intentTimer);intentTimer=null;
+        folderTargets.forEach(function(t){t.el?.classList.remove('af-drop-target','af-merge-pending','af-merge-ready');});
+        intent=null;intentOffset=null;lastDragPoint=null;blockedMove=null;
       }
+      function updateFolderHover(e){
+        if(!folderTargets.length||!intentOffset||!folderApi?.dragIntent||folderCancelled)return;
+        if(Number.isFinite(e?.clientX)&&Number.isFinite(e?.clientY))lastDragPoint={x:e.clientX+intentOffset.x,y:e.clientY+intentOffset.y};
+        if(!lastDragPoint)return;
+        var targets=folderTargets.map(function(t){
+          var r=t.el?.querySelector('.af-mini,[data-dk-app-icon]')?.getBoundingClientRect();
+          return {id:t.id,folder:t.folder,rect:r};
+        }).filter(function(t){return t.rect&&t.rect.width&&t.rect.height;});
+        var previous=intent;
+        intent=folderApi.dragIntent(intent,lastDragPoint,targets,Date.now());
+        folderTargets.forEach(function(t){
+          t.el?.classList.toggle('af-merge-pending',t.id===intent.target&&intent.core&&!intent.ready);
+          t.el?.classList.toggle('af-merge-ready',t.id===intent.target&&intent.ready);
+        });
+        if(intent.ready&&!previous?.ready)navigator.vibrate?.(12);
+        clearTimeout(intentTimer);intentTimer=null;
+        if(intent.guard&&!intent.ready&&Number.isFinite(intent.since)){
+          intentTimer=setTimeout(function(){updateFolderHover(null);},Math.max(1,intent.delay-(Date.now()-intent.since)+1));
+        }
+      }
+      // Capture runs BEFORE GridStack's own document mousemove listener (also covers synthetic touch events).
+      document.addEventListener('mousemove',function(e){if(folderTargets.length)updateFolderHover(e);},true);
+      document.addEventListener('keydown',function(e){if(e.key==='Escape'&&folderTargets.length){folderCancelled=true;clearFolderHover();}},true);
+      window.addEventListener('blur',function(){if(folderTargets.length){folderCancelled=true;clearFolderHover();}});
       // 注意：gridstack 的 dragstart／dragstop 等事件每種只能掛一個處理函式（後掛的會蓋掉前面的），所以全部寫在同一個裡
       grid.on('dragstart resizestart', function (e, el) {
         closeMenu(); // 開始移動或調整大小就收起選單
         var me = el && el.gridstackNode, b = 0; pre = new Map();
-        clearFolderHover();folderTargets=[];lastDragPoint=null;
+        clearFolderHover();folderTargets=[];folderCancelled=false;
         if(e.type==='dragstart'&&me&&folderCanEdit()&&items.get(me.id)?.type==='app'&&!folderFor(me.id)){
-          grid.engine.nodes.forEach(function(n){if(n===me||items.get(n.id)?.type!=='app')return;var icon=n.el.querySelector('.af-mini,[data-dk-app-icon]');if(!icon)return;var r=icon.getBoundingClientRect();if(!r.width||!r.height)return;folderTargets.push({id:n.id,el:n.el,r:{left:r.left+r.width*.15,right:r.right-r.width*.15,top:r.top+r.height*.15,bottom:r.bottom-r.height*.15}});});
+          var src=el.querySelector('[data-dk-app-icon]')?.getBoundingClientRect();
+          if(src&&src.width&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
+            intentOffset={x:src.left+src.width/2-e.clientX,y:src.top+src.height/2-e.clientY};
+            grid.engine.nodes.forEach(function(n){if(n===me||items.get(n.id)?.type!=='app')return;var icon=n.el.querySelector('.af-mini,[data-dk-app-icon]');if(!icon)return;folderTargets.push({id:n.id,el:n.el,folder:!!folderFor(n.id)});});
+            updateFolderHover(e);
+          }
         }
         grid.engine.nodes.forEach(function (n) { pre.set(n, { x: n.x, y: n.y, w: n.w, h: n.h }); if (n !== me) b = Math.max(b, n.y + n.h); });
         limitY = e.type === 'dragstart' && me ? Math.max(b + 2, me.y) : null; // 這張的上緣最多到其他東西最下面再往下 2 排
@@ -463,6 +489,11 @@
       var dragNode = null, moveCheck = grid.engine.moveNodeCheck;
       grid.engine.moveNodeCheck = function (n, o) {
         if (n === dragNode && limitY != null && o && o.y > limitY) o = Object.assign({}, o, { y: limitY });
+        if(n===dragNode&&folderTargets.length&&!folderCancelled){
+          // GridStack calls this BEFORE it displaces occupied cells. Never depend on its post-move drag event.
+          if(intent?.guard){blockedMove=o?{x:o.x,y:o.y}:null;return false;}
+          blockedMove=null;
+        }
         return moveCheck.call(this, n, o);
       };
       function overlaps(n, x, y) {
@@ -473,8 +504,8 @@
         var me = el && el.gridstackNode;
         setMaxRow(0);
         if(e.type==='dragstop'&&folderTargets.length)updateFolderHover(e);
-        var target=hoverTarget&&Date.now()-hoverSince>=450?hoverTarget:null, before=pre, sourceId=me&&me.id, oldTemp=Object.assign({},temp);
-        clearFolderHover();folderTargets=[];lastDragPoint=null;
+        var target=!folderCancelled&&intent?.ready?folderTargets.find(function(t){return t.id===intent.target;}):null, before=pre, sourceId=me&&me.id, oldTemp=Object.assign({},temp), deferred=blockedMove,cancelled=folderCancelled;
+        clearFolderHover();folderTargets=[];folderCancelled=false;
         if(target&&sourceId&&folderCanEdit()){
           var targetId=target.id, generation=folderGeneration, dragMode=mode;
           var positions=new Map();before?.forEach(function(p,n){positions.set(n.id,p);});
@@ -486,11 +517,13 @@
             order.filter(function(id){return !folderHidden(id);}).forEach(function(id){add(id,positions.get(id)||null);});
             grid.batchUpdate(false);temp=oldTemp;derived=false;queueSave();
             var existing=folderFor(targetId);
-            if(existing)folderUI.change({type:'add',folderId:existing.id,members:[sourceId]});
+            if(existing){folderUI.change({type:'add',folderId:existing.id,members:[sourceId]});if(folderFor(sourceId)?.id===existing.id)folderUI.open(existing.id,items.get(existing.anchor)?.el?.querySelector('.af-tile'));}
             else {var fid='af-'+crypto.randomUUID();folderUI.change({type:'create',id:fid,source:sourceId,target:targetId});if(folderFor(targetId)?.id===fid)folderUI.open(fid,items.get(targetId)?.el?.querySelector('.af-tile'));}
           },0);
           return;
         }
+        // A short hover is ordinary placement, not a folder. Apply a deferred collision only on release.
+        if(!cancelled&&deferred&&me&&Number.isFinite(deferred.x)&&Number.isFinite(deferred.y))grid.update(me.el,{x:deferred.x,y:deferred.y});
         // 保險：拖曳中沒擋住的話，放手時拉回到限制內
         if (me && limitY != null && me.y > limitY && !overlaps(me, me.x, limitY)) grid.update(me.el, { y: limitY });
         dragNode = null;
