@@ -28,7 +28,8 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
     else if(p==='/download/mock-ticket'){originalRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
     else if(p.startsWith('/keep-file/')||p.startsWith('/keep-note/')){const [,op,id,k]=p.split('/');const item=(op==='keep-file'?files:notes).find(x=>x.id===id);item.keep=k==='1';item.expires=item.keep?null:expires;item.keptAt=Date.now();}
     else if(p==='/clear'&&m==='DELETE'){for(let i=files.length-1;i>=0;i--)if(!files[i].keep){files.splice(i,1);removed++;}data={count:removed};}
-    else if(p==='/notes'&&m==='DELETE'){for(let i=notes.length-1;i>=0;i--)if(!notes[i].keep)notes.splice(i,1);data={count:1};}
+    else if(p==='/notes'&&m==='DELETE'){throw Error('Bulk clear endpoint must not be used');}
+    else if(p.startsWith('/notes/')&&m==='DELETE'){const i=notes.findIndex(x=>x.id===decodeURIComponent(p.split('/').pop()));if(i>=0)notes.splice(i,1);}
     else if(m==='DELETE'&&p.startsWith('/delete/')){removed++;files.splice(files.findIndex(x=>x.id===p.split('/').pop()),1);}
     await route.fulfill({headers,contentType:'application/json',body:JSON.stringify(data)});
   });
@@ -64,7 +65,16 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   for(const height of [780,320]){await page.setViewportSize({width:360,height});const ib=await input.boundingBox(),sb=await send.boundingBox(),lb=await q.locator('.qd-note-list').boundingBox();assert.ok(ib&&sb&&lb);assert.ok(sb.x>=ib.x&&sb.x+sb.width<=ib.x+ib.width&&sb.y>=ib.y&&sb.y+sb.height<=ib.y+ib.height);assert.ok(ib.y+ib.height<=lb.y);assert.ok(sb.y+sb.height<=height);}
   await send.click();await q.getByText('just sent',{exact:true}).waitFor();assert.deepEqual(await q.locator('.qd-note-text').allTextContents(),['important note','just sent','newer note','temporary note']);assert.equal(await input.inputValue(),'');
   await page.setViewportSize({width:360,height:780});
-  await q.getByRole('button',{name:'全部清除'}).click();await modal.getByRole('button',{name:'全部清除'}).click();await q.getByText('temporary note').waitFor({state:'detached'});
+  const noteTrash=q.getByRole('button',{name:'選取要刪除的留言'}),noteAll=q.getByRole('checkbox',{name:'全選一般留言'});
+  assert.equal(await q.getByRole('button',{name:'全部清除'}).count(),0);
+  assert.equal(await q.locator('.qd-note button[aria-label="刪除"]').count(),0);
+  await noteTrash.click();assert.equal(await remove.isDisabled(),true);await noteAll.check();
+  assert.equal(await q.getByRole('checkbox',{name:'選取 important note'}).isChecked(),false);
+  assert.equal(await q.getByRole('checkbox',{name:'選取 temporary note'}).isChecked(),true);
+  await q.getByRole('checkbox',{name:'選取 important note'}).check();await remove.click();await modal.waitFor();assert.match(await modal.innerText(),/含 1 則 Keep/);
+  await modal.getByRole('button',{name:'取消'}).click();await modal.waitFor({state:'detached'});assert.equal(notes.length,4);
+  await q.getByRole('button',{name:'取消',exact:true}).click();await noteTrash.click();await noteAll.check();await remove.click();await modal.getByRole('button',{name:'刪除',exact:true}).click();await q.getByText('temporary note').waitFor({state:'detached'});
+  assert.equal(await noteAll.count(),0);
   assert.equal(notes.length,1);
   await q.getByRole('button',{name:'關閉 Quick Drop'}).click();await q.waitFor({state:'hidden'});
   role=false;await page.click('#open');await q.getByText('important.pdf',{exact:false}).waitFor();assert.equal(await q.locator('.qd-row-actions button[aria-label="刪除"]').count(),0);
