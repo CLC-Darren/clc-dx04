@@ -2,6 +2,23 @@
 (function appFolderModule(root){
   "use strict";
   const COLORS=["default","blue","green","pink","purple","yellow"], PAGE_SIZE=16;
+  // Tunable web defaults inspired by Apple US11500516B2, NOT iOS measurements.
+  const dragTuning=Object.freeze({appCore:.60,folderCore:.82,approach:1.6,appDwell:500,folderDwell:400,edgeDelay:220,jitter:.10});
+  function dragIntent(previous,point,targets,now,tuning=dragTuning){
+    if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y))return {target:null,guard:false,ready:false};
+    const ranked=targets.map(t=>{
+      const r=t.rect,w=r.right-r.left,h=r.bottom-r.top;
+      if(!(w>0&&h>0))return null;
+      const dx=Math.abs(point.x-(r.left+r.right)/2)/w,dy=Math.abs(point.y-(r.top+r.bottom)/2)/h;
+      const ratio=t.folder?tuning.folderCore:tuning.appCore;
+      return {id:t.id,folder:!!t.folder,w,h,core:Math.max(dx,dy)<=ratio/2,near:Math.max(dx,dy)<=tuning.approach/2,score:Math.hypot(dx,dy)};
+    }).filter(t=>t&&t.near).sort((a,b)=>Number(b.core)-Number(a.core)||a.score-b.score);
+    const t=ranked[0];if(!t)return {target:null,guard:false,ready:false};
+    const same=previous?.target===t.id&&previous.core===t.core;
+    const stationary=same&&Math.hypot((point.x-previous.x)/t.w,(point.y-previous.y)/t.h)<=tuning.jitter;
+    const since=stationary?previous.since:now,delay=t.core?(t.folder?tuning.folderDwell:tuning.appDwell):tuning.edgeDelay;
+    return {target:t.id,core:t.core,since,x:stationary?previous.x:point.x,y:stationary?previous.y:point.y,guard:t.core||now-since<delay,ready:t.core&&now-since>=delay,delay};
+  }
   const pageCount=members=>Math.max(1,Math.ceil(members.length/PAGE_SIZE));
   const pageSlice=(members,page)=>members.slice(Math.max(0,Math.min(pageCount(members)-1,page))*PAGE_SIZE,Math.max(0,Math.min(pageCount(members)-1,page))*PAGE_SIZE+PAGE_SIZE);
   function moveMember(members,id,index){const from=members.indexOf(id);if(from<0)return members.slice();const next=members.filter(x=>x!==id);next.splice(Math.max(0,Math.min(next.length,index)),0,id);return next;}
@@ -385,7 +402,7 @@
     }
     return {tile,open,close,refresh:paint,change:apply,opened:()=>opened,openPicker,moveToFolder};
   }
-  const api={normalize,change,mount,COLORS,PAGE_SIZE,pageCount,pageSlice,moveMember,slotMap,pushSlots,settlePushed};
+  const api={normalize,change,mount,COLORS,PAGE_SIZE,pageCount,pageSlice,moveMember,slotMap,pushSlots,settlePushed,dragIntent,dragTuning};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.clcAppFolder=api;
   return api;
