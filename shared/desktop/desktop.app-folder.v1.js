@@ -47,7 +47,27 @@
     function folderCanEdit(){return !!folderApi && canEdit() && (!opts.folderCanEdit || opts.folderCanEdit());}
     if(folderApi) folderUI=folderApi.mount({canEdit:folderCanEdit,getFolders:function(){return folderState;},getApps:folderApps,
       memberActions:function(id){return opts.menu?opts.menu({id:id,type:'app',cell:null}):[];},
-      removeApp:opts.onDelete?function(id){confirmDelete(id);}:null,
+      removeApp:opts.onDelete?function(id){return opts.onDelete(id,'app');}:null,
+      desktopDropTarget:function(id,x,y,origin){
+        if(!folderCanEdit()||!grid||!Number.isFinite(x)||!Number.isFinite(y))return null;
+        for(var n of grid.engine.nodes){
+          var f=folderFor(n.id);if(!f||f.id===origin||f.anchor!==n.id)continue;
+          var icon=n.el?.querySelector('.af-mini'),r=icon?.getBoundingClientRect();
+          if(r&&r.width&&r.height&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom)return {folderId:f.id};
+        }
+        return null;
+      },
+      placeDroppedApp:function(id,x,y){
+        if(!folderCanEdit()||!grid||!loaded[mode]||folderFor(id)||!Number.isFinite(x)||!Number.isFinite(y))return;
+        var r=root.getBoundingClientRect();if(x<r.left||x>r.right||y<r.top||y>r.bottom)return;
+        var n=grid.engine.nodes.find(function(n){return n.id===id;}),c=cellAt(x,y);
+        if(!n||!c||!Number.isFinite(c.x)||!Number.isFinite(c.y))return;
+        var bottom=grid.engine.nodes.reduce(function(m,o){return o===n?m:Math.max(m,o.y+o.h);},0);
+        var before=new Map(grid.engine.nodes.map(function(o){return [o.id,{x:o.x,y:o.y,w:o.w,h:o.h}];}));
+        grid.update(n.el,{x:Math.max(0,Math.min(grid.getColumn()-1,c.x)),y:Math.max(0,Math.min(bottom+2,c.y))});
+        folderApi.settlePushed?.(grid.engine.nodes,before,n,grid.getColumn(),function(o,p){grid.update(o.el,p);});
+        delete temp[id];justDragged=Date.now();derived=false;queueSave();
+      },
       getMetrics:function(){var icon=root.querySelector('.dk-app [data-dk-app-icon],.dk-app .af-mini');return {icon:icon?.offsetWidth||icon?.getBoundingClientRect().width||0};},
       getTrigger:function(fid){var f=folderState.find(function(x){return x.id===fid;});if(!f)return null;var view=f.members.map(folderFor).find(function(x){return x&&x.id===fid;});return items.get(view?.anchor||f.anchor)?.el?.querySelector('.af-tile');},
       onChange:function(next){if(!folderCanEdit())return;setFolders(next);return opts.saveFolders(next);}});
@@ -244,8 +264,7 @@
       if(folderCanEdit()&&item?.type==='app'&&!group&&!folderState.some(function(f){return f.members.includes(id);})){
         var trigger=item.content;
         list=list.concat([{label:'建立資料夾',run:function(){folderUI.openPicker({sourceId:id},trigger);}}]);
-        if(folderState.some(function(f){return f.members.filter(function(m){return items.get(m)?.type==='app';}).length>=2;}))
-          list=list.concat([{label:'移至資料夾',run:function(){folderUI.moveToFolder(id,trigger);}}]);
+        // Folder membership changes use drag gestures or the folder's existing add picker.
       }
       if(group&&group.anchor===id&&folderUI){list=[{label:'解除資料夾',run:function(){folderUI.change({type:'dissolve',folderId:group.id});}}];}
       var appName = group ? (group.name||'資料夾') : item && item.type === 'app' && opts.appMenu && opts.appMenu(id);

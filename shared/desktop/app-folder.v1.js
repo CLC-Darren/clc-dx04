@@ -271,49 +271,29 @@
         const current=get(f.id),next=pushSlots(Engine,current.members,current.slots,id,target);
         page=Math.floor(next[id]/PAGE_SIZE);apply({type:"position",folderId:f.id,slots:next});paint();
       }
-      function moveRelative(id,offset){const current=get(f.id);if(!current)return;const s=slotMap(current.members,current.slots)[id];moveAt(id,Math.max(0,Math.min(pageCount(current.members)*PAGE_SIZE-1,s+offset)));}
-      function moveOut(id){if(!canEdit())return;apply({type:"remove",folderId:f.id,member:id});paint();}
-      function memberMenu(id,anchor,touch=false,expanded=false){
+      function moveOut(id,x,y){
+        if(!canEdit())return;
+        const target=o.desktopDropTarget?.(id,x,y,f.id);
+        if(target?.folderId&&target.folderId!==f.id){
+          apply({type:"transfer",folderId:target.folderId,member:id});
+          if(get(target.folderId)?.members.includes(id)){close();return;}
+          paint();return;
+        }
+        apply({type:"remove",folderId:f.id,member:id});
+        if(get(f.id)?.members.includes(id)){paint();return;}
+        close();o.placeDroppedApp?.(id,x,y);
+      }
+      function memberMenu(id,anchor,touch=false){
         if(!canEdit())return;dismissMenu();
-        const actions=[];
-        if(!expanded){
-          for(const action of o.memberActions?.(id)||[]){
-            if(!action||typeof action.run!=="function"||["建立資料夾","開啟資料夾","移至資料夾","刪除"].includes(action.label))continue;
-            actions.push({...action,run:()=>{close();if(canEdit())action.run();}});
-          }
-          actions.push({label:"移動",run:()=>memberMenu(id,anchor,touch,true)});
-          if(folders().some(g=>g.id!==f.id&&g.members.filter(m=>available.has(m)).length>=2))actions.push({label:"移至資料夾",run:()=>moveToFolder(id,o.getTrigger?.(f.id)||focusReturn)});
-          actions.push({label:"移出資料夾",run:()=>moveOut(id)});
-        }
-        else{
-          const pos=slots[id];
-          if(pos>0)actions.push({label:"往前移動",run:()=>moveRelative(id,-1)});
-          if(pos<total*PAGE_SIZE-1)actions.push({label:"往後移動",run:()=>moveRelative(id,1)});
-          if(page>0)actions.push({label:"移至上一頁",run:()=>moveRelative(id,-PAGE_SIZE)});
-          if(page<total-1)actions.push({label:"移至下一頁",run:()=>moveRelative(id,PAGE_SIZE)});
-          actions.push({label:"移出資料夾",run:()=>moveOut(id)});
-        }
-        const face=anchor.querySelector("[data-dk-app-icon],.af-icon")||anchor,manager=root.clcAppEntries;
-        if(manager?.manage){
-          // Reuse the real desktop menu, including its animation and outside-click handling.
-          // A modal dialog is a top-layer element, so the menu must live inside it.
-          const remove=!expanded&&typeof o.removeApp==="function"?()=>{close();if(canEdit())o.removeApp(id);}:null;
-          // The existing desktop confirmation dialog must be above the folder modal.
-          // Use the host's existing delete action after closing the folder, not a new delete implementation.
-          if(remove)actions.push({label:"刪除",danger:true,run:remove});
-          const m=manager.manage({name:available.get(id)?.name||id,icon:face,touch,actions,container:d});
-          const placed=m||Array.from(doc.body.querySelectorAll(".dk-app-menu")).at(-1);
-          if(placed){placed.classList.add("af-member-menu");if(placed.parentElement!==d)d.append(placed);menu=placed;return;}
-        }
-        const m=node(doc,"div","dk-menu dk-app-menu af-member-menu");menu=m;m.setAttribute("role","menu");m.setAttribute("aria-label",available.get(id)?.name||id);
-        const h=node(doc,"div","dk-app-menu-header");h.append(node(doc,"strong","",available.get(id)?.name||id));m.append(h);
-        if(!expanded&&typeof o.removeApp==="function"&&!actions.some(a=>a.label==="刪除"))actions.push({label:"刪除",danger:true,run:()=>{close();if(canEdit())o.removeApp(id);}});
-        actions.forEach(action=>{const b=button(doc,action.danger?"dk-danger":"",action.label,e=>{e.stopPropagation();dismissMenu();action.run();});b.setAttribute("role","menuitem");m.append(b);});
-        d.append(m);
-        const r=face.getBoundingClientRect(),dr=d.getBoundingClientRect(),w=m.offsetWidth||168,hgt=m.offsetHeight||100;
-        m.style.left=Math.max(8,Math.min(r.left,(root.innerWidth||dr.right)-w-8))+"px";
-        m.style.top=Math.max(8,Math.min(r.bottom+4,(root.innerHeight||dr.bottom)-hgt-8))+"px";
-        menuDocHandler=e=>{if(menu&&!menu.contains(e.target))dismissMenu();};doc.addEventListener("pointerdown",menuDocHandler,true);
+        const manager=root.clcAppEntries;
+        if(!manager?.manage)return;
+        const actions=(o.memberActions?.(id)||[]).filter(action=>action&&typeof action.run==="function").map(action=>({...action,run:()=>{if(canEdit()){close();action.run();}}}));
+        const face=anchor.querySelector("[data-dk-app-icon],.af-icon")||anchor;
+        const remove=typeof o.removeApp==="function"?()=>{if(canEdit()){close();o.removeApp(id);}}:null;
+        const m=manager.manage({name:available.get(id)?.name||id,icon:face,touch,actions,remove});
+        // Existing desktop menu manager mounts in body; move the same node into the modal top layer.
+        const placed=m||Array.from(doc.body.querySelectorAll(".dk-app-menu")).at(-1);
+        if(placed){if(placed.parentElement!==d)d.append(placed);menu=placed;}
       }
       function place(cell,slot){cell.style.gridColumn=String(slot%4+1);cell.style.gridRow=String(Math.floor(slot%PAGE_SIZE/4)+1);}
       function showPositions(next,animate=true){
@@ -382,7 +362,7 @@
           const outside=!hit?.closest(".af-panel"),target=hitSlot(e.clientX,e.clientY),next=g.next;
           stopGesture(false);suppressUntil=Date.now()+450;e.preventDefault();
           if(!canEdit()){showPositions(slots,false);return;}
-          if(outside){moveOut(id);return;}
+          if(outside){moveOut(id,e.clientX,e.clientY);return;}
           if(dot&&Number.isInteger(Number(dot.dataset.page))){moveAt(id,Number(dot.dataset.page)*PAGE_SIZE);return;}
           if(target>=0){const current=get(f.id);if(current){const final=target===g.target?next:pushSlots(Engine,current.members,current.slots,id,target);apply({type:"position",folderId:f.id,slots:final});}paint();}
           else showPositions(slots,false);
