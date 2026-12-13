@@ -23,16 +23,25 @@
   <link rel="stylesheet" href="/shared/reminders/todo-bridge.css?v=1">
   <script src="/shared/desktop/dashboard-todos.v1.js?v=20261213-reminder-candidate"></script>
   <script src="/shared/desktop/desk-cards.v1.js?v=4"></script>
-  <!-- App Folder preview: opt-in only; default retains the original desktop scripts. -->
+  <!-- App Folder v1.8: enabled by default; appFolder=0 is the session rollback. -->
   <script>
     (function(){
-      var q=new URLSearchParams(location.search).get('appFolder'),on=q==='1';
-      try { if(q==='0')sessionStorage.removeItem('clc-app-folder-preview');else if(q==='1')sessionStorage.setItem('clc-app-folder-preview','1');if(q===null)on=sessionStorage.getItem('clc-app-folder-preview')==='1'; }catch(_){}
+      var q=new URLSearchParams(location.search).get('appFolder'),on=q!=='0';
+      try { if(q==='0'||q==='1')sessionStorage.setItem('clc-app-folder-preview',q);else if(q===null)on=sessionStorage.getItem('clc-app-folder-preview')!=='0'; }catch(_){}
       if(!on)return;
       window.clcAppFolderPreview=true;
+      window.clcAppFolderLegacyDesktop=window.clcDesktop;
       var base='/shared/desktop/';
       document.write('<link rel="stylesheet" href="'+base+'app-folder.v1.css?v=11">');
       ['app-folder.v1.js?v=10','desktop.app-folder.v1.js?v=9','desk-cards.app-folder.v1.js?v=1'].forEach(function(p){document.write('<script src="'+base+p+'"><\/script>');});
+    })();
+  </script>
+  <script>
+    (function(){
+      var legacy=window.clcAppFolderLegacyDesktop,folder=window.clcDesktop;
+      if(typeof legacy!=='function'||typeof folder!=='function'||legacy===folder)return;
+      window.clcDesktop=function(root,opts){return (opts&&typeof opts.saveFolders==='function'?folder:legacy)(root,opts);};
+      delete window.clcAppFolderLegacyDesktop;
     })();
   </script>
   <script src="/shared/widgets/quick-drop/quick-drop.v1.js?v=10"></script>
