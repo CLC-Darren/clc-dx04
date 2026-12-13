@@ -10,7 +10,7 @@ service cloud.firestore {
     }
     function myEmail() { return request.auth.token.email.lower(); }
     function bootstrapAdmin() {
-      return signedIn() && myEmail() in ['darren710404@gmail.com', 'darren.lin@twclc.org'];
+      return signedIn() && myEmail() in ['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com'];
     }
     function adminDoc() {
       return get(/databases/$(database)/documents/admin_users/$(myEmail())).data;
@@ -27,7 +27,7 @@ service cloud.firestore {
         hasAdminDoc() && adminDoc().role == 'viewer' && adminDoc().active == true;
     }
     function isBootstrapId(id) {
-      return id in ['darren710404@gmail.com', 'darren.lin@twclc.org'];
+      return id in ['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com'];
     }
 
     // ---------- 管理員名單 ----------
@@ -94,7 +94,7 @@ service cloud.firestore {
         && request.resource.data.done is bool;
     }
 
-    // DX 共用桌面（整站＝一個使用者，兩個 Superuser 共用）：dx04_desktop/{home|desktop|phone}。
+    // DX 共用桌面（整站＝一個使用者，三個 Superuser 共用）：dx04_desktop/{home|desktop|phone}。
     match /dx04_desktop/{docId} {
       allow read, write: if bootstrapAdmin() && docId in ['home', 'desktop', 'phone'];
     }
