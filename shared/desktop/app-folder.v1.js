@@ -185,15 +185,19 @@
       return {element:preview,clear(){preview.remove();content.classList.remove("af-live-preview-target");sourceContent.classList.remove("af-live-preview-source");}};
     }
     function close(options){
-      const launch=options?.launch===true;
-      activeDrag=null;clearExternal?.();clearExternal=null;externalSlot=null;clearGesture?.();clearGesture=null;
-      if(dialog){
-        const d=dialog;dialog=null;opened=null;if(d.open)d.close();
-        // Release the modal top layer now, but keep the clicked link connected
-        // until its native navigation / embed handler has completed this event.
+      const launch=options?.launch===true,d=dialog,trigger=focusReturn;
+      const cleanExternal=clearExternal,cleanGesture=clearGesture;
+      // Invalidate state and release the modal immediately, before any cleanup or
+      // application navigation can run. Keep the link alive for its current click.
+      dialog=null;opened=null;focusReturn=null;activeDrag=null;
+      clearExternal=null;externalSlot=null;clearGesture=null;
+      if(d){
+        if(launch)d.style.setProperty("display","none","important");
+        if(d.open)d.close();
         if(launch)setTimeout(()=>d.remove(),0);else d.remove();
       }
-      if(!launch&&focusReturn?.isConnected)focusReturn.focus({preventScroll:true});focusReturn=null;
+      cleanExternal?.();cleanGesture?.();
+      if(!launch&&trigger?.isConnected)trigger.focus({preventScroll:true});
     }
     function open(id,trigger,initialPage=0){
       const f=get(id);if(!f)return;
@@ -201,6 +205,9 @@
       opened=id;page=initialPage;focusReturn=trigger||doc.activeElement;
       const d=node(doc,"dialog","af-dialog af-folder-dialog");dialog=d;d.setAttribute("aria-label",label(f));d.tabIndex=-1;d.autofocus=true;
       d.addEventListener("close",()=>{if(dialog===d)close();});
+      // The shared App Entries iframe launcher also calls this at actual launch,
+      // independently of the folder's click handler.
+      d.addEventListener("clc-folder-launch",()=>{if(dialog===d)close({launch:true});});
       d.addEventListener("cancel",e=>{e.preventDefault();close();});
       // Resolve the App behind the native modal backdrop using the host's visible tile geometry.
       let outside=null,ignoreClickUntil=0;
