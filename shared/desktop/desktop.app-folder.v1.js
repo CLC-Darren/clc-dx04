@@ -534,7 +534,7 @@
             order.filter(function(id){return !folderHidden(id);}).forEach(function(id){add(id,positions.get(id)||null);});
             grid.batchUpdate(false);temp=oldTemp;derived=false;queueSave();
             var existing=folderFor(targetId);
-            if(existing){folderUI.change({type:'add',folderId:existing.id,members:[sourceId]});if(folderFor(sourceId)?.id===existing.id)folderUI.open(existing.id,items.get(existing.anchor)?.el?.querySelector('.af-tile'));}
+            if(existing){folderUI.change({type:'add',folderId:existing.id,members:[sourceId]});}
             else {var fid='af-'+crypto.randomUUID();folderUI.change({type:'create',id:fid,source:sourceId,target:targetId});if(folderFor(targetId)?.id===fid)folderUI.open(fid,items.get(targetId)?.el?.querySelector('.af-tile'));}
           },0);
           return;
