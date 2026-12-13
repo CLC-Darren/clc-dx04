@@ -6,7 +6,7 @@ const alive=(f,now=Date.now())=>f.keep===true||expiry(f)>now;
 const used=rows=>rows.reduce((sum,f)=>sum+f.size+(f.thumbSize||0),0);
 const THUMB_MAX=64*1024;
 const thumbKey=id=>'thumb/'+id;
-const SUPER=new Set(['darren710404@gmail.com','darren.lin@twclc.org']);
+const SUPER=new Set(['darren710404@gmail.com','darren.lin@twclc.org','henrylin710404@gmail.com']);
 const origins=new Set(['https://linfamily.pages.dev','https://clc-dx04.pages.dev']);
 const json=(v,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(message,status=400)=>json({error:message},status);

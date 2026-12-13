@@ -22,7 +22,7 @@
 **為什麼 Firebase／Apps Script 用個人帳號：** Darren 沒有 `twclc.org` 網域的管理員權限，教會 Workspace 可能限制建立 Google Cloud／Firebase 專案、授權外部 App 或 Apps Script 連外，自己無法解除。
 **Apps Script 必須和 Firebase 同一個帳號**（它用帳號本身的權限讀寫 Firestore），所以也放在個人帳號。
 
-**Superuser（固定最高權限）：** `darren710404@gmail.com`、`darren.lin@twclc.org`
+**Superuser（DX 固定最高權限）：** `darren710404@gmail.com`、`darren.lin@twclc.org`、`henrylin710404@gmail.com`（LF／DX 共用各站原有 owner 桌面；YA／SR 不變）
 （寫在各站 `header.js` 的 `ADMIN_WHITELIST` 與 `firestore.rules`；其他管理員存在各站 Firestore `admin_users/{email}`，角色為 admin／viewer）
 
 ---
