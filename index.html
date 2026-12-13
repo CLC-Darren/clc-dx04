@@ -952,7 +952,7 @@
     const $id = id => document.getElementById(id);
     const deskRoot = $id('dxDesk');
     const isAdmin = () => !!window.isSuperuser;
-    // DX 整站＝一個使用者：兩個 Superuser 帳號共用同一份卡片清單、排列、待辦（dx04_desktop/{home|desktop|phone}、dx04_todos）。
+    // DX 整站＝一個使用者：三個 Superuser 帳號共用同一份卡片清單、排列、待辦（dx04_desktop/{home|desktop|phone}、dx04_todos）。
     // 卡片（待辦區域、時鐘與天氣）的選單、刪除、改名、存檔都在共用 shared/desktop/desk-cards.v1.js（LF 也用同一份）。
     let uid = '', tb = null;
     const appApi = {}; // App 區塊（下面）提供：name、openAdd、openEdit、openEntries、remove
