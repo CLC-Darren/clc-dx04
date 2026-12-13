@@ -15,5 +15,6 @@ export const firebaseAppName = "christmas2026";
 // DX04 後台另外設的 admin 也能通過 Rules，但畫面上的管理按鈕只看這份名單。
 export const superusers = [
   "darren710404@gmail.com",
-  "darren.lin@twclc.org"
+  "darren.lin@twclc.org",
+  "henrylin710404@gmail.com"
 ];
