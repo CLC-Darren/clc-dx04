@@ -371,6 +371,9 @@
       header.append(tools);wrap.append(header,colors);
       const grid=node(doc,"div","af-grid");grid.setAttribute("aria-label","第 "+(page+1)+" 頁，共 "+total+" 頁");
       let gesture=null,suppressUntil=0,menu=null,menuDocHandler=null;
+      // LF's document-capture shell runs before the grid click guard. Give it
+      // the same suppression state without relying on event propagation.
+      d.clcAllowAppLaunch=()=>!activeDrag&&Date.now()>=suppressUntil;
       const cells=new Map(),slotEls=[],Engine=root.GridStack?.Engine;
       function dismissMenu(){root.clcAppEntries?.closeManagement?.();if(menu){menu.remove();menu=null;}if(menuDocHandler){doc.removeEventListener("pointerdown",menuDocHandler,true);menuDocHandler=null;}}
       function go(next){const target=Math.max(0,Math.min(total-1,next));if(target===page)return;page=target;paint();}
