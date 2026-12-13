@@ -451,8 +451,10 @@
       // 拖曳時最多只能放到「目前最下面一排」再往下 2 排；要更下面就再拖一次（手機、電腦都一樣）。新增的卡片不受限制。
       function setMaxRow(n) { grid.opts.maxRow = n; if (grid.engine) grid.engine.maxRow = n; }
       // 拖曳／調整大小開始：記下每一格原本的位置；拖曳另外算出「最多到哪一排」（不算正在拖的這張）
-      var pre = null, limitY = null, folderTargets = [], intent = null, intentTimer = null, intentOffset = null, lastDragPoint = null, blockedMove = null, folderCancelled = false;
+      var pre = null, limitY = null, folderTargets = [], intent = null, intentTimer = null, intentOffset = null, lastDragPoint = null, blockedMove = null, folderCancelled = false, mergeSource = null, livePreview = null;
+      function clearLivePreview(){if(livePreview){livePreview.view.clear();livePreview=null;}}
       function clearFolderHover(){
+        clearLivePreview();mergeSource=null;
         clearTimeout(intentTimer);intentTimer=null;
         folderTargets.forEach(function(t){t.el?.classList.remove('af-drop-target','af-merge-pending','af-merge-ready');});
         intent=null;intentOffset=null;lastDragPoint=null;blockedMove=null;
@@ -467,10 +469,9 @@
         }).filter(function(t){return t.rect&&t.rect.width&&t.rect.height;});
         var previous=intent;
         intent=folderApi.dragIntent(intent,lastDragPoint,targets,Date.now());
-        folderTargets.forEach(function(t){
-          t.el?.classList.toggle('af-merge-pending',t.id===intent.target&&intent.core&&!intent.ready);
-          t.el?.classList.toggle('af-merge-ready',t.id===intent.target&&intent.ready);
-        });
+        var candidate=intent.ready&&mergeSource&&folderCanEdit()?folderTargets.find(function(t){return t.id===intent.target;}):null;
+        if(livePreview&&(!candidate||livePreview.id!==candidate.id||!livePreview.view.element.isConnected))clearLivePreview();
+        if(candidate&&!livePreview){var view=folderUI.previewMerge(mergeSource.id,candidate.id,candidate.el,mergeSource.el);if(view)livePreview={id:candidate.id,view:view};}
         if(intent.ready&&!previous?.ready)navigator.vibrate?.(12);
         clearTimeout(intentTimer);intentTimer=null;
         if(intent.guard&&!intent.ready&&Number.isFinite(intent.since)){
@@ -487,6 +488,7 @@
         var me = el && el.gridstackNode, b = 0; pre = new Map();
         clearFolderHover();folderTargets=[];folderCancelled=false;
         if(e.type==='dragstart'&&me&&folderCanEdit()&&items.get(me.id)?.type==='app'&&!folderFor(me.id)){
+          mergeSource={id:me.id,el:el};
           var src=el.querySelector('[data-dk-app-icon]')?.getBoundingClientRect();
           if(src&&src.width&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
             intentOffset={x:src.left+src.width/2-e.clientX,y:src.top+src.height/2-e.clientY};
