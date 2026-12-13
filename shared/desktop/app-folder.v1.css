@@ -124,5 +124,17 @@
 /* Do not introduce a second menu style for folder apps. */
 .af-folder-dialog>.dk-app-menu{z-index:30}
 
-.af-merge-pending [data-dk-app-icon],.af-merge-pending .af-mini{outline:2px solid rgba(113,159,255,.6);outline-offset:3px}
-.af-merge-ready [data-dk-app-icon],.af-merge-ready .af-mini{outline:3px solid #719fff;outline-offset:4px}
+/* Samsung-inspired merge feedback. The plate lives on the icon's parent,
+   outside the masked icon; the label remains outside the square. */
+.af-merge-pending :is(.lf-app,.dx-app,.af-tile),
+.af-merge-ready :is(.lf-app,.dx-app,.af-tile){position:relative;isolation:isolate}
+:is(.af-merge-pending,.af-merge-ready) :is(.lf-app,.dx-app,.af-tile):has(>[data-dk-app-icon],>.af-mini)::before{
+  content:"";position:absolute;top:-5px;left:-5px;right:-5px;aspect-ratio:1;
+  box-sizing:border-box;border-radius:26%;background:rgba(12,14,19,.38);
+  border:1px solid rgba(255,255,255,.16);pointer-events:none;z-index:-1;
+  transition:background .12s ease,border-color .12s ease
+}
+.af-merge-ready :is(.lf-app,.dx-app,.af-tile):has(>[data-dk-app-icon],>.af-mini)::before{
+  background:rgba(12,14,19,.62);border-color:rgba(255,255,255,.36)
+}
+:is(.af-merge-pending,.af-merge-ready) :is([data-dk-app-icon],.af-mini){outline:none}
