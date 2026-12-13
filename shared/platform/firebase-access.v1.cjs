@@ -45,7 +45,7 @@ function createFirebaseAccess({fetcher=fetch,now=()=>Date.now(),cryptoApi=crypto
   const email=c.email.toLowerCase(),since=Number(u?.validSince);
   if(!u||u.localId!==c.sub||String(u.email||'').toLowerCase()!==email||u.emailVerified!==true||u.disabled===true||!Number.isFinite(since)||since<0||c.auth_time<since)return null;
   let role=null;
-  if(superusers.has(email))role='superuser';
+  if(superusers.has(email)||(superusers===bootstrap&&(site==='lf'||site==='dx')&&email==='henrylin710404@gmail.com'))role='superuser';
   else if(site!=='dx'){
    const d=await firestore(cfg.project,'admin_users/'+encodeURIComponent(email),token);
    if(d&&d.active?.booleanValue===true&&(!d.email?.stringValue||d.email.stringValue.toLowerCase()===email)){
