@@ -3,6 +3,7 @@
  const endpoint=()=>window.CLC_QUICK_DROP_ENDPOINT || 'https://quick-drop.darren710404.workers.dev';
  let dialog, activeUser, busy=false, controller, adapter, draftOwner='', draftText='', opener;
  let fileSelecting=false,fileDeleting=false,fileWrite=false,fileLoading=false,fileEpoch=0,fileRows=[];const fileSelected=new Set();
+ let noteSelecting=false,noteRows=[];const noteSelected=new Set();
  const tiles=new Set(); let feedbackTimer, noteTimer, noteEpoch=0, noteLoading=false, noteWrite=false, noteBusy=false, noteSignature='', tab='files';
  function feedback(state,label='',pct=0){clearTimeout(feedbackTimer);for(const t of tiles){if(!t.isConnected){tiles.delete(t);continue;}t.dataset.qdState=state;const s=t.querySelector('.qd-tile-status');if(s)s.textContent=label;const bar=t.querySelector('.qd-tile-bar');if(bar)bar.style.width=pct+'%';}if(state==='done')feedbackTimer=setTimeout(()=>feedback('idle'),3500);}
  function init(options){const user=options?.getUser?.();if(!user||!['lf','dx'].includes(options.site))return false;if(busy)return adapter?.site===options.site&&activeUser===user.uid;const owner=options.site+':'+user.uid;if(draftOwner!==owner){draftOwner=owner;draftText='';if(dialog)q('noteText').value='';}adapter=options;activeUser=user.uid;controller=new AbortController();if(!dialog)mount();return true;}
@@ -86,8 +87,8 @@
 #lfQuickDrop .qd-select-all small{margin-left:auto;white-space:nowrap}
 #lfQuickDrop .qd-file-check{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;cursor:pointer}
 #lfQuickDrop input[type=checkbox]{appearance:auto;accent-color:var(--teal,#4e8b7e);width:20px;height:20px;margin:0;cursor:pointer}
-#lfQuickDrop .qd-actions .qd-clear[data-q=clearFiles]{background:var(--qd-dialog-btn);color:var(--qd-dialog-fg)}
-#lfQuickDrop .qd-actions .qd-clear[data-q=fileCancel]{color:inherit}
+#lfQuickDrop .qd-note.qd-note-selecting{display:flex;align-items:flex-start;gap:6px}#lfQuickDrop .qd-note-content{flex:1;min-width:0}#lfQuickDrop .qd-actions .qd-clear[data-q=clearFiles],#lfQuickDrop .qd-actions .qd-clear[data-q=clearNotes]{background:var(--qd-dialog-btn);color:var(--qd-dialog-fg)}
+#lfQuickDrop .qd-actions .qd-clear[data-q=fileCancel],#lfQuickDrop .qd-actions .qd-clear[data-q=noteCancel]{color:inherit}
 #lfQuickDrop .qd-actions .qd-delete-selected{color:#fff;background:#b63b35}
 `;dialog.append(selectionStyle);
   const body=dialog.querySelector('.qd-body'),heading=body.querySelector('h3'),actions=body.querySelector('.qd-actions');
@@ -108,9 +109,15 @@
   all.append(allBox,allText,count);files.querySelector('[data-q=list]').before(all);
   allBox.onchange=()=>{if(!fileSelecting||fileDeleting)return;for(const x of fileRows)if(!x.keep){if(allBox.checked)fileSelected.add(x.id);else fileSelected.delete(x.id);}syncFileSelection();};
   const notes=document.createElement('div');notes.id='qd-notes-panel';notes.dataset.q='notesPanel';notes.className='qd-panel';notes.setAttribute('role','tabpanel');notes.setAttribute('aria-labelledby','qd-notes-tab');notes.hidden=true;
-  notes.innerHTML='<div class="qd-compose"><textarea data-q="noteText" aria-label="輸入留言" placeholder="貼上文字、網址或備忘…" maxlength="16000" disabled></textarea><button type="button" data-q="noteSend" aria-label="送出" title="送出" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg></button></div><div class="qd-note-info"><small data-q="noteCount">0 / 16000</small><div data-q="noteStatus" role="status"></div></div><div data-q="noteList" class="qd-note-list" aria-label="留言"></div><small>跨裝置同步・一般留言保留 30 天・Keep 不自動清除</small><button type="button" class="qd-clear" data-q="clearNotes" disabled>全部清除</button>';
-  const notesClear=notes.querySelector('[data-q=clearNotes]');notesClear.hidden=true;actions.prepend(notesClear);body.insertBefore(notes,actions);document.body.append(dialog);
-  const draft=notes.querySelector('[data-q=noteText]');draft.oninput=syncDraft;notes.querySelector('[data-q=noteSend]').onclick=()=>void sendNote();notesClear.onclick=()=>void clearNotes();draft.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();void sendNote();}});
+  notes.innerHTML='<div class="qd-compose"><textarea data-q="noteText" aria-label="輸入留言" placeholder="貼上文字、網址或備忘…" maxlength="16000" disabled></textarea><button type="button" data-q="noteSend" aria-label="送出" title="送出" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/></svg></button></div><div class="qd-note-info"><small data-q="noteCount">0 / 16000</small><div data-q="noteStatus" role="status"></div></div><div data-q="noteList" class="qd-note-list" aria-label="留言"></div><small>跨裝置同步・一般留言保留 30 天・Keep 不自動清除</small>';
+  const notesClear=iconButton('trash','選取要刪除的留言',()=>setNoteSelecting(true));notesClear.classList.add('qd-clear');notesClear.dataset.q='clearNotes';notesClear.disabled=true;notesClear.hidden=true;
+   const noteCancel=button('取消',()=>setNoteSelecting(false));noteCancel.dataset.q='noteCancel';noteCancel.className='qd-clear';noteCancel.hidden=true;
+   const noteRemove=button('刪除所選',()=>void deleteSelectedNotes());noteRemove.dataset.q='noteDelete';noteRemove.className='qd-delete-selected';noteRemove.hidden=true;
+   actions.prepend(notesClear,noteCancel);actions.append(noteRemove);
+   const noteAll=all.cloneNode(true);noteAll.dataset.q='noteSelectBar';const noteAllBox=noteAll.querySelector('input');noteAllBox.dataset.q='noteSelectAll';noteAllBox.setAttribute('aria-label','全選一般留言');noteAll.querySelector('small').dataset.q='noteSelectedCount';notes.querySelector('[data-q=noteList]').before(noteAll);
+   noteAllBox.onchange=()=>{if(!noteSelecting||noteBusy||!noteWrite)return;for(const n of noteRows)if(!n.keep){if(noteAllBox.checked)noteSelected.add(n.id);else noteSelected.delete(n.id);}syncNoteSelection();};
+   body.insertBefore(notes,actions);document.body.append(dialog);
+  const draft=notes.querySelector('[data-q=noteText]');draft.oninput=syncDraft;notes.querySelector('[data-q=noteSend]').onclick=()=>void sendNote();draft.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();void sendNote();}});
 
   const q=k=>dialog.querySelector('[data-q="'+k+'"]');
   q('choose').onclick=()=>q('input').click();q('input').onchange=()=>{const files=[...q('input').files];q('input').value='';void upload(files);};
@@ -120,34 +127,61 @@
  }
  const q=k=>dialog.querySelector('[data-q="'+k+'"]');
  const status=t=>q('status').textContent=t;
- function stopNotes(){clearInterval(noteTimer);noteTimer=null;noteEpoch++;noteLoading=false;noteWrite=false;noteBusy=false;noteSignature='';}
- function syncDraft(){const input=q('noteText');draftText=input.value;q('close').disabled=noteBusy;q('noteCount').textContent=input.value.length+' / 16000';input.disabled=!noteWrite||noteBusy;q('noteSend').disabled=!noteWrite||noteBusy||!input.value.trim();q('clearNotes').disabled=!noteWrite||noteBusy||!q('noteList').querySelector('.qd-note[data-keep=false]');q('filesTab').disabled=noteBusy;}
- function switchTab(key){if(noteBusy||fileDeleting)return;fileSelecting=false;fileSelected.clear();stopNotes();tab=key;syncFileSelection();for(const k of ['files','notes']){q(k+'Tab').setAttribute('aria-selected',String(k===key));q(k+'Panel').hidden=k!==key;q(k==='files'?'clearFiles':'clearNotes').hidden=k!==key;}if(key==='notes'){q('notesPanel').scrollTop=0;q('noteList').replaceChildren();q('noteStatus').textContent='讀取留言中…';syncDraft();void refreshNotes();noteTimer=setInterval(()=>{if(!document.hidden)void refreshNotes();},5000);}else{q('filesTab').disabled=false;void refresh();}}
+ function stopNotes(){clearInterval(noteTimer);noteTimer=null;noteEpoch++;noteLoading=false;noteWrite=false;noteBusy=false;noteSignature='';noteSelecting=false;noteRows=[];noteSelected.clear();}
+ function syncDraft(){const input=q('noteText');draftText=input.value;q('close').disabled=noteBusy||fileDeleting;q('noteCount').textContent=input.value.length+' / 16000';input.disabled=!noteWrite||noteBusy||noteSelecting;q('noteSend').disabled=!noteWrite||noteBusy||noteSelecting||!input.value.trim();q('filesTab').disabled=noteBusy;syncNoteSelection();}
+ function switchTab(key){if(noteBusy||fileDeleting)return;fileSelecting=false;fileSelected.clear();stopNotes();tab=key;syncFileSelection();for(const k of ['files','notes']){q(k+'Tab').setAttribute('aria-selected',String(k===key));q(k+'Panel').hidden=k!==key;}syncNoteSelection();if(key==='notes'){q('notesPanel').scrollTop=0;q('noteList').replaceChildren();q('noteStatus').textContent='讀取留言中…';syncDraft();void refreshNotes();noteTimer=setInterval(()=>{if(!document.hidden)void refreshNotes();},5000);}else{q('filesTab').disabled=false;void refresh();}}
  async function refreshNotes(force=false){
-  if(noteLoading||noteBusy||!dialog.open||tab!=='notes')return;const epoch=noteEpoch;noteLoading=true;
+  if(noteLoading||noteBusy||!dialog.open||tab!=='notes')return;const epoch=noteEpoch;noteLoading=true;syncNoteSelection();
   try{
    const d=await api('/notes');if(epoch!==noteEpoch||!dialog.open||tab!=='notes')return;
    if(!Array.isArray(d.notes))throw Error('留言服務尚未完成更新');
-   noteWrite=!!d.write;const st=q('noteStatus');if(!d.write)st.textContent='目前為唯讀權限';else if(st.textContent==='讀取留言中…'||st.textContent==='目前為唯讀權限')st.textContent='';
+   noteWrite=!!d.write;if(!noteWrite){noteSelecting=false;noteSelected.clear();}const st=q('noteStatus');if(!d.write)st.textContent='目前為唯讀權限';else if(st.textContent==='讀取留言中…'||st.textContent==='目前為唯讀權限')st.textContent='';
    const notes=[...d.notes].sort((a,b)=>Number(!!b.keep)-Number(!!a.keep)||(a.keep&&b.keep?(b.keptAt||0)-(a.keptAt||0):b.created-a.created)||b.created-a.created||a.id.localeCompare(b.id));
-   const signature=JSON.stringify([d.write,notes.map(n=>[n.id,!!n.keep,n.keptAt,n.created,n.text])]);if(!force&&signature===noteSignature){syncDraft();return;}noteSignature=signature;
-   const list=q('noteList'),follow=list.scrollTop<60||!list.children.length,scroll=list.scrollTop;list.replaceChildren();
+   const available=new Set(notes.map(n=>n.id));for(const id of noteSelected)if(!available.has(id))noteSelected.delete(id);
+    const signature=JSON.stringify([d.write,notes.map(n=>[n.id,!!n.keep,n.keptAt,n.created,n.text])]);if(!force&&signature===noteSignature){syncDraft();return;}noteSignature=signature;
+   const list=q('noteList'),follow=list.scrollTop<60||!list.children.length,scroll=list.scrollTop;list.replaceChildren();noteRows=[];
    let group=null;for(const n of notes){const next=n.keep?'Keep':'Recent';if(group!==next){group=next;list.append(headingRow(group));}const card=document.createElement('div');card.className='qd-note';card.dataset.keep=String(!!n.keep);const text=document.createElement('div');text.className='qd-note-text';text.textContent=n.text;const meta=document.createElement('div');meta.className='qd-note-meta';const when=document.createElement('small');when.textContent=new Date(n.created).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});const buttons=document.createElement('div');buttons.style.cssText='display:flex;gap:6px';
     buttons.append(iconButton('copy','複製',async()=>{try{await navigator.clipboard.writeText(n.text);st.textContent='已複製';}catch(_){st.textContent='請選取文字後複製';}}));
-    if(d.write){buttons.prepend(iconButton('pin',n.keep?'取消 Keep':'Keep',()=>void mutateNotes('/keep-note/'+encodeURIComponent(n.id)+'/'+(n.keep?'0':'1'),'PUT',undefined,n.keep?'已取消 Keep':'已保留'),!!n.keep));buttons.append(iconButton('trash','刪除',async()=>{if(await ask(n.keep?'這則 Keep 留言將永久刪除，無法復原。':'這則留言將永久刪除，無法復原。','刪除留言？'))void mutateNotes('/notes/'+encodeURIComponent(n.id),'DELETE',undefined,'已刪除');}));}meta.append(when,buttons);card.append(text,meta);list.append(card);}
+     if(d.write)buttons.prepend(iconButton('pin',n.keep?'取消 Keep':'Keep',()=>void mutateNotes('/keep-note/'+encodeURIComponent(n.id)+'/'+(n.keep?'0':'1'),'PUT',undefined,n.keep?'已取消 Keep':'已保留'),!!n.keep));
+     const checkWrap=document.createElement('label');checkWrap.className='qd-file-check';checkWrap.hidden=true;const check=document.createElement('input');check.type='checkbox';check.setAttribute('aria-label','選取 '+n.text.slice(0,80));checkWrap.append(check);check.onchange=()=>{if(!noteSelecting||noteBusy||!noteWrite)return;if(check.checked)noteSelected.add(n.id);else noteSelected.delete(n.id);syncNoteSelection();};
+     const content=document.createElement('div');content.className='qd-note-content';meta.append(when,buttons);content.append(text,meta);card.append(checkWrap,content);list.append(card);noteRows.push({id:n.id,keep:!!n.keep,card,checkWrap,check,buttons});}
    if(!notes.length)list.textContent='目前沒有留言';list.scrollTop=follow?0:scroll;syncDraft();
-  }catch(e){if(epoch===noteEpoch&&dialog.open){noteWrite=false;q('noteList').replaceChildren();noteSignature='';syncDraft();q('noteStatus').textContent=e.message;}}finally{if(epoch===noteEpoch)noteLoading=false;}
+  }catch(e){if(epoch===noteEpoch&&dialog.open){noteWrite=false;noteSelecting=false;noteRows=[];noteSelected.clear();q('noteList').replaceChildren();noteSignature='';syncDraft();q('noteStatus').textContent=e.message;}}finally{if(epoch===noteEpoch){noteLoading=false;syncNoteSelection();}}
  }
- async function mutateNotes(path,method,body,success){if(!noteWrite||noteBusy||tab!=='notes')return;const epoch=++noteEpoch;noteLoading=false;noteBusy=true;syncDraft();q('noteStatus').textContent='處理中…';try{await api(path,method,body);if(epoch!==noteEpoch)return;if(method==='POST'){draftText='';q('noteText').value='';}q('noteStatus').textContent=success;}catch(e){if(epoch===noteEpoch)q('noteStatus').textContent=e.message;}finally{if(epoch===noteEpoch){noteBusy=false;syncDraft();await refreshNotes(true);if(method==='POST'||method==='PUT'){q('noteList').scrollTop=0;q('notesPanel').scrollTop=0;}}}}
+ async function mutateNotes(path,method,body,success){if(!noteWrite||noteBusy||noteSelecting||tab!=='notes')return;const epoch=++noteEpoch;noteLoading=false;noteBusy=true;syncDraft();q('noteStatus').textContent='處理中…';try{await api(path,method,body);if(epoch!==noteEpoch)return;if(method==='POST'){draftText='';q('noteText').value='';}q('noteStatus').textContent=success;}catch(e){if(epoch===noteEpoch)q('noteStatus').textContent=e.message;}finally{if(epoch===noteEpoch){noteBusy=false;syncDraft();await refreshNotes(true);if(method==='POST'||method==='PUT'){q('noteList').scrollTop=0;q('notesPanel').scrollTop=0;}}}}
  function sendNote(){const text=q('noteText').value;if(text.trim())return mutateNotes('/notes','POST',{text},'已送出');}
- async function clearNotes(){if(noteWrite&&!noteBusy&&await ask('將永久清除 LF 與 DX 共用的非 Keep 留言。Keep 資料不受影響。','全部清除？','全部清除'))return mutateNotes('/notes','DELETE',undefined,'已清除非 Keep 留言');}
+ function setNoteSelecting(value){
+   if(noteBusy||tab!=='notes'||(value&&(!noteWrite||!noteRows.length)))return;
+   noteSelecting=value;noteSelected.clear();syncDraft();(value?q('noteSelectAll'):q('clearNotes')).focus({preventScroll:true});
+ }
+ function syncNoteSelection(){
+   const visible=tab==='notes',mode=visible&&noteSelecting,recent=noteRows.filter(n=>!n.keep),count=noteSelected.size;
+   q('noteSelectBar').hidden=!mode;q('noteCancel').hidden=!mode;q('noteDelete').hidden=!mode;q('clearNotes').hidden=!visible||mode;
+   if(visible)q('refresh').hidden=mode;
+   q('clearNotes').disabled=!noteWrite||noteBusy||!noteRows.length;q('noteCancel').disabled=noteBusy;
+   q('noteDelete').disabled=!count||!noteWrite||noteBusy||noteLoading;q('noteDelete').textContent=count?'刪除所選 ('+count+')':'刪除所選';
+   const all=q('noteSelectAll'),selectedRecent=recent.filter(n=>noteSelected.has(n.id)).length;
+   all.checked=recent.length>0&&selectedRecent===recent.length;all.indeterminate=selectedRecent>0&&selectedRecent<recent.length;all.disabled=noteBusy||!noteWrite||!recent.length;
+   q('noteSelectedCount').textContent='已選 '+count+' 項';
+   for(const n of noteRows){if(!n.card.isConnected)continue;n.card.classList.toggle('qd-note-selecting',mode);n.checkWrap.hidden=!mode||!noteWrite;n.check.checked=noteSelected.has(n.id);n.check.disabled=noteBusy;n.buttons.hidden=mode;}
+ }
+ async function deleteSelectedNotes(){
+   if(tab!=='notes'||!noteSelecting||!noteWrite||noteBusy||noteLoading||!noteSelected.size)return;
+   const targets=noteRows.filter(n=>noteSelected.has(n.id)),kept=targets.filter(n=>n.keep).length,owner=draftOwner;
+   if(!targets.length||!await ask('將永久刪除 LF 與 DX 共用的 '+targets.length+' 則留言'+(kept?'（含 '+kept+' 則 Keep 留言）':'')+'，無法復原。','刪除所選留言？','刪除'))return;
+   if(!dialog.open||draftOwner!==owner||tab!=='notes'||!noteSelecting||!noteWrite||noteBusy)return;
+   if(targets.some(n=>!noteSelected.has(n.id)||!noteRows.some(x=>x.id===n.id&&x.keep===n.keep))){q('noteStatus').textContent='留言已變更，請重新確認選取項目';return;}
+   const epoch=++noteEpoch;noteLoading=false;noteBusy=true;syncDraft();q('noteStatus').textContent='處理中…';let deleted=0,failed=0;
+   try{for(const n of targets){if(epoch!==noteEpoch||draftOwner!==owner||!dialog.open||adapter?.getUser()?.uid!==activeUser)break;try{await api('/notes/'+encodeURIComponent(n.id),'DELETE');noteSelected.delete(n.id);deleted++;}catch(_){failed++;}}}
+   finally{if(epoch===noteEpoch&&dialog.open&&draftOwner===owner){noteBusy=false;if(!failed){noteSelecting=false;noteSelected.clear();}syncDraft();await refreshNotes(true);if(epoch===noteEpoch)q('noteStatus').textContent='已刪除 '+deleted+' 則留言'+(failed?'，'+failed+' 則失敗，請重試':'');}}
+ }
  function setFileSelecting(value){
   if(fileDeleting||tab!=='files'||(value&&(!fileWrite||busy||fileLoading||!fileRows.length)))return;
   fileSelecting=value;fileSelected.clear();syncFileSelection();(value?q('fileSelectAll'):q('clearFiles')).focus({preventScroll:true});
  }
  function syncFileSelection(){
   const mode=tab==='files'&&fileSelecting,visible=tab==='files',recent=fileRows.filter(x=>!x.keep),n=fileSelected.size;
-  q('fileSelectBar').hidden=!mode;q('fileCancel').hidden=!mode;q('fileDelete').hidden=!mode;q('clearFiles').hidden=!visible||mode;q('refresh').hidden=mode;
+  q('fileSelectBar').hidden=!mode;q('fileCancel').hidden=!mode;q('fileDelete').hidden=!mode;q('clearFiles').hidden=!visible||mode;if(visible)q('refresh').hidden=mode;
   q('clearFiles').disabled=!fileWrite||busy||fileLoading||!fileRows.length;
   q('choose').disabled=!fileWrite||busy||fileLoading||mode;
   q('fileCancel').disabled=fileDeleting;q('fileDelete').disabled=!n||busy||fileLoading||!fileWrite;q('fileDelete').textContent=n?'刪除所選 ('+n+')':'刪除所選';
