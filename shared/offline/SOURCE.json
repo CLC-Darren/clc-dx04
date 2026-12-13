@@ -9,8 +9,8 @@
     },
     {
       "name": "offline-navigation.v2.js",
-      "sha": "12edae007cd14da591a097dee46acbcd7ecf5999",
-      "source_revision": "a97b23108e54aa7fc82ad066ad05bf033c04ae48"
+      "sha": "61ed2b138f152ab2b91126691072504b5edf83f6",
+      "source_revision": "27b8f1793944ff49cd929fc2108b69694052c92e"
     },
     {
       "name": "public-reading.test.cjs",
@@ -18,7 +18,8 @@
     },
     {
       "name": "offline-home.test.cjs",
-      "sha": "10616b90ad484ab54fe533055b67626f89bca5ef"
+      "sha": "680cbcb99fd90f3bd2538ab6f1dfbc231a9475b2",
+      "source_revision": "27b8f1793944ff49cd929fc2108b69694052c92e"
     },
     {
       "name": "release-lifecycle.test.cjs",
