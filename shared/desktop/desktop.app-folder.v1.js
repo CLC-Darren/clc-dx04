@@ -48,6 +48,21 @@
     if(folderApi) folderUI=folderApi.mount({canEdit:folderCanEdit,getFolders:function(){return folderState;},getApps:folderApps,
       memberActions:function(id){return opts.menu?opts.menu({id:id,type:'app',cell:null}):[];},
       removeApp:opts.onDelete?function(id){return opts.onDelete(id,'app');}:null,
+      externalAppAt:function(x,y){
+        if(!folderCanEdit()||!grid||!Number.isFinite(x)||!Number.isFinite(y))return null;
+        var bounds=root.getBoundingClientRect();
+        if(x<Math.max(0,bounds.left)||x>Math.min(window.innerWidth,bounds.right)||y<Math.max(0,bounds.top)||y>Math.min(window.innerHeight,bounds.bottom))return null;
+        for(var n of grid.engine.nodes){
+          if(items.get(n.id)?.type!=='app'||folderFor(n.id)||folderState.some(function(f){return f.members.includes(n.id);}))continue;
+          var el=n.el,face=el?.querySelector('[data-dk-app-icon]'),name=el?.querySelector('[data-dk-app-name]');
+          if(!face||!el.isConnected)continue;
+          var r=face.getBoundingClientRect(),label=name?.getBoundingClientRect();
+          if(!r.width||!r.height)continue;
+          var hit=function(a){return a&&a.width&&a.height&&x>=a.left&&x<=a.right&&y>=a.top&&y<=a.bottom;};
+          if(hit(r)||hit(label))return {id:n.id,element:el,rect:r};
+        }
+        return null;
+      },
       desktopDropTarget:function(id,x,y,origin){
         if(!folderCanEdit()||!grid||!Number.isFinite(x)||!Number.isFinite(y))return null;
         for(var n of grid.engine.nodes){

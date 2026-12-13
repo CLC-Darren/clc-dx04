@@ -95,6 +95,18 @@
         if(!f)return folders;
         for(const id of Array.isArray(a.members)?a.members:[])if(permitted(id)&&!owner(id))f.members.push(id);
         break;
+      case "addExternal": {
+        const member=a.member;
+        if(!f||!permitted(member)||owner(member))return folders;
+        const occupied=slotMap(f.members,f.slots),used=new Set(Object.values(occupied));
+        const limit=pageCount(f.members.concat(member))*PAGE_SIZE;
+        const wanted=Number.isInteger(a.slot)?Math.max(0,Math.min(limit-1,a.slot)):0;
+        const preferred=Math.floor(wanted/PAGE_SIZE);
+        const free=Array.from({length:limit},(_,i)=>i).filter(i=>!used.has(i));
+        free.sort((x,y)=>Number(Math.floor(x/PAGE_SIZE)!==preferred)-Number(Math.floor(y/PAGE_SIZE)!==preferred)||Math.abs(x-wanted)-Math.abs(y-wanted)||x-y);
+        f.members.push(member);f.slots=Object.fromEntries([...Object.entries(occupied),[member,free[0]]]);
+        f.members.sort((x,y)=>f.slots[x]-f.slots[y]);break;
+      }
       case "transfer": {
         const member=a.member,old=owner(member);
         if(!f||!old||old.id===f.id||!permitted(member))return folders;
@@ -130,7 +142,7 @@
   // Host owns authorization, persistence and original app launching. No app records are mutated.
   function mount(options){
     const o=options,doc=o.document||root.document;
-    let dialog=null,opened=null,focusReturn=null,activeDrag=null,page=0,clearGesture=null;
+    let dialog=null,opened=null,focusReturn=null,activeDrag=null,page=0,clearGesture=null,clearExternal=null,externalSlot=null;
     const canEdit=()=>!!o.canEdit();
     const folders=()=>normalize(o.getFolders());
     const apps=()=>new Map(o.getApps().filter(x=>x&&isId(x.id)).map(x=>[x.id,x]));
@@ -152,7 +164,7 @@
       t.setAttribute("aria-label",label(f));t.dataset.folderId=f.id;return t;
     }
     function close(){
-      activeDrag=null;clearGesture?.();clearGesture=null;
+      activeDrag=null;clearExternal?.();clearExternal=null;externalSlot=null;clearGesture?.();clearGesture=null;
       if(dialog){const d=dialog;dialog=null;opened=null;d.close();d.remove();}
       if(focusReturn?.isConnected)focusReturn.focus();focusReturn=null;
     }
@@ -162,7 +174,51 @@
       opened=id;page=initialPage;focusReturn=trigger||doc.activeElement;
       const d=node(doc,"dialog","af-dialog af-folder-dialog");dialog=d;d.setAttribute("aria-label",label(f));d.tabIndex=-1;d.autofocus=true;
       d.addEventListener("cancel",e=>{e.preventDefault();close();});
-      d.addEventListener("click",e=>{if(e.target===d)close();});
+      // Resolve the App behind the native modal backdrop using the host's visible tile geometry.
+      let outside=null,ignoreClickUntil=0;
+      const insidePanel=(x,y)=>{const r=d.querySelector(".af-folder-panel")?.getBoundingClientRect();return !!r&&x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom;};
+      function clearOutside(){
+        const g=outside;outside=null;if(!g)return;
+        g.ghost?.remove();g.source?.element?.classList.remove("af-external-source");
+        try{if(d.hasPointerCapture?.(g.pointerId))d.releasePointerCapture(g.pointerId);}catch(_){}
+      }
+      clearExternal=clearOutside;
+      d.addEventListener("pointerdown",e=>{
+        if(e.target!==d||e.button!==0||e.isPrimary===false||insidePanel(e.clientX,e.clientY))return;
+        clearOutside();
+        const source=canEdit()?o.externalAppAt?.(e.clientX,e.clientY):null;
+        outside={pointerId:e.pointerId,x:e.clientX,y:e.clientY,source,dragging:false,ghost:null,moved:false};
+        try{d.setPointerCapture?.(e.pointerId);}catch(_){}
+        if(source)e.preventDefault();
+      });
+      d.addEventListener("pointermove",e=>{
+        const g=outside;if(!g||g.pointerId!==e.pointerId)return;
+        if(Math.hypot(e.clientX-g.x,e.clientY-g.y)>7)g.moved=true;
+        if(!g.source||!g.moved||!canEdit())return;
+        if(!g.dragging){
+          const app=apps().get(g.source.id);if(!app||folders().some(f=>f.members.includes(g.source.id)))return;
+          const r=g.source.rect,ghost=node(doc,"div","af-external-ghost");
+          const real=app.makeTile?.();if(real)ghost.append(real);else{ghost.append(icon(app),node(doc,"span","af-label",app.name||app.id));}
+          ghost.inert=true;ghost.setAttribute("aria-hidden","true");ghost.style.width=r.width+"px";
+          g.ox=g.x-r.left;g.oy=g.y-r.top;g.ghost=ghost;g.dragging=true;
+          d.append(ghost);g.source.element?.classList.add("af-external-source");
+        }
+        e.preventDefault();g.ghost.style.left=(e.clientX-g.ox)+"px";g.ghost.style.top=(e.clientY-g.oy)+"px";
+      });
+      d.addEventListener("pointerup",e=>{
+        const g=outside;if(!g||g.pointerId!==e.pointerId)return;
+        const inside=insidePanel(e.clientX,e.clientY),moved=g.moved||Math.hypot(e.clientX-g.x,e.clientY-g.y)>7;
+        const target=externalSlot?.(e.clientX,e.clientY);
+        clearOutside();ignoreClickUntil=Date.now()+450;e.preventDefault();
+        if(g.dragging&&inside&&canEdit()&&get(id)&&!folders().some(f=>f.members.includes(g.source.id))){
+          apply({type:"addExternal",folderId:id,member:g.source.id,slot:Number.isInteger(target)&&target>=0?target:page*PAGE_SIZE});
+          const updated=get(id);
+          if(updated?.members.includes(g.source.id)){page=Math.floor(slotMap(updated.members,updated.slots)[g.source.id]/PAGE_SIZE);paint();}
+        }else if(!g.source&&!moved&&!inside){close();}
+      });
+      d.addEventListener("pointercancel",()=>{clearOutside();ignoreClickUntil=Date.now()+450;});
+      d.addEventListener("lostpointercapture",()=>{if(outside){clearOutside();ignoreClickUntil=Date.now()+450;}});
+      d.addEventListener("click",e=>{if(e.target===d&&Date.now()>=ignoreClickUntil&&!outside)close();});
       d.addEventListener("dragover",e=>{if(activeDrag&&!e.target.closest(".af-panel")){e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="move";}});
       d.addEventListener("drop",e=>{if(activeDrag&&!e.target.closest(".af-panel")){e.preventDefault();const member=activeDrag;activeDrag=null;apply({type:"remove",folderId:id,member});paint();}});
       doc.body.append(d);paint();d.showModal();d.focus({preventScroll:true});
@@ -319,6 +375,7 @@
         if(animate&&!root.matchMedia?.("(prefers-reduced-motion: reduce)").matches)for(const [id,cell] of cells){if(!oldRects.has(id))continue;const a=oldRects.get(id),b=cell.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;if((dx||dy)&&cell.animate){cell.animate([{transform:"translate("+dx+"px,"+dy+"px)"},{transform:"translate(0,0)"}],{duration:145,easing:"ease-out"});}}
       }
       function hitSlot(x,y){const rects=slotEls.map(e=>e.getBoundingClientRect());const inside=grid.getBoundingClientRect();if(x<inside.left||x>inside.right||y<inside.top||y>inside.bottom)return -1;let best=-1,bd=Infinity;rects.forEach((r,i)=>{const dx=x-(r.left+r.right)/2,dy=y-(r.top+r.bottom)/2,dist=dx*dx+dy*dy;if(dist<bd){best=i;bd=dist;}});return best<0?-1:page*PAGE_SIZE+best;}
+      externalSlot=hitSlot;
       function stopGesture(restore=true){
         const g=gesture;gesture=null;
         if(g){clearTimeout(g.timer);if(g.ghost)g.ghost.remove();g.cell?.classList.remove("af-drag-source");try{if(grid.hasPointerCapture?.(g.pointerId))grid.releasePointerCapture(g.pointerId);}catch(_){}}
