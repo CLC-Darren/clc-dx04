@@ -14,7 +14,8 @@
 
 window.ADMIN_WHITELIST = [
   "darren710404@gmail.com",
-  "darren.lin@twclc.org"
+  "darren.lin@twclc.org",
+  "henrylin710404@gmail.com"
 ];
 
 // ---------- 以未登入使用者身份檢視（DX04、YA、SR 共用同一個記號，同一個分頁內切站仍維持） ----------
