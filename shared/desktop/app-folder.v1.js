@@ -78,6 +78,11 @@
         if(!f)return folders;
         for(const id of Array.isArray(a.members)?a.members:[])if(permitted(id)&&!owner(id))f.members.push(id);
         break;
+      case "transfer": {
+        const member=a.member,old=owner(member);
+        if(!f||!old||old.id===f.id||!permitted(member))return folders;
+        old.members=old.members.filter(id=>id!==member);f.members.push(member);break;
+      }
       case "remove":
         if(f&&permitted(a.member))f.members=f.members.filter(id=>id!==a.member);
         break;
@@ -218,17 +223,21 @@
       return true;
     }
     function moveToFolder(sourceId,trigger){
-      if(!canEdit()||!apps().has(sourceId)||folders().some(f=>f.members.includes(sourceId)))return false;
-      const available=folders().filter(f=>f.members.filter(id=>apps().has(id)).length>=2);
+      if(!canEdit()||!apps().has(sourceId))return false;
+      const origin=folders().find(f=>f.members.includes(sourceId)),returnPage=page;
+      const available=folders().filter(f=>f.id!==origin?.id&&f.members.filter(id=>apps().has(id)).length>=2);
       if(!available.length)return false;
       if(dialog)close();focusReturn=trigger||doc.activeElement;
       const d=node(doc,"dialog","af-dialog af-picker-dialog");dialog=d;d.setAttribute("aria-label","移至資料夾");
       const wrap=node(doc,"section","af-panel af-picker-panel");wrap.dataset.color="default";
-      const header=node(doc,"header","af-picker-header");const cancel=button(doc,"af-picker-cancel","取消",close);cancel.autofocus=true;
+      const header=node(doc,"header","af-picker-header");const cancelMove=()=>{const prev=focusReturn;close();if(origin&&get(origin.id))open(origin.id,o.getTrigger?.(origin.id)||prev,returnPage);};
+      const cancel=button(doc,"af-picker-cancel","取消",cancelMove);cancel.autofocus=true;
       header.append(cancel,node(doc,"h2","af-picker-title","移至資料夾"));wrap.append(header);
       const grid=node(doc,"div","af-picker-grid");
-      available.forEach(f=>{const b=button(doc,"af-picker-folder","",()=>{if(!canEdit()||!get(f.id)||!apps().has(sourceId))return close();apply({type:"add",folderId:f.id,members:[sourceId]});if(!get(f.id)?.members.includes(sourceId))return close();const prev=focusReturn;close();open(f.id,o.getTrigger?.(f.id)||prev);});const mini=node(doc,"span","af-mini");mini.dataset.color=f.color;f.members.slice(0,9).forEach(id=>{const a=apps().get(id);if(a)mini.append(icon(a));});b.append(mini,node(doc,"span","af-picker-label",label(f)));grid.append(b);});
-      wrap.append(grid);d.append(wrap);d.addEventListener("cancel",e=>{e.preventDefault();close();});d.addEventListener("click",e=>{if(e.target===d)close();});doc.body.append(d);d.showModal();return true;
+      available.forEach(f=>{const b=button(doc,"af-picker-folder","",()=>{if(!canEdit()||!get(f.id)||!apps().has(sourceId))return close();const current=folders().find(g=>g.members.includes(sourceId));
+        if(current?.id!==origin?.id)return cancelMove();
+        apply(origin?{type:"transfer",folderId:f.id,member:sourceId}:{type:"add",folderId:f.id,members:[sourceId]});if(!get(f.id)?.members.includes(sourceId))return cancelMove();const prev=focusReturn;close();open(f.id,o.getTrigger?.(f.id)||prev);});const mini=node(doc,"span","af-mini");mini.dataset.color=f.color;f.members.slice(0,9).forEach(id=>{const a=apps().get(id);if(a)mini.append(icon(a));});b.append(mini,node(doc,"span","af-picker-label",label(f)));grid.append(b);});
+      wrap.append(grid);d.append(wrap);d.addEventListener("cancel",e=>{e.preventDefault();cancelMove();});d.addEventListener("click",e=>{if(e.target===d)cancelMove();});doc.body.append(d);d.showModal();return true;
     }
     function paint(){
       if(!dialog||!opened)return;
@@ -267,7 +276,15 @@
       function memberMenu(id,anchor,touch=false,expanded=false){
         if(!canEdit())return;dismissMenu();
         const actions=[];
-        if(!expanded)actions.push({label:"移動",run:()=>memberMenu(id,anchor,touch,true)});
+        if(!expanded){
+          for(const action of o.memberActions?.(id)||[]){
+            if(!action||typeof action.run!=="function"||["建立資料夾","開啟資料夾","移至資料夾","刪除"].includes(action.label))continue;
+            actions.push({...action,run:()=>{close();if(canEdit())action.run();}});
+          }
+          actions.push({label:"移動",run:()=>memberMenu(id,anchor,touch,true)});
+          if(folders().some(g=>g.id!==f.id&&g.members.filter(m=>available.has(m)).length>=2))actions.push({label:"移至資料夾",run:()=>moveToFolder(id,o.getTrigger?.(f.id)||focusReturn)});
+          actions.push({label:"移出資料夾",run:()=>moveOut(id)});
+        }
         else{
           const pos=slots[id];
           if(pos>0)actions.push({label:"往前移動",run:()=>moveRelative(id,-1)});
@@ -280,13 +297,18 @@
         if(manager?.manage){
           // Reuse the real desktop menu, including its animation and outside-click handling.
           // A modal dialog is a top-layer element, so the menu must live inside it.
+          const remove=!expanded&&typeof o.removeApp==="function"?()=>{close();if(canEdit())o.removeApp(id);}:null;
+          // The existing desktop confirmation dialog must be above the folder modal.
+          // Use the host's existing delete action after closing the folder, not a new delete implementation.
+          if(remove)actions.push({label:"刪除",danger:true,run:remove});
           const m=manager.manage({name:available.get(id)?.name||id,icon:face,touch,actions,container:d});
           const placed=m||Array.from(doc.body.querySelectorAll(".dk-app-menu")).at(-1);
           if(placed){placed.classList.add("af-member-menu");if(placed.parentElement!==d)d.append(placed);menu=placed;return;}
         }
         const m=node(doc,"div","dk-menu dk-app-menu af-member-menu");menu=m;m.setAttribute("role","menu");m.setAttribute("aria-label",available.get(id)?.name||id);
         const h=node(doc,"div","dk-app-menu-header");h.append(node(doc,"strong","",available.get(id)?.name||id));m.append(h);
-        actions.forEach(action=>{const b=button(doc,"",action.label,e=>{e.stopPropagation();dismissMenu();action.run();});b.setAttribute("role","menuitem");m.append(b);});
+        if(!expanded&&typeof o.removeApp==="function"&&!actions.some(a=>a.label==="刪除"))actions.push({label:"刪除",danger:true,run:()=>{close();if(canEdit())o.removeApp(id);}});
+        actions.forEach(action=>{const b=button(doc,action.danger?"dk-danger":"",action.label,e=>{e.stopPropagation();dismissMenu();action.run();});b.setAttribute("role","menuitem");m.append(b);});
         d.append(m);
         const r=face.getBoundingClientRect(),dr=d.getBoundingClientRect(),w=m.offsetWidth||168,hgt=m.offsetHeight||100;
         m.style.left=Math.max(8,Math.min(r.left,(root.innerWidth||dr.right)-w-8))+"px";

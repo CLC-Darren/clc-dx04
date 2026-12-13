@@ -46,6 +46,8 @@
     }
     function folderCanEdit(){return !!folderApi && canEdit() && (!opts.folderCanEdit || opts.folderCanEdit());}
     if(folderApi) folderUI=folderApi.mount({canEdit:folderCanEdit,getFolders:function(){return folderState;},getApps:folderApps,
+      memberActions:function(id){return opts.menu?opts.menu({id:id,type:'app',cell:null}):[];},
+      removeApp:opts.onDelete?function(id){confirmDelete(id);}:null,
       getMetrics:function(){var icon=root.querySelector('.dk-app [data-dk-app-icon],.dk-app .af-mini');return {icon:icon?.offsetWidth||icon?.getBoundingClientRect().width||0};},
       getTrigger:function(fid){var f=folderState.find(function(x){return x.id===fid;});if(!f)return null;var view=f.members.map(folderFor).find(function(x){return x&&x.id===fid;});return items.get(view?.anchor||f.anchor)?.el?.querySelector('.af-tile');},
       onChange:function(next){if(!folderCanEdit())return;setFolders(next);return opts.saveFolders(next);}});
@@ -245,7 +247,7 @@
         if(folderState.some(function(f){return f.members.filter(function(m){return items.get(m)?.type==='app';}).length>=2;}))
           list=list.concat([{label:'移至資料夾',run:function(){folderUI.moveToFolder(id,trigger);}}]);
       }
-      if(group&&group.anchor===id&&folderUI){list=[{label:'開啟資料夾',run:function(){folderUI.open(group.id,item.el.querySelector('.af-tile'));}},{label:'解除資料夾',run:function(){folderUI.change({type:'dissolve',folderId:group.id});}}];}
+      if(group&&group.anchor===id&&folderUI){list=[{label:'解除資料夾',run:function(){folderUI.change({type:'dissolve',folderId:group.id});}}];}
       var appName = group ? (group.name||'資料夾') : item && item.type === 'app' && opts.appMenu && opts.appMenu(id);
       var appIcon = appName && item.el.querySelector('[data-dk-app-icon]');
       if (appIcon && window.clcAppEntries?.manage) {

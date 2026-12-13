@@ -107,3 +107,8 @@
 /* Preview desktop App drag: remove the backing sheet, not the App icon itself or widgets. */
 .dk-root .dk-app.ui-draggable-dragging>.grid-stack-item-content{background:transparent!important;box-shadow:none!important;opacity:1!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .dk-root:has(>.dk-app.ui-draggable-dragging)>.grid-stack-placeholder>.placeholder-content{background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+/* v1.4: desktop background stays sharp; only mobile expanded folder may blur. Pickers never blur. */
+.af-dialog::backdrop,.af-folder-dialog::backdrop,.af-picker-dialog::backdrop{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:rgba(12,14,20,.18)}
+@media(max-width:699px){.af-folder-dialog::backdrop{backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important;background:rgba(12,14,20,.28)}}
+.af-picker-dialog .af-picker-panel,.af-picker-dialog .af-picker-folder{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
