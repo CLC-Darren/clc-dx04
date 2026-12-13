@@ -240,6 +240,12 @@
   function showInHeader(destination, trigger) {
     const header = document.getElementById('clc-header');
     if (!header || !header.getBoundingClientRect().height) return false;
+    const folder=trigger.closest?.('dialog.af-folder-dialog');
+    if(folder?.open){
+      folder.dispatchEvent(new Event('clc-folder-launch'));
+      // Mixed cached versions must not leave a native modal above the new frame.
+      if(folder.open)folder.close();
+    }
     openFrame?.();
     const section = document.createElement('section');
     section.setAttribute('aria-label','站內網站');

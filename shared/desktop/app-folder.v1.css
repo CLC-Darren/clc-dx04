@@ -52,7 +52,7 @@
 .af-folder-panel[data-color=purple]{--af-bg:rgba(94,68,138,.68);--af-fg:#fff}
 .af-folder-panel[data-color=yellow]{--af-bg:rgba(123,94,40,.72);--af-fg:#fff}
 .af-folder-panel .af-header{box-sizing:border-box;display:flex;align-items:center;gap:18px;margin:0;padding:26px 22px 24px;background:rgba(0,0,0,.13);border-radius:28px 28px 0 0}
-.af-folder-panel .af-name{display:block;flex:1;min-width:0;width:0;padding:4px 0;font-size:clamp(40px,9.4vw,58px);line-height:1.3;font-weight:400;appearance:none;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:inherit}
+.af-folder-panel .af-name{display:block;flex:1;min-width:0;width:0;padding:4px 0;font-size:calc(2 * var(--clc-desk-app-label-size,12.5px))!important;line-height:1.3;font-weight:400;appearance:none;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:inherit}
 .af-folder-panel .af-name::placeholder{color:inherit;opacity:.65}
 .af-folder-panel .af-name:focus-visible{text-decoration:underline;text-decoration-color:rgba(255,255,255,.45);text-underline-offset:6px}
 .af-header-tools{display:flex;align-items:center;gap:12px;flex:none}
@@ -141,5 +141,4 @@
 .af-external-ghost :is(.lf-app,.dx-app){width:100%;background:transparent!important;box-shadow:none!important;outline:none!important;pointer-events:none}
 .af-external-ghost [data-dk-app-icon],.af-external-ghost>.af-icon{width:100%;height:auto;aspect-ratio:1}
 
-/* Folder title: double the visible size. Host touch input reset is 16px !important. */
-@media(pointer:coarse){.af-folder-panel .af-name{font-size:32px!important}}
+/* Title is exactly twice the App label size; scoped override also defeats the host touch input reset. */
