@@ -3,7 +3,7 @@ importScripts('./shared/offline/public-reading.v1.js', './shared/offline/offline
 
 installOfflineNavigation({
   title: 'CLC DX04',
-  version: '8-site-home',
+  version: '9-desktop-20261214',
   mountedReading: [{"path":"ya/","label":"離線閱讀｜YA Portal"},{"path":"sr/","label":"離線閱讀｜SR Portal"},{"path":"hymn/","label":"離線閱讀｜Hymn System"}],
   publicReading: [{path:'offline/',kind:'page',label:'離線閱讀說明'}],
   // Event pages and share links use their own navigation, including on mobile.

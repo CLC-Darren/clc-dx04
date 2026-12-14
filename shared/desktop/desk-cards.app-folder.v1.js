@@ -190,10 +190,14 @@
     }
 
     let folderEpoch=0, folderSession=0, folderAck=0, folderPending=0, folderConfirmed=[];
+    const folderCache = () => o.layout?.cacheKey('desktop', key) + ':folders:dirty';
     function saveFolders(next){
       if(!key||!loaded||!canEdit())return Promise.resolve();
       const account=key,session=folderSession,epoch=++folderEpoch,ref=o.home();folderPending++;
+      const ck=folderCache(), value=JSON.stringify(next);
+      if(o.layout)ls.set(ck,value);
       return ref.set({folders:next,updatedAt:ts()},{merge:true}).then(()=>{
+        if(o.layout && epoch===folderEpoch && session===folderSession && ls.get(ck)===value)ls.del(ck);
         if(key===account&&session===folderSession&&epoch>=folderAck){folderAck=epoch;folderConfirmed=next;if(epoch===folderEpoch)notice('');}
       },err=>{
         if(key===account&&session===folderSession&&epoch===folderEpoch){desk.setFolders(folderConfirmed);notice('資料夾儲存失敗：'+errText(err));}
@@ -333,17 +337,28 @@
       next = next || '';
       if (next === key) return;
       unsub?.(); unsub = null;
+      desk.resetLayouts?.();
       key = next; loaded = false; cards = [];folderSession++;folderEpoch++;folderAck=0;folderPending=0;folderConfirmed=[];desk.setFolders?.([],true);
       watchLayouts();
       syncCards(); notice('');
       todoApi?.refresh?.();
       if (!key) return;
+      const active = key, activeSession = layoutSession;
       unsub = o.home().onSnapshot(snap => {
+        if (key !== active || layoutSession !== activeSession) return;
         if (snap.metadata.hasPendingWrites) return;
         if (!snap.exists) { if (!snap.metadata.fromCache) seed(); return; }
         cards = (Array.isArray(snap.data().cards) ? snap.data().cards : []).filter(c => c && c.id && CARD_TYPES[c.type] && !c.hidden);
         loaded = true;
-        if(!folderPending){folderConfirmed=Array.isArray(snap.data().folders)?snap.data().folders:[];desk.setFolders?.(folderConfirmed);}
+        if(!folderPending){
+          folderConfirmed=Array.isArray(snap.data().folders)?snap.data().folders:[];
+          let replay;
+          try { replay=o.layout && JSON.parse(ls.get(folderCache())); } catch (_) {}
+          if(Array.isArray(replay) && canEdit() && !folderAck){
+            desk.setFolders?.(replay);
+            saveFolders(replay);
+          } else desk.setFolders?.(folderConfirmed);
+        }
         syncCards();
       }, err => { console.warn('桌面卡片讀取失敗', err); notice('桌面卡片讀不到：' + errText(err)); });
     }
@@ -355,19 +370,48 @@
     const LAST = L && 'clc_desk_last:' + L.cacheKey('desktop', '*');
     const ls = { get: k => { try { return localStorage.getItem(k); } catch (_) { return null; } },
       set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} }, del: k => { try { localStorage.removeItem(k); } catch (_) {} } };
-    let layoutUnsubs = [];
+    let layoutUnsubs = [], layoutSession = 0, layoutWriteSeq = 0;
+    // A write promise can resolve before its listener catches up.
+    const awaitingEcho = new Map();
+    function canonical(value) {
+      return JSON.stringify(value, (_, v) => v && typeof v === 'object' && !Array.isArray(v)
+        ? Object.fromEntries(Object.keys(v).sort().map(k => [k,v[k]])) : v);
+    }
     function pushLayout(mode, map, t) {
+      const ck = L.cacheKey(mode, key);
+      const pending = {value:canonical(map), acknowledged:false};
+      awaitingEcho.set(ck, pending);
       const dk = L.cacheKey(mode, key) + ':dirty';
-      return L.ref(mode).set({ layout: map, updatedAt: ts() }).then(() => { if (ls.get(dk) === t) ls.del(dk); });
+      return L.ref(mode).set({ layout: map, updatedAt: ts() }).then(() => {
+        pending.acknowledged = true;
+        if (ls.get(dk) === t) ls.del(dk);
+      }, err => {
+        pending.failed = true;
+        throw err;
+      });
     }
     function saveLayout(mode, map) {
       if (!key) return;
-      const t = String(Date.now()), ck = L.cacheKey(mode, key);
+      const t = Date.now() + ':' + (++layoutWriteSeq), ck = L.cacheKey(mode, key);
       ls.set(ck, JSON.stringify(map)); ls.set(ck + ':dirty', t);
       return pushLayout(mode, map, t);
     }
+    // Firestore retries outstanding writes itself. Retry rejected writes only.
+    function reconnectLayouts() {
+      if (!L || !key) return;
+      for (const mode of MODES) {
+        const ck = L.cacheKey(mode,key), dirty = ls.get(ck + ':dirty');
+        if (!dirty || !awaitingEcho.get(ck)?.failed) continue;
+        let map;
+        try { map = JSON.parse(ls.get(ck)); } catch (_) { continue; }
+        if (map) pushLayout(mode,map,dirty).catch(err => console.warn('桌面排列補傳失敗',err));
+      }
+    }
+    if (L) globalThis.addEventListener?.('online', reconnectLayouts);
     function watchLayouts() {
       layoutUnsubs.forEach(f => f()); layoutUnsubs = [];
+      const session = ++layoutSession;
+      awaitingEcho.clear();
       if (!L || !key) return;
       ls.set(LAST, key);
       MODES.forEach(mode => {
@@ -376,13 +420,44 @@
         if (cached) desk.setLayout(mode, cached);
         const dirty = ls.get(ck + ':dirty');
         if (cached && dirty) pushLayout(mode, cached, dirty).catch(err => console.warn('桌面排列補傳失敗', err));
-        layoutUnsubs.push(L.ref(mode).onSnapshot(snap => {
-          if (snap.metadata.hasPendingWrites) return;
-          if (cached && ls.get(ck + ':dirty')) return; // 本機還有沒上傳完的新排列
+        layoutUnsubs.push(L.ref(mode).onSnapshot({includeMetadataChanges:true}, function receive(snap) {
+          if (session !== layoutSession || snap.metadata.hasPendingWrites) return;
+          const data = snap.exists ? snap.data() : null;
+          const stamp = data?.updatedAt?.toMillis?.();
+          if (awaitingEcho.has(ck)) {
+            const pending = awaitingEcho.get(ck);
+            if (snap.metadata.fromCache) return;
+            if (canonical(data?.layout) !== pending.value) {
+              // A concurrent writer may supersede the edit before its echo arrives.
+              // Verify the current document directly before accepting a mismatch.
+              const ref = L.ref(mode);
+              if (pending.acknowledged && ref.get && !pending.checking) {
+                pending.checking = true;
+                ref.get({source:'server'}).then(current => {
+                  if (session !== layoutSession || awaitingEcho.get(ck) !== pending ||
+                      current.metadata.hasPendingWrites || current.metadata.fromCache) return;
+                  awaitingEcho.delete(ck);
+                  receive(current);
+                }).catch(() => {}).finally(() => { pending.checking = false; });
+              }
+              return;
+            }
+            awaitingEcho.delete(ck);
+          }
+          if (Number.isFinite(stamp) && !snap.metadata.fromCache) {
+            if (stamp < Number(ls.get(ck + ':confirmed'))) return;
+            ls.set(ck + ':confirmed', String(stamp));
+          }
+          // Never overwrite a local edit made after the listener was attached.
+          if (ls.get(ck + ':dirty')) return;
+          // Firestore may initially emit an older cached document (or a cache miss).
+          // Keep our latest local layout until a server-confirmed snapshot arrives.
+          if (snap.metadata.fromCache && ls.get(ck)) return;
+          if (snap.metadata.fromCache && !snap.exists) return;
           const map = snap.exists ? snap.data().layout || null : null;
           if (map) ls.set(ck, JSON.stringify(map));
           desk.setLayout(mode, map);
-        }, err => { console.warn('桌面排列讀取失敗（沿用這台裝置的排列）', err); if (!cached) desk.setLayout(mode, null); }));
+        }, err => { if (session !== layoutSession) return; console.warn('桌面排列讀取失敗（沿用這台裝置的排列）', err); if (!ls.get(ck)) desk.setLayout(mode, null); }));
       });
     }
     // 開頁面（還沒登入完成）先用上次登入者在這台裝置的排列，loading 畫面就是最新排列

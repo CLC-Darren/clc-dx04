@@ -81,7 +81,7 @@
         var before=new Map(grid.engine.nodes.map(function(o){return [o.id,{x:o.x,y:o.y,w:o.w,h:o.h}];}));
         grid.update(n.el,{x:Math.max(0,Math.min(grid.getColumn()-1,c.x)),y:Math.max(0,Math.min(bottom+2,c.y))});
         folderApi.settlePushed?.(grid.engine.nodes,before,n,grid.getColumn(),function(o,p){grid.update(o.el,p);});
-        delete temp[id];justDragged=Date.now();derived=false;queueSave();
+        delete temp[id];justDragged=Date.now();derived=false;queueSave();flushSave();
       },
       getMetrics:function(){var icon=root.querySelector('.dk-app [data-dk-app-icon],.dk-app .af-mini');return {icon:icon?.offsetWidth||icon?.getBoundingClientRect().width||0};},
       getTrigger:function(fid){var f=folderState.find(function(x){return x.id===fid;});if(!f)return null;var view=f.members.map(folderFor).find(function(x){return x&&x.id===fid;});return items.get(view?.anchor||f.anchor)?.el?.querySelector('.af-tile');},
@@ -226,7 +226,12 @@
       ids.filter(function (id) { return ord || !m[id]; }).forEach(function (id) { add(id, null); });
       grid.batchUpdate(false);
       sizeCells();
-      if (!derived && loaded[mode] && (ord || ids.some(function (id) { return !m[id]; }))) queueSave();
+      // Until this owner and mode have a baseline, edits cannot be persisted safely.
+      if (opts.waitLayout) {
+        grid.enableMove(loaded[mode]);
+        grid.enableResize(loaded[mode]);
+      }
+      // Rendering a partial grid must never persist its temporary positions.
     }
     function merged() { // 暫時補位的格子存回原本位置
       var m = snapshot(); Object.keys(temp).forEach(function (id) { if (m[id]) m[id] = temp[id]; }); return m;
@@ -532,7 +537,7 @@
             // Cancel transient collision positions, restore the pre-drag desktop, then group.
             clearTimeout(saveT);saveT=null;grid.batchUpdate();grid.removeAll(false);
             order.filter(function(id){return !folderHidden(id);}).forEach(function(id){add(id,positions.get(id)||null);});
-            grid.batchUpdate(false);temp=oldTemp;derived=false;queueSave();
+            grid.batchUpdate(false);temp=oldTemp;derived=false;
             var existing=folderFor(targetId);
             if(existing){folderUI.change({type:'add',folderId:existing.id,members:[sourceId]});}
             else {var fid='af-'+crypto.randomUUID();folderUI.change({type:'create',id:fid,source:sourceId,target:targetId});if(folderFor(targetId)?.id===fid)folderUI.open(fid,items.get(targetId)?.el?.querySelector('.af-tile'));}
@@ -562,9 +567,9 @@
             });
         }
         pre = null; limitY = null;
-        justDragged = Date.now(); derived = false; queueSave(); if (el) delete temp[el.getAttribute('gs-id')]; // 使用者動過的就照新位置存
+        justDragged = Date.now(); derived = false; if (el) delete temp[el.getAttribute('gs-id')]; queueSave(); flushSave(); // User edit: persist locally before a remote refresh or navigation
       });
-      grid.on('change', queueSave);
+      // GridStack also emits change during restore. Persist only explicit edits.
       relayout();
     }).catch(function (e) { console.warn('gridstack 載入失敗', e); opts.error && opts.error(e); });
 
@@ -600,7 +605,7 @@
           cur.opt = o; if(folderFor(id))scheduleFolderSync(); return;
         }
         items.set(id, { type: o.type || 'app', content: content, opt: o, el: null }); order.push(id);
-        if (grid && !folderHidden(id)) { var m = currentMap(); add(id, m.__order ? null : m[id]); if (!m[id]) queueSave(); }
+        if (grid && !folderHidden(id)) { var placed = placeAt, m = currentMap(); add(id, m.__order ? null : m[id]); if (placed && !placeAt) { derived = false; queueSave(); flushSave(); } }
         if(o.type==='app'||!o.type)scheduleFolderSync(); // 新加入（還沒有位置紀錄）的：放好就存，重新整理才不會跑位
       },
       drop: function (id) {
@@ -618,8 +623,14 @@
       has: function (id) { return items.has(id); },
       ids: function () { return order.slice(); },
       // 往上整理：把空出來的列往上補齊（排得太長時用），存成這台裝置模式（手機／電腦）的新排列
-      compact: function () { if (!grid) return; derived = false; grid.compact(); queueSave(); },
+      compact: function () { if (!grid || !loaded[mode]) return; derived = false; grid.compact(); queueSave(); flushSave(); },
       // 雲端排列進來（另一台裝置改的）
+      resetLayouts: function () {
+        clearTimeout(saveT); saveT = null; placeAt = null; temp = {};
+        layouts = {desktop:null, phone:null};
+        loaded = {desktop:false, phone:false};
+        relayout();
+      },
       setLayout: function (m, map) {
         map = map && typeof map === 'object' ? map : null;
         var first = !loaded[m]; loaded[m] = true;
