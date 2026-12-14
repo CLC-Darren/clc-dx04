@@ -385,6 +385,9 @@
       return L.ref(mode).set({ layout: map, updatedAt: ts() }).then(() => {
         pending.acknowledged = true;
         if (ls.get(dk) === t) ls.del(dk);
+      }, err => {
+        pending.failed = true;
+        throw err;
       });
     }
     function saveLayout(mode, map) {
@@ -393,6 +396,18 @@
       ls.set(ck, JSON.stringify(map)); ls.set(ck + ':dirty', t);
       return pushLayout(mode, map, t);
     }
+    // Firestore retries outstanding writes itself. Retry rejected writes only.
+    function reconnectLayouts() {
+      if (!L || !key) return;
+      for (const mode of MODES) {
+        const ck = L.cacheKey(mode,key), dirty = ls.get(ck + ':dirty');
+        if (!dirty || !awaitingEcho.get(ck)?.failed) continue;
+        let map;
+        try { map = JSON.parse(ls.get(ck)); } catch (_) { continue; }
+        if (map) pushLayout(mode,map,dirty).catch(err => console.warn('桌面排列補傳失敗',err));
+      }
+    }
+    if (L) globalThis.addEventListener?.('online', reconnectLayouts);
     function watchLayouts() {
       layoutUnsubs.forEach(f => f()); layoutUnsubs = [];
       const session = ++layoutSession;

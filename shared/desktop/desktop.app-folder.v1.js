@@ -226,6 +226,11 @@
       ids.filter(function (id) { return ord || !m[id]; }).forEach(function (id) { add(id, null); });
       grid.batchUpdate(false);
       sizeCells();
+      // Until this owner and mode have a baseline, edits cannot be persisted safely.
+      if (opts.waitLayout) {
+        grid.enableMove(loaded[mode]);
+        grid.enableResize(loaded[mode]);
+      }
       // Rendering a partial grid must never persist its temporary positions.
     }
     function merged() { // 暫時補位的格子存回原本位置
@@ -618,7 +623,7 @@
       has: function (id) { return items.has(id); },
       ids: function () { return order.slice(); },
       // 往上整理：把空出來的列往上補齊（排得太長時用），存成這台裝置模式（手機／電腦）的新排列
-      compact: function () { if (!grid) return; derived = false; grid.compact(); queueSave(); flushSave(); },
+      compact: function () { if (!grid || !loaded[mode]) return; derived = false; grid.compact(); queueSave(); flushSave(); },
       // 雲端排列進來（另一台裝置改的）
       resetLayouts: function () {
         clearTimeout(saveT); saveT = null; placeAt = null; temp = {};

@@ -1,18 +1,18 @@
 {
   "source": "DX04L/shared-engines",
-  "revision": "0feaf51ace3ad4233856dc9adc61856ec2bc65ad",
-  "desktopVersion": "20261214-1",
+  "revision": "b3a369319298ceae35cee1cf202e6651f72dac23",
+  "desktopVersion": "20261214-2",
   "stage": "desktop candidate",
   "files": [
     {
       "path": "shared/desktop/desktop.v1.js",
-      "version": "20261214-1",
-      "sha": "4b7e19232e0185dd5c5d6a7259e962f42e5710bd"
+      "version": "20261214-2",
+      "sha": "136f5ff5e85123df7949fa90e6fa460b718aebba"
     },
     {
       "path": "shared/desktop/desk-cards.v1.js",
-      "version": "20261214-1",
-      "sha": "ed968ff6b5bc8aad0f22625d9dc824ea3dd95750"
+      "version": "20261214-2",
+      "sha": "2b5fa4d3dc8c4afba547191a7490edef61c2f327"
     },
     {
       "path": "shared/desktop/app-folder.v1.js",
@@ -21,13 +21,13 @@
     },
     {
       "path": "shared/desktop/desktop.app-folder.v1.js",
-      "version": "20261214-1",
-      "sha": "dca487a586eff0c3b3c68894cfa3f1d522e63342"
+      "version": "20261214-2",
+      "sha": "1ed0324b11570bd99e75a74854a9b5f6266c543c"
     },
     {
       "path": "shared/desktop/desk-cards.app-folder.v1.js",
-      "version": "20261214-1",
-      "sha": "d6fc5b07b180acdaebbeb935cc140aa01adaa398"
+      "version": "20261214-2",
+      "sha": "1f8fc6bdcd5adf7b08be54c74f68a33158380118"
     },
     {
       "path": "shared/desktop/dashboard-todos.v1.js",
