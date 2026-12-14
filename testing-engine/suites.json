@@ -2,6 +2,7 @@
   "version": 1,
   "repo": "CLC-Darren/clc-dx04",
   "suites": [
+    {"id": "desktop-vendor", "path": "tests/desktop/desktop-vendor.test.cjs", "kind": "node-test", "profile": "unit", "level": "L2", "timeoutSeconds": 60},
     {
       "id": "entry-auth",
       "path": "tests/assist/track-entry.test.cjs",

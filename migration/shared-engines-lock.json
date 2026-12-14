@@ -1,0 +1,43 @@
+{
+  "source": "DX04L/shared-engines",
+  "revision": "0feaf51ace3ad4233856dc9adc61856ec2bc65ad",
+  "desktopVersion": "20261214-1",
+  "stage": "desktop candidate",
+  "files": [
+    {
+      "path": "shared/desktop/desktop.v1.js",
+      "version": "20261214-1",
+      "sha": "4b7e19232e0185dd5c5d6a7259e962f42e5710bd"
+    },
+    {
+      "path": "shared/desktop/desk-cards.v1.js",
+      "version": "20261214-1",
+      "sha": "ed968ff6b5bc8aad0f22625d9dc824ea3dd95750"
+    },
+    {
+      "path": "shared/desktop/app-folder.v1.js",
+      "version": "13",
+      "sha": "cb22bb201a2a9b6dc636df432c916978af1b4c81"
+    },
+    {
+      "path": "shared/desktop/desktop.app-folder.v1.js",
+      "version": "20261214-1",
+      "sha": "dca487a586eff0c3b3c68894cfa3f1d522e63342"
+    },
+    {
+      "path": "shared/desktop/desk-cards.app-folder.v1.js",
+      "version": "20261214-1",
+      "sha": "d6fc5b07b180acdaebbeb935cc140aa01adaa398"
+    },
+    {
+      "path": "shared/desktop/dashboard-todos.v1.js",
+      "version": "20261213-reminder-candidate",
+      "sha": "4380549d3570cca48098ac76bcb37af555d383d8"
+    },
+    {
+      "path": "shared/desktop/app-entries.v1.js",
+      "version": "13-folder-launch",
+      "sha": "5733f9b818c6a4ddead2423f591d335a2663113b"
+    }
+  ]
+}
