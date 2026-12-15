@@ -387,6 +387,17 @@
     function mouse(type, target, x, y) {
       target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 0, buttons: type === 'mouseup' ? 0 : 1, view: window }));
     }
+    // GridStack 10.3.1 skips native buttons in its mouse-down handler. Forward only the
+    // collapsed folder button to the stable existing App handle (same path as touch long-press).
+    // Keep the real button for click/keyboard activation; ordinary Apps and widget controls are untouched.
+    root.addEventListener('mousedown', function (e) {
+      if (e.button !== 0 || !grid || !loaded[mode] || !folderCanEdit() || lp.touch) return;
+      var tile = e.target.closest('button.af-tile[data-folder-id]');
+      var id = tile && hitId(tile), f = id && folderFor(id);
+      if (!f || f.anchor !== id || f.id !== tile.dataset.folderId) return;
+      var handle = tile.closest('.dk-handle');
+      if (handle) mouse('mousedown', handle, e.clientX, e.clientY);
+    }, true);
     // ===== 誰接手指：全站只在這張表判斷（手機照 Android、電腦照 Windows 滑鼠），不要在別的檔案另加例外 =====
     // 由上往下比對，第一個符合的就是答案。own＝這區自己處理，桌面長按層不攔。
     //   resize：調整大小圓點（手機要先長按選取卡片才出現）→ gridstack
