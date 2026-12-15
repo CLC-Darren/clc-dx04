@@ -1,6 +1,6 @@
 {
   "source": "DX04L/shared-engines",
-  "revision": "b3a369319298ceae35cee1cf202e6651f72dac23",
+  "revision": "f984aa3749afa5c679f1c6ad34cb0bfcb773b17a",
   "desktopVersion": "20261214-2",
   "stage": "desktop candidate",
   "files": [
@@ -21,8 +21,8 @@
     },
     {
       "path": "shared/desktop/desktop.app-folder.v1.js",
-      "version": "20261214-2",
-      "sha": "1ed0324b11570bd99e75a74854a9b5f6266c543c"
+      "version": "20261215-folder-drag",
+      "sha": "55714e8a39fd37ce61730f4ac64fb287f3c0b19c"
     },
     {
       "path": "shared/desktop/desk-cards.app-folder.v1.js",
