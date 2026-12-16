@@ -1317,13 +1317,22 @@
       // A cached client that cannot load the new helper still retains its existing Home.
       const homeApps = items => cabinet?.home(items) ?? items.filter(a=>a.homeVisible!==false);
       const setHome = (items,id,visible) => cabinet?.setHome(items,id,visible) ?? items.map(a=>a.id===id?{...a,homeVisible:visible}:a);
+      const weeklyPpt = {id:'sr-hymn-extract',name:'每週加樂 PPT',url:'https://clc-sr-portal.pages.dev/temp/hymn-extract/',icon:'/shared/icons/hymns.svg',homeVisible:false,openMode:'external'};
       function renderCabinet() {
         if (tb.tab() !== 'all') return;
         const box = find('dxCabinetList'); box.replaceChildren();
         find('dxCabinetNote').textContent = !isAdmin() ? '僅供管理員使用。' : !cabinet ? 'App 櫃尚未載入，請重新整理。' : 'App 櫃的全部 App。站台下拉可勾選開放給 YA、SR（那兩站首頁會自動出現）；從 Home 移除後仍可加回；長按（電腦右鍵）可編輯或永久刪除。';
         if (!isAdmin() || !cabinet) return;
         cabinet.closeMenu();
-        for (const a of apps.filter(a=>cabinet.matches(a,tb.value()))) {
+        const registeredPpt = apps.find(app => app.id === weeklyPpt.id || app.url === weeklyPpt.url);
+        if (!registeredPpt && cabinet.matches(weeklyPpt,tb.value())) {
+          const row = document.createElement('div');
+          row.className = 'dx-cab-row';
+          row.append(renderTile(weeklyPpt));
+          box.append(row);
+        }
+        const cabinetApps = apps.map(app => app === registeredPpt ? {...app,name:weeklyPpt.name} : app);
+        for (const a of cabinetApps.filter(a=>cabinet.matches(a,tb.value()))) {
           const row=document.createElement('div'); row.className='dx-cab-row';
           row.append(renderTile(a));
           if(cabinet.siteButton)row.append(cabinet.siteButton(a,async list=>{try{await persist(cabinet.setSites(apps,a.id,list));}catch(err){alert(errorText(err));throw err;}}));
@@ -1549,8 +1558,7 @@
       // One-time default cabinet publication; only the authorized administrator can write.
       const ARCADE_APPS = [
         {id:'pac-man',name:'Pac-Man 小精靈',url:'/lf/games/pac-man/',icon:'/lf/games/pac-man/icon.svg',homeVisible:false,embeddable:true},
-        {id:'brick-breaker',name:'Brick Breaker 打磚塊',url:'/lf/games/brick-breaker/',icon:'/lf/games/brick-breaker/icon.svg',homeVisible:false,embeddable:true},
-        {id:'sr-hymn-extract',name:'敬拜 PPT 節錄',url:'https://clc-sr-portal.pages.dev/temp/hymn-extract/',icon:'/shared/icons/hymns.svg',homeVisible:false,openMode:'external'}
+        {id:'brick-breaker',name:'Brick Breaker 打磚塊',url:'/lf/games/brick-breaker/',icon:'/lf/games/brick-breaker/icon.svg',homeVisible:false,embeddable:true}
       ];
       let arcadeSeedBusy=false, arcadeSeedState=null;
       const arcadeKey = url => String(url || '').replace(/^https?:\/\/[^/]+/i,'').replace(/^\/lf\//,'/').replace(/\/?(?:index\.html)?(?:[?#].*)?$/,'/');
