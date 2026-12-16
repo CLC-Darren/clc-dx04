@@ -1,3 +1,95 @@
+/* Vendored File Input: DX04L/shared-engines@c546a5fa9bd3cdc88728e967eed4469e717a410b:engines/file-input/file-input.v1.js */
+/* CLC File Input v1 | source: DX04L/shared-engines */
+(function (global) {
+  'use strict';
+
+  function transferFiles(transfer) {
+    const files = Array.from(transfer?.files ?? []);
+    if (files.length) return files;
+    return Array.from(transfer?.items ?? [])
+      .filter(item => item.kind === 'file')
+      .map(item => item.getAsFile())
+      .filter(Boolean);
+  }
+
+  function mount({
+    input, dropZone, pasteTarget = dropZone, cameraInput, chooseButton, cameraButton,
+    isEnabled = () => true, accept = input?.accept, maxBytes = Infinity,
+    maxFiles = input && !input.multiple ? 1 : Infinity,
+    onFiles, onRejected = () => {}, onDragChange = () => {}
+  }) {
+    const types = String(accept ?? '').toLowerCase().split(',').map(type => type.trim()).filter(Boolean);
+    const listeners = new AbortController();
+    const listen = (element, event, handler) =>
+      element?.addEventListener(event, handler, { signal: listeners.signal });
+
+    function submit(files, source) {
+      if (!isEnabled(source)) return;
+      const accepted = [];
+      const rejected = [];
+      for (const file of files) {
+        const mime = file.type.toLowerCase();
+        const name = file.name.toLowerCase();
+        if (file.size > maxBytes) rejected.push({ file, reason: 'size' });
+        else if (types.length && !types.some(type => {
+          if (type.startsWith('.')) return name.endsWith(type);
+          if (type.endsWith('/*')) return mime.startsWith(type.slice(0, -1));
+          return mime === type;
+        })) rejected.push({ file, reason: 'type' });
+        else if (accepted.length >= maxFiles) rejected.push({ file, reason: 'count' });
+        else accepted.push(file);
+      }
+      if (rejected.length) onRejected(rejected, source);
+      if (accepted.length) return onFiles(accepted, source);
+    }
+
+    function bindPicker(picker, button, source) {
+      listen(button, 'click', () => { if (isEnabled(source)) picker?.click(); });
+      listen(picker, 'change', () => {
+        const files = Array.from(picker.files);
+        picker.value = '';
+        submit(files, source);
+      });
+    }
+
+    bindPicker(input, chooseButton, 'picker');
+    bindPicker(cameraInput, cameraButton, 'camera');
+    listen(dropZone, 'dragover', event => {
+      const transfer = event.dataTransfer;
+      if (!Array.from(transfer?.types ?? []).includes('Files')) return;
+      event.preventDefault();
+      const allowed = isEnabled('drop');
+      transfer.dropEffect = allowed ? 'copy' : 'none';
+      onDragChange(allowed);
+    });
+    listen(dropZone, 'dragleave', event => {
+      if (!event.relatedTarget || !dropZone.contains(event.relatedTarget)) onDragChange(false);
+    });
+    listen(dropZone, 'drop', event => {
+      const files = transferFiles(event.dataTransfer);
+      if (files.length || Array.from(event.dataTransfer?.types ?? []).includes('Files')) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      onDragChange(false);
+      submit(files, 'drop');
+    });
+    listen(pasteTarget, 'paste', event => {
+      if (event.defaultPrevented || event.target?.isContentEditable ||
+          event.target?.closest?.('input, textarea') || !isEnabled('paste')) return;
+      const files = transferFiles(event.clipboardData);
+      if (!files.length) return;
+      event.preventDefault();
+      submit(files, 'paste');
+    });
+    return () => listeners.abort();
+  }
+
+  const api = Object.freeze({ mount, transferFiles });
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else global.CLCFileInputV1 = api;
+})(globalThis);
+
 /* Shared Quick Drop — LF / DX adapters, existing Firebase session. */
 (() => {
  const endpoint=()=>window.CLC_QUICK_DROP_ENDPOINT || 'https://quick-drop.darren710404.workers.dev';
@@ -42,7 +134,7 @@
   const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>=r.right||e.clientY<r.top||e.clientY>=r.bottom);};
   dialog.addEventListener('pointerdown',e=>{outsideDown=outside(e);});
   dialog.addEventListener('click',e=>{if(outsideDown&&outside(e)&&!noteBusy&&!fileDeleting)dialog.close();outsideDown=false;});
-  dialog.innerHTML='<style>#lfQuickDrop{width:min(92vw,520px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;margin:auto;padding:0;border:0;border-radius:20px;background:var(--qd-dialog-bg);color:var(--qd-dialog-fg);font:inherit;box-shadow:var(--shadow,0 12px 60px #0004)}#lfQuickDrop::backdrop{background:rgba(5,15,28,.6)}#lfQuickDrop .qd-body{padding:22px;display:flex;flex-direction:column;gap:12px}#lfQuickDrop h3{margin:0;font-size:18px;font-weight:800}#lfQuickDrop .qd-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px;flex-wrap:wrap}#lfQuickDrop .qd-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border,#8fbfb044)}#lfQuickDrop .qd-name{flex:1;min-width:0;overflow-wrap:anywhere}#lfQuickDrop button{font-family:inherit;font-size:15px;font-weight:700;color:inherit;background:var(--qd-dialog-btn);border:0;border-radius:12px;min-height:42px;padding:0 14px;cursor:pointer}#lfQuickDrop button:disabled{opacity:.5;cursor:default}#lfQuickDrop .qd-drop{border:1px dashed var(--teal,#4e8b7e);border-radius:12px;padding:18px;text-align:center}#lfQuickDrop progress{width:100%;accent-color:var(--teal,#4e8b7e)}#lfQuickDrop progress[hidden],#lfQuickDrop input[hidden]{display:none}#lfQuickDrop small{font-size:13px;color:var(--qd-dialog-muted);line-height:1.6}#lfQuickDrop [data-q="status"]{font-size:13px;overflow-wrap:anywhere}#lfQuickDrop [data-q="status"]:empty{display:none}</style><div class="qd-body"><h3 id="lfQDTitle">Quick Drop</h3><div data-q="usage"></div><progress data-q="capacity" max="5000000000" value="0"></progress><div class="qd-drop"><button type="button" data-q="choose">＋ 上傳檔案</button><input type="file" multiple hidden data-q="input"><div><small>拖曳或選取檔案・單檔 2 GB</small></div></div><div data-q="status" role="status"></div><progress data-q="progress" max="100" value="0" hidden></progress><div data-q="list"></div><small>總容量 5 GB・一般檔案保留 30 天・Keep 不自動清除</small><div class="qd-actions"><button type="button" data-q="refresh">重新整理</button><button type="button" data-q="close">關閉</button></div></div>';
+  dialog.innerHTML='<style>#lfQuickDrop{width:min(92vw,520px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;margin:auto;padding:0;border:0;border-radius:20px;background:var(--qd-dialog-bg);color:var(--qd-dialog-fg);font:inherit;box-shadow:var(--shadow,0 12px 60px #0004)}#lfQuickDrop::backdrop{background:rgba(5,15,28,.6)}#lfQuickDrop .qd-body{padding:22px;display:flex;flex-direction:column;gap:12px}#lfQuickDrop h3{margin:0;font-size:18px;font-weight:800}#lfQuickDrop .qd-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4px;flex-wrap:wrap}#lfQuickDrop .qd-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border,#8fbfb044)}#lfQuickDrop .qd-name{flex:1;min-width:0;overflow-wrap:anywhere}#lfQuickDrop button{font-family:inherit;font-size:15px;font-weight:700;color:inherit;background:var(--qd-dialog-btn);border:0;border-radius:12px;min-height:42px;padding:0 14px;cursor:pointer}#lfQuickDrop button:disabled{opacity:.5;cursor:default}#lfQuickDrop .qd-drop{border:1px dashed var(--teal,#4e8b7e);border-radius:12px;padding:18px;text-align:center}#lfQuickDrop progress{width:100%;accent-color:var(--teal,#4e8b7e)}#lfQuickDrop progress[hidden],#lfQuickDrop input[hidden]{display:none}#lfQuickDrop small{font-size:13px;color:var(--qd-dialog-muted);line-height:1.6}#lfQuickDrop [data-q="status"]{font-size:13px;overflow-wrap:anywhere}#lfQuickDrop [data-q="status"]:empty{display:none}</style><div class="qd-body"><h3 id="lfQDTitle">Quick Drop</h3><div data-q="usage"></div><progress data-q="capacity" max="5000000000" value="0"></progress><div class="qd-drop"><button type="button" data-q="choose">＋ 上傳檔案</button><input type="file" multiple hidden data-q="input"><div><small>拖曳、貼上或選取檔案・單檔 2 GB</small></div></div><div data-q="status" role="status"></div><progress data-q="progress" max="100" value="0" hidden></progress><div data-q="list"></div><small>總容量 5 GB・一般檔案保留 30 天・Keep 不自動清除</small><div class="qd-actions"><button type="button" data-q="refresh">重新整理</button><button type="button" data-q="close">關閉</button></div></div>';
   const extra=document.createElement('style');extra.textContent='#lfQuickDrop [hidden]{display:none!important}#lfQuickDrop .qd-tabs{display:flex;gap:6px;border-bottom:1px solid var(--border,#8fbfb044);padding-bottom:8px}#lfQuickDrop .qd-tabs button{flex:1;background:transparent}#lfQuickDrop .qd-tabs button[aria-selected=true]{background:var(--qd-dialog-btn);color:var(--teal,#4e8b7e)}#lfQuickDrop .qd-panel{display:flex;flex-direction:column;gap:10px;min-height:0}#lfQuickDrop .qd-note-list{display:flex;flex-direction:column;gap:10px;max-height:40dvh;overflow:auto;overscroll-behavior:contain;padding:2px}#lfQuickDrop .qd-note{background:var(--qd-dialog-btn);border-radius:14px 14px 4px 14px;padding:12px;min-width:0}#lfQuickDrop .qd-note-text{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:15px;line-height:1.55}#lfQuickDrop .qd-note-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-top:8px}#lfQuickDrop .qd-note-meta button{font-size:13px;min-height:32px;padding:0 9px;background:var(--qd-dialog-bg)}#lfQuickDrop textarea{box-sizing:border-box;width:100%;resize:vertical;min-height:86px;max-height:30dvh;padding:12px;border:1px solid var(--border,#8fbfb088);border-radius:12px;font:inherit;font-size:16px;color:inherit;background:var(--qd-dialog-bg)}#lfQuickDrop .qd-compose{display:flex;align-items:center;justify-content:space-between;gap:8px}#lfQuickDrop [data-q=noteSend]{background:var(--teal,#4e8b7e);color:white}#lfQuickDrop .qd-actions .qd-clear{color:#c65d56;margin-right:auto;align-self:center}#lfQuickDrop .qd-actions{align-items:center;flex-wrap:nowrap}#lfQuickDrop .qd-actions button{padding-inline:clamp(8px,2vw,14px);white-space:nowrap}';dialog.prepend(extra);
   const layout=document.createElement('style');layout.textContent=`
 #lfQuickDrop{box-sizing:border-box;position:fixed;inset:0;width:min(92vw,520px);max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);max-height:min(90dvh,calc(100dvh - 24px));margin:auto;border-radius:20px!important;overflow:hidden}
@@ -120,8 +212,11 @@
   const draft=notes.querySelector('[data-q=noteText]');draft.oninput=syncDraft;notes.querySelector('[data-q=noteSend]').onclick=()=>void sendNote();draft.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();void sendNote();}});
 
   const q=k=>dialog.querySelector('[data-q="'+k+'"]');
-  q('choose').onclick=()=>q('input').click();q('input').onchange=()=>{const files=[...q('input').files];q('input').value='';void upload(files);};
-  const drop=dialog.querySelector('.qd-drop');drop.ondragover=e=>e.preventDefault();drop.ondrop=e=>{e.preventDefault();if(!q('choose').disabled)void upload([...e.dataTransfer.files]);};
+  CLCFileInputV1.mount({
+   input:q('input'), chooseButton:q('choose'), dropZone:dialog.querySelector('.qd-drop'), pasteTarget:dialog,
+   isEnabled:()=>dialog.open&&tab==='files'&&!q('choose').disabled,
+   onFiles:files=>void upload(files)
+  });
   q('refresh').onclick=()=>tab==='notes'?void refreshNotes(true):void refresh();q('close').onclick=()=>{if(!noteBusy&&!fileDeleting)dialog.close();};
   dialog.addEventListener('close',()=>{fileEpoch++;fileLoading=false;fileWrite=false;fileSelecting=false;fileRows=[];fileSelected.clear();stopNotes();clearThumbs();backfilled.clear();q('close').disabled=false;q('noteText').value=draftText;q('noteList').replaceChildren();q('notesPanel').scrollTop=0;q('noteStatus').textContent='';if(!busy)controller?.abort();tickets.clear();q('list').replaceChildren();q('choose').disabled=true;if(opener?.isConnected&&typeof opener.focus==='function')opener.focus({preventScroll:true});opener=null;});
  }
