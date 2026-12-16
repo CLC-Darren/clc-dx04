@@ -85,7 +85,7 @@
 
   function mount(o) {
     if (inst) return inst;
-    var L = o.lists, player = null, ready = false, pending = null, idx = -1, isPlaying = false;
+    var L = o.lists, player = null, ready = false, pending = null, idx = -1, isPlaying = false, destroyed = false, displayedId = '';
     var tab = h('div', 'mp-tab', NOTE + '<span class="mp-eq"><i></i><i></i><i></i></span>');
     tab.setAttribute('role', 'button'); tab.tabIndex = 0; tab.setAttribute('aria-label', '展開音樂播放器');
     var panel = h('div', 'mp-panel mp-novideo');
@@ -149,6 +149,7 @@
     if (anchor) try { side(anchor.pos()); } catch (_) {}   // 一開始就放在小助理鈕那一側
 
     function open() {
+      if (destroyed) return;
       // 小助理鈕打開面板時會藏起來（量到的位置是 0），改用上次量到的位置，收回小 widget 時才會回到鈕旁邊、不會跑到最上面
       var r = dock.rect(), p = dock.pos(); if (anchor) side(p);
       if (r.width) lastRect = r; else if (lastRect) r = lastRect;
@@ -211,11 +212,12 @@
 
     function items() { return L.current().items; }
     function ensurePlayer() {
-      if (player || !items().length) return Promise.resolve(player);
+      if (destroyed || player || !items().length) return Promise.resolve(player);
       return loadYT().then(function (YT) {
-        if (player) return player;
+        if (destroyed || player) return player;
         player = new YT.Player('mp-yt', { width: '100%', height: '100%', playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
           events: { onStateChange: onState, onReady: function () {
+            if (destroyed) return;
             ready = true; var p = pending; pending = null;
             if (p) run(p); else if (items().length) cue(Math.max(idx, 0), false);
           } } });
@@ -227,10 +229,11 @@
       idx = (i + it.length) % it.length;
       var job = { id: it[idx].id, play: play }; nowInfo();
       if (!player && !play && !panel.classList.contains('mp-open')) return;   // 沒打開也沒按播放時不載 YouTube
-      ensurePlayer().then(function () { if (ready) run(job); else pending = job; });
+      ensurePlayer().then(function () { if (destroyed) return; if (ready) run(job); else pending = job; });
     }
     function run(job) { if (job.play) player.loadVideoById(job.id); else player.cueVideoById(job.id); }
     function onState(e) {
+      if (destroyed) return;
       var S = root.YT.PlayerState, was = isPlaying;
       isPlaying = e.data === S.PLAYING || e.data === S.BUFFERING;
       $('[data-a="play"]').innerHTML = isPlaying ? I.pause : I.play;
@@ -242,6 +245,7 @@
     }
     function nowInfo() {
       var it = items(), v = it[idx], l = L.current();
+      displayedId = v ? v.id : '';
       $('.mp-title').textContent = v ? v.title : '還沒有歌';
       lookLyrics();
       $('.mp-thumb').hidden = !v; if (v) $('.mp-thumb').src = v.thumb;
@@ -488,23 +492,34 @@
       });
     }
 
-    L.on(function () { nowInfo(); if (!sheet.hidden) render(); });
+    L.on(function (_, reason) { if (destroyed) return; if (reason === 'remote' && displayedId) idx = items().findIndex(function (v) { return v.id === displayedId; }); nowInfo(); if (!sheet.hidden) render(); });
     if (L.onSaveStatus) L.onSaveStatus(syncStatus);
-    L.load().then(function () { nowInfo(); if (items().length) cue(0, false); }).catch(function (e) { syncStatus('load-error', e); });
+    L.load().then(function () { if (destroyed) return; nowInfo(); if (items().length) cue(0, false); }).catch(function (e) { syncStatus('load-error', e); });
 
     // 面板打開時，點面板以外的任何地方就縮回去（點的東西照常有作用）
-    document.addEventListener('pointerdown', function (e) {
+    function outside(e) {
       if (!panel.classList.contains('mp-open')) return;
       var t = e.target;
       if (panel.contains(t) || tab.contains(t) || (t.closest && t.closest('.mp-dlg'))) return;
       close();
-    }, true);
-
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && panel.classList.contains('mp-open') && !document.querySelector('.mp-dlg')) close(); });
+    }
+    function escapePanel(e) { if (e.key === 'Escape' && panel.classList.contains('mp-open') && !document.querySelector('.mp-dlg')) close(); }
+    document.addEventListener('pointerdown', outside, true);
+    document.addEventListener('keydown', escapePanel);
 
     // 各站用：hideTab(true) 把把手藏起來（例如在別站的頁面、沒在播時）
     function hideTab(v) { tab.classList.toggle('mp-gone', !!v); if (v) close(); }
-    inst = { open: open, close: close, hideTab: hideTab, refresh: function () { if (dock.refresh) dock.refresh(); }, playing: function () { return isPlaying; }, el: panel };
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true; close(); searchEpoch++; clearTimeout(sugT); clearTimeout(toastT); BigBack.off(bigClose);
+      document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', escapePanel);
+      if (L.dispose) L.dispose();
+      if (player) try { player.destroy(); } catch (_) {}
+      document.querySelectorAll('.mp-dlg').forEach(function (d) { d.remove(); });
+      if (o.onPlayingChange) o.onPlayingChange(false);
+      panel.remove(); tab.remove(); inst = null;
+    }
+    inst = { destroy: destroy, open: open, close: close, hideTab: hideTab, refresh: function () { if (dock.refresh) dock.refresh(); }, playing: function () { return isPlaying; }, el: panel };
     return inst;
   }
   root.CLCMusicPlayer = { version: 1, mount: mount };
