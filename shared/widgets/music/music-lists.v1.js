@@ -36,12 +36,21 @@
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   function create(store) {
-    var data = { lists: [], current: '' }, saveTimer = null, listeners = [];
+    var data = { lists: [], current: '' }, listeners = [], statusListeners = [], queue = Promise.resolve(), loaded = false, revision = 0, acknowledged = 0;
     function emit() { listeners.forEach(function (f) { try { f(data); } catch (_) {} }); }
+    function report(state, error) { statusListeners.forEach(function (f) { try { f(state, error); } catch (_) {} }); }
     function save() {
-      clearTimeout(saveTimer);
-      saveTimer = setTimeout(function () { Promise.resolve(store && store.save && store.save(data)).catch(function () {}); }, 400);
+      if (!loaded) return Promise.reject(new Error('清單尚未完成讀取'));
+      var snapshot = JSON.parse(JSON.stringify(data)), rev = ++revision;
+      report('saving');
+      var job = queue.then(function () { return store && store.save ? store.save(snapshot) : undefined; });
+      queue = job.catch(function () {});
+      job.then(function () {
+        acknowledged = Math.max(acknowledged, rev);
+        if (rev === revision) report('saved');
+      }, function (e) { if (rev === revision) report('save-error', e); });
       emit();
+      return job;
     }
     function ensure() {
       if (!data.lists.length) data.lists.push({ id: uid(), name: '我的清單', items: [] });
@@ -52,37 +61,49 @@
     var api = {
       parseUrl: parseUrl,
       load: function () {
-        return Promise.resolve(store && store.load && store.load()).catch(function () { return null; }).then(function (d) {
-          if (d && Array.isArray(d.lists)) data = { lists: d.lists, current: d.current || '' };
-          ensure(); emit(); return data;
-        });
+        report('loading');
+        return Promise.resolve().then(function () { return store && store.load && store.load(); }).then(function (d) {
+          if (d != null && !Array.isArray(d.lists)) throw new Error('清單格式無效');
+          if (d) data = { lists: d.lists, current: d.current || '' };
+          else data = { lists: [], current: '' };
+          loaded = true; ensure(); emit(); report('saved'); return data;
+        }).catch(function (e) { report('load-error', e); throw e; });
       },
       on: function (f) { listeners.push(f); },
+      onSaveStatus: function (f) { statusListeners.push(f); },
+      isLoaded: function () { return loaded; },
+      retry: function () { return loaded ? (revision > acknowledged ? save() : queue) : api.load(); },
       data: function () { return data; },
       current: function () { ensure(); return find(data.current); },
-      select: function (id) { if (find(id)) { data.current = id; save(); } },
-      addList: function (name, shared) { var l = { id: uid(), name: name || '新清單', items: [] }; if (shared) l.shared = true; data.lists.push(l); data.current = l.id; save(); return l; },
-      renameList: function (id, name) { var l = find(id); if (l && name) { l.name = name; save(); } },
-      removeList: function (id) { data.lists = data.lists.filter(function (l) { return l.id !== id; }); ensure(); save(); },
+      select: function (id) { if (loaded && find(id)) { data.current = id; save(); } },
+      addList: function (name, shared) { if (!loaded) return null; var l = { id: uid(), name: name || '新清單', items: [] }; if (shared) l.shared = true; data.lists.push(l); data.current = l.id; save(); return l; },
+      renameList: function (id, name) { if (!loaded) return; var l = find(id); if (l && name) { l.name = name; save(); } },
+      removeList: function (id) { if (!loaded) return; data.lists = data.lists.filter(function (l) { return l.id !== id; }); ensure(); save(); },
       // 加一首；已經在清單裡就不重複加。回傳 Promise<item|null>
       // song：使用者搜尋時打的歌名（找歌詞用，比影片標題準）
       addVideo: function (id, title, song) {
-        var l = api.current();
-        if (!ID_RE.test(id) || l.items.some(function (x) { return x.id === id; })) return Promise.resolve(null);
+        if (!loaded) return Promise.reject(new Error('清單尚未完成讀取'));
+        var l = api.current(), existing = l.items.filter(function (x) { return x.id === id; })[0];
+        if (!ID_RE.test(id)) return Promise.resolve(null);
+        if (existing) return revision > acknowledged ? api.retry().then(function () { return existing; }) : Promise.resolve(null);
         var item = { id: id, title: title || 'YouTube 影片', thumb: thumb(id) };
         if (song) item.song = String(song).slice(0, 80);
-        l.items.push(item); save();
-        if (title) return Promise.resolve(item);
-        return fetchTitle(id).then(function (t) { if (t) { item.title = t; save(); } return item; });
+        l.items.push(item);
+        return save().then(function () {
+          if (!title) fetchTitle(id).then(function (t) { if (t && find(l.id) === l && l.items.indexOf(item) >= 0 && item.title === 'YouTube 影片') { item.title = t; save(); } });
+          return item;
+        });
       },
       setTitle: function (id, title) {
+        if (!loaded) return;
         var hit = false;
         data.lists.forEach(function (l) { l.items.forEach(function (x) { if (x.id === id && x.title === 'YouTube 影片' && title) { x.title = title; hit = true; } }); });
         if (hit) save();
       },
-      removeVideo: function (id) { var l = api.current(); l.items = l.items.filter(function (x) { return x.id !== id; }); save(); },
+      removeVideo: function (id) { if (!loaded) return; var l = api.current(); l.items = l.items.filter(function (x) { return x.id !== id; }); save(); },
       move: function (from, to) {
-        var it = api.current().items; if (to < 0 || to >= it.length) return;
+        if (!loaded) return;
+        var it = api.current().items; if (from < 0 || from >= it.length || to < 0 || to >= it.length) return;
         it.splice(to, 0, it.splice(from, 1)[0]); save();
       }
     };

@@ -108,7 +108,7 @@
       '<div class="mp-shared-note" hidden>Family Share：大家都看得到，也都能修改</div>' +
       // 搜尋框平常收起來（照 Spotify／Apple Music：搜尋是另外的入口），按 🔍 才展開，✕ 收回
       '<div class="mp-inw" hidden><input class="mp-in" type="search" autocomplete="off" placeholder="打歌名搜 YouTube，也可貼網址"><button data-a="clr" aria-label="關閉搜尋">' + I.x + '</button></div>' +
-      '<div class="mp-msg" aria-live="polite"></div><ul class="mp-items"></ul></div>' +
+      '<div class="mp-msg" aria-live="polite"></div><div class="mp-msg mp-sync" role="status" hidden><span></span> <button data-a="retry-save" hidden>重試</button></div><ul class="mp-items"></ul></div>' +
       '<div class="mp-toast" role="status" hidden><span></span><button data-a="view">查看</button></div>';
     var anchor = o.anchor;
     if (!anchor) document.body.appendChild(tab);
@@ -116,7 +116,26 @@
     var $ = function (s) { return panel.querySelector(s); };
     // 電腦滑鼠移上去顯示按鈕名稱（只有圖示的按鈕看不出用途）
     panel.querySelectorAll('button[aria-label]').forEach(function (b) { b.title = b.getAttribute('aria-label'); });
-    var input = $('.mp-in'), msg = $('.mp-msg'), sheet = $('.mp-sheet');
+    var input = $('.mp-in'), msg = $('.mp-msg'), sheet = $('.mp-sheet'), sync = $('.mp-sync'), adding = Object.create(null);
+    function syncStatus(state, error) {
+      sync.hidden = state === 'saved';
+      sync.querySelector('span').textContent = state === 'loading' ? '正在讀取清單…' : state === 'saving' ? '尚未同步，儲存中…' : state === 'load-error' ? '清單讀取失敗，請重試' : state === 'save-error' ? '尚未儲存，請重試' : '';
+      sync.querySelector('button').hidden = state !== 'load-error' && state !== 'save-error';
+      if (error) console.warn('[音樂清單]', error);
+    }
+    function addConfirmed(id, title, song) {
+      var epoch = searchEpoch, q = input.value, list = L.current().id, key = list + ':' + id;
+      if (adding[key]) return;
+      adding[key] = true;
+      return L.addVideo(id, title, song).then(function (it) {
+        if (epoch === searchEpoch && input.value === q && L.current().id === list) {
+          if (it) showFind(false);
+          added(it);
+        }
+        if (idx < 0) cue(0, false);
+        nowInfo(); render();
+      }).catch(function (e) { syncStatus('save-error', e); }).finally(function () { delete adding[key]; });
+    }
 
     // 換邊時先關掉動畫再換（不然第一次打開會先從右邊滑過來）
     var lastRect = null;
@@ -297,10 +316,10 @@
     }
 
     function addFromInput() {
-      var q = input.value.trim(), p = L.parseUrl(q); if (!q) return;
+      var q = input.value.trim(), p = L.parseUrl(q); if (!q || (L.isLoaded && !L.isLoaded())) return;
       if (p.listId) return importList(p.listId);
       if (p.videoId) {
-        L.addVideo(p.videoId).then(function (it) { added(it); input.value = ''; syncClr(); render(); nowInfo(); if (idx < 0) cue(0, false); });
+        addConfirmed(p.videoId);
         return;
       }
       if (o.searchYouTube) ytSearch(q);
@@ -317,7 +336,7 @@
             if (!ids.length) return say('這個播放清單匯入不了（可能是私人清單）');
             Promise.all(ids.slice(0, 200).map(function (id) { return L.addVideo(id); })).then(function (r) {
               say('已匯入 ' + r.filter(Boolean).length + ' 首'); input.value = ''; syncClr(); render(); nowInfo(); if (idx < 0) cue(0, false);
-            });
+            }).catch(function (e) { syncStatus('save-error', e); });
           } } });
       });
     }
@@ -338,6 +357,8 @@
 
     panel.addEventListener('click', function (e) {
       var b = e.target.closest('button, [data-a]'), li = e.target.closest('li'), a = b && b.dataset.a;
+      if (a === 'retry-save') return L.retry && L.retry().catch(function () {});
+      if (L.isLoaded && !L.isLoaded() && /^(selpick|newlist|rename|dellist|add|del|grip)$/.test(a || '')) return;
       if (a === 'close') return close();
       if (a === 'sheet') return showSheet(sheet.hidden);
       if (a === 'video') return showVideo(panel.classList.contains('mp-novideo'));
@@ -362,7 +383,7 @@
         if (cl.shared && o.canDeleteList && !o.canDeleteList(cl)) return say('共用清單只有建立的人或 Superuser 可以刪除');
         return ask('刪除「' + cl.name + '」？', null, cl.shared ? { note: SH + '刪掉後大家都看不到了。' } : null).then(function (ok) { if (ok) { L.removeList(cl.id); idx = -1; cue(0, false); render(); } });
       }
-      if (a === 'add' && li) { var epoch = searchEpoch; L.addVideo(li.dataset.yt, li.dataset.title, lastQ).then(function (it) { if (it && epoch === searchEpoch) showFind(false); added(it); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
+      if (a === 'add' && li) return addConfirmed(li.dataset.yt, li.dataset.title, lastQ);
       if (a === 'grip') return;
       if (li && li.dataset.q != null) { input.value = li.dataset.q; sug = []; return ytSearch(li.dataset.q); }
       if (a === 'lyr') return showLyrics(true);
@@ -468,7 +489,8 @@
     }
 
     L.on(function () { nowInfo(); if (!sheet.hidden) render(); });
-    L.load().then(function () { nowInfo(); if (items().length) cue(0, false); });
+    if (L.onSaveStatus) L.onSaveStatus(syncStatus);
+    L.load().then(function () { nowInfo(); if (items().length) cue(0, false); }).catch(function (e) { syncStatus('load-error', e); });
 
     // 面板打開時，點面板以外的任何地方就縮回去（點的東西照常有作用）
     document.addEventListener('pointerdown', function (e) {
