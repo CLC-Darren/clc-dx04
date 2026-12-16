@@ -12,6 +12,7 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
   const page=await browser.newPage({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
+  const uploads=[];
   let removed=0,thumbRequests=0,originalRequests=0,role=true;
   await page.route('https://linfamily.pages.dev/**',async route=>{await route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><button id="open">Quick Drop</button></body></html>'})});
   await page.route('https://clc-dx04.pages.dev/shared/**',async route=>{await route.fulfill({contentType:'application/javascript; charset=utf-8',body:route.request().url().includes('confirm.v1.js')?confirm:widget})});
@@ -21,6 +22,9 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
     if(m==='OPTIONS'){await route.fulfill({status:204,headers});return;}
     let data={ok:true};
     if(p==='/list')data={write:role,used:140,files};
+    else if(p==='/start'&&m==='POST'){uploads.push(['start',req.postDataJSON().name]);data={id:'intake',partSize:1024};}
+    else if(p==='/part/intake/1'&&m==='PUT')uploads.push(['part']);
+    else if(p==='/finish/intake'&&m==='POST')uploads.push(['finish']);
     else if(p==='/notes'&&m==='GET')data={write:role,notes:[...notes].sort((a,b)=>Number(b.keep)-Number(a.keep))};
     else if(p==='/notes'&&m==='POST'){notes.push({id:'n4',text:req.postDataJSON().text,created:Date.now(),expires,keep:false});}
     else if(p==='/thumb/photo'){thumbRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
@@ -79,6 +83,37 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   await q.getByRole('button',{name:'關閉 Quick Drop'}).click();await q.waitFor({state:'hidden'});
   role=false;await page.click('#open');await q.getByText('important.pdf',{exact:false}).waitFor();assert.equal(await q.locator('.qd-row-actions button[aria-label="刪除"]').count(),0);
   assert.equal(await q.locator('.qd-pin').count(),0);assert.equal(await trash.isDisabled(),true);
+  const pasteFile=()=>q.evaluate(dialog=>{
+    const clipboardData=new DataTransfer();
+    clipboardData.items.add(new File(['sample'],'pasted.txt',{type:'text/plain'}));
+    return dialog.dispatchEvent(new ClipboardEvent('paste',{clipboardData,bubbles:true,cancelable:true}));
+  });
+  assert.equal(await pasteFile(),true);
+  assert.deepEqual(uploads,[]);
+  await q.getByRole('button',{name:'關閉 Quick Drop'}).click();
+  role=true;
+  await page.click('#open');
+  async function waitForUploadReady(){
+    await page.waitForFunction(()=>document.querySelector('#lfQuickDrop [data-q="choose"]')?.disabled===false);
+  }
+  await waitForUploadReady();
+  await q.locator('input[type=file]').setInputFiles({name:'picked.txt',mimeType:'text/plain',buffer:Buffer.from('sample')});
+  await q.getByText('已上傳：picked.txt',{exact:true}).waitFor();
+  await waitForUploadReady();
+  await q.locator('.qd-drop').evaluate(drop=>{
+    const dataTransfer=new DataTransfer();
+    dataTransfer.items.add(new File(['sample'],'dropped.txt',{type:'text/plain'}));
+    drop.dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
+  });
+  await q.getByText('已上傳：dropped.txt',{exact:true}).waitFor();
+  await waitForUploadReady();
+  assert.equal(await pasteFile(),false);
+  await q.getByText('已上傳：pasted.txt',{exact:true}).waitFor();
+  assert.deepEqual(uploads,[
+    ['start','picked.txt'],['part'],['finish'],
+    ['start','dropped.txt'],['part'],['finish'],
+    ['start','pasted.txt'],['part'],['finish']
+  ]);
   console.log('Quick Drop isolated browser regression passed');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
