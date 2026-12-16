@@ -1317,7 +1317,7 @@
       // A cached client that cannot load the new helper still retains its existing Home.
       const homeApps = items => cabinet?.home(items) ?? items.filter(a=>a.homeVisible!==false);
       const setHome = (items,id,visible) => cabinet?.setHome(items,id,visible) ?? items.map(a=>a.id===id?{...a,homeVisible:visible}:a);
-      const weeklyPpt = {id:'sr-hymn-extract',name:'每週加樂 PPT',url:'https://clc-sr-portal.pages.dev/temp/hymn-extract/',icon:'/shared/icons/hymns.svg',homeVisible:false,openMode:'external'};
+      const weeklyPpt = {id:'sr-hymn-extract',name:'每週加樂歌詞',url:'https://clc-sr-portal.pages.dev/temp/hymn-extract/',icon:'/shared/icons/hymns.svg',homeVisible:false,openMode:'external'};
       function renderCabinet() {
         if (tb.tab() !== 'all') return;
         const box = find('dxCabinetList'); box.replaceChildren();
