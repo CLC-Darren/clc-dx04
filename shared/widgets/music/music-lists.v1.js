@@ -36,18 +36,19 @@
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   function create(store) {
-    var data = { lists: [], current: '' }, listeners = [], statusListeners = [], queue = Promise.resolve(), loaded = false, revision = 0, acknowledged = 0;
-    function emit() { listeners.forEach(function (f) { try { f(data); } catch (_) {} }); }
+    var data = { lists: [], current: '' }, listeners = [], statusListeners = [], queue = Promise.resolve(), loaded = false, revision = 0, acknowledged = 0, disposed = false, refreshing = null, refreshPending = false, unsubscribe = null;
+    function emit(reason) { if (!disposed) listeners.forEach(function (f) { try { f(data, reason); } catch (_) {} }); }
     function report(state, error) { statusListeners.forEach(function (f) { try { f(state, error); } catch (_) {} }); }
     function save() {
-      if (!loaded) return Promise.reject(new Error('清單尚未完成讀取'));
+      if (!loaded || disposed) return Promise.reject(new Error('清單尚未完成讀取'));
       var snapshot = JSON.parse(JSON.stringify(data)), rev = ++revision;
+      if (store && store.stage) { try { store.stage(snapshot); } catch (e) { console.warn('[音樂] 暫存失敗', e); } }
       report('saving');
-      var job = queue.then(function () { return store && store.save ? store.save(snapshot) : undefined; });
+      var job = queue.then(function () { if (disposed) throw new Error('帳號已切換'); return store && store.save ? store.save(snapshot) : undefined; });
       queue = job.catch(function () {});
       job.then(function () {
         acknowledged = Math.max(acknowledged, rev);
-        if (rev === revision) report('saved');
+        if (rev === revision && !disposed) { report('saved'); if (refreshPending) api.refresh().catch(function () {}); }
       }, function (e) { if (rev === revision) report('save-error', e); });
       emit();
       return job;
@@ -58,20 +59,37 @@
     }
     function find(id) { return data.lists.filter(function (l) { return l.id === id; })[0] || null; }
 
+    function read() {
+      if (disposed) return Promise.reject(new Error('帳號已切換'));
+      if (refreshing) return refreshing;
+      if (revision > acknowledged) { refreshPending = true; return queue; }
+      refreshPending = false; loaded = false; report('loading');
+      var oldCurrent = data.current;
+      refreshing = Promise.resolve().then(function () { return store && store.load && store.load(); }).then(function (d) {
+        if (disposed) throw new Error('帳號已切換');
+        if (d != null && !Array.isArray(d.lists)) throw new Error('清單格式無效');
+        data = d ? { lists: d.lists, current: d.current || '' } : { lists: [], current: '' };
+        if (oldCurrent && find(oldCurrent)) data.current = oldCurrent;
+        loaded = true; ensure(); emit('remote');
+        if (d && d.pending === true) { revision++; report('save-error', new Error('有尚未同步的清單變更，請重試')); }
+        else report('saved');
+        if (!unsubscribe && store && store.subscribe) unsubscribe = store.subscribe(function () { api.refresh().catch(function () {}); });
+        return data;
+      }).catch(function (e) { if (!disposed) report('load-error', e); throw e; }).finally(function () { refreshing = null; if (refreshPending && loaded && revision === acknowledged && !disposed) api.refresh().catch(function () {}); });
+      return refreshing;
+    }
     var api = {
       parseUrl: parseUrl,
-      load: function () {
-        report('loading');
-        return Promise.resolve().then(function () { return store && store.load && store.load(); }).then(function (d) {
-          if (d != null && !Array.isArray(d.lists)) throw new Error('清單格式無效');
-          if (d) data = { lists: d.lists, current: d.current || '' };
-          else data = { lists: [], current: '' };
-          loaded = true; ensure(); emit(); report('saved'); return data;
-        }).catch(function (e) { report('load-error', e); throw e; });
+      load: read,
+      refresh: function () {
+        if (disposed) return Promise.resolve();
+        if (refreshing || revision > acknowledged) { refreshPending = true; return refreshing || queue; }
+        return read();
       },
+      dispose: function () { disposed = true; loaded = false; if (unsubscribe) unsubscribe(); unsubscribe = null; listeners = []; statusListeners = []; },
       on: function (f) { listeners.push(f); },
       onSaveStatus: function (f) { statusListeners.push(f); },
-      isLoaded: function () { return loaded; },
+      isLoaded: function () { return loaded && !disposed; },
       retry: function () { return loaded ? (revision > acknowledged ? save() : queue) : api.load(); },
       data: function () { return data; },
       current: function () { ensure(); return find(data.current); },
