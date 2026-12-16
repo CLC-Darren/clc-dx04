@@ -1317,22 +1317,39 @@
       // A cached client that cannot load the new helper still retains its existing Home.
       const homeApps = items => cabinet?.home(items) ?? items.filter(a=>a.homeVisible!==false);
       const setHome = (items,id,visible) => cabinet?.setHome(items,id,visible) ?? items.map(a=>a.id===id?{...a,homeVisible:visible}:a);
-      const weeklyPpt = {id:'sr-hymn-extract',name:'每週加樂歌詞',url:'https://clc-sr-portal.pages.dev/temp/hymn-extract/',icon:'/shared/icons/hymns.svg',homeVisible:false,openMode:'external'};
+      const weeklyPpt = {id:'sr-hymn-extract',name:'每週加樂歌詞',url:'https://clc-sr-portal.pages.dev/temp/hymn-extract/',icon:'https://clc-dx04.pages.dev/shared/icons/weekly-joy-lyrics.svg',homeVisible:false,openMode:'external'};
+      // Keep the deletion flag in the existing items field, which the live rules allow.
+      const weeklyPptRemoved = item => item?.id === weeklyPpt.id && item.removed === true;
+      const isWeeklyPpt = item => item?.id === weeklyPpt.id || item?.url === weeklyPpt.url;
+      const needsWeeklyPpt = items => {
+        const current = items.find(isWeeklyPpt);
+        return current ? !weeklyPptRemoved(current) && current.icon === '/shared/icons/hymns.svg' : items.length < MAX_APPS;
+      };
+      let weeklyPptBusy = false, weeklyPptSnapshot = null;
+      function seedWeeklyPpt() {
+        if (!isAdmin() || weeklyPptBusy || !weeklyPptSnapshot || !needsWeeklyPpt(weeklyPptSnapshot)) return;
+        weeklyPptBusy = true;
+        const ref = window.db.collection('dx04_settings').doc('apps');
+        window.db.runTransaction(async tx => {
+          const snap = await tx.get(ref);
+          const data = snap.data() || {};
+          const items = Array.isArray(data.items) ? data.items : DEFAULT_APPS;
+          if (!needsWeeklyPpt(items)) return;
+          const current = items.find(isWeeklyPpt);
+          const next = current
+            ? items.map(item => item === current ? {...item,icon:weeklyPpt.icon} : item)
+            : [...items,weeklyPpt];
+          tx.set(ref,{items:next,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:String(window.currentAdminEmail || '')},{merge:true});
+        }).catch(err => console.warn('Weekly lyrics App registration failed',err)).finally(() => { weeklyPptBusy = false; });
+      }
       function renderCabinet() {
         if (tb.tab() !== 'all') return;
         const box = find('dxCabinetList'); box.replaceChildren();
         find('dxCabinetNote').textContent = !isAdmin() ? '僅供管理員使用。' : !cabinet ? 'App 櫃尚未載入，請重新整理。' : 'App 櫃的全部 App。站台下拉可勾選開放給 YA、SR（那兩站首頁會自動出現）；從 Home 移除後仍可加回；長按（電腦右鍵）可編輯或永久刪除。';
         if (!isAdmin() || !cabinet) return;
         cabinet.closeMenu();
-        const registeredPpt = apps.find(app => app.id === weeklyPpt.id || app.url === weeklyPpt.url);
-        if (!registeredPpt && cabinet.matches(weeklyPpt,tb.value())) {
-          const row = document.createElement('div');
-          row.className = 'dx-cab-row';
-          row.append(renderTile(weeklyPpt));
-          box.append(row);
-        }
-        const cabinetApps = apps.map(app => app === registeredPpt ? {...app,name:weeklyPpt.name} : app);
-        for (const a of cabinetApps.filter(a=>cabinet.matches(a,tb.value()))) {
+        seedWeeklyPpt();
+        for (const a of apps.filter(a=>cabinet.matches(a,tb.value()))) {
           const row=document.createElement('div'); row.className='dx-cab-row';
           row.append(renderTile(a));
           if(cabinet.siteButton)row.append(cabinet.siteButton(a,async list=>{try{await persist(cabinet.setSites(apps,a.id,list));}catch(err){alert(errorText(err));throw err;}}));
@@ -1370,6 +1387,9 @@
           const merged = saved.filter(item => !inArea(item)).concat(
             original ? next : next.map(item => ({ ...item, area }))
           );
+          if (!merged.some(isWeeklyPpt) && (saved.some(weeklyPptRemoved) || apps.some(isWeeklyPpt))) {
+            merged.push({id:weeklyPpt.id,removed:true});
+          }
           if (merged.length > MAX_APPS) throw new Error('所有區域合計最多 ' + MAX_APPS + ' 個 App。');
           tx.set(ref, {
             items: merged,
@@ -1378,8 +1398,8 @@
           }, { merge:true });
           return merged;
         });
-        apps = items.filter(inArea);
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify(items)); } catch (_) {}
+        apps = items.filter(validItem).filter(inArea);
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(apps)); } catch (_) {}
         render();
       }
       function errorText(err) {
@@ -1588,6 +1608,7 @@
       checkEmbeds();
       window.addEventListener('clc-admin-changed', render);
       window.addEventListener('clc-admin-changed', seedArcadeApps);
+      window.addEventListener('clc-admin-changed', seedWeeklyPpt);
       // App list refresh after the existing auth gate; keep the rendered desktop interactive.
       const finish = () => {};
       try {
@@ -1595,9 +1616,11 @@
           finish?.();
           const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : DEFAULT_APPS;
           arcadeSeedState=Array.isArray(snap.data()?.arcadeSeeded)?snap.data().arcadeSeeded:[];
+          weeklyPptSnapshot = items;
           const valid = items.filter(validItem);
           apps = valid.filter(inArea);
           seedArcadeApps();
+          seedWeeklyPpt();
           try { localStorage.setItem(CACHE_KEY, JSON.stringify(valid)); } catch (_) {}
           render();
           checkEmbeds();
