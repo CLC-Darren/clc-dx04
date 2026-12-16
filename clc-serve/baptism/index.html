@@ -1046,7 +1046,7 @@
     <div class="header-inner">
       <div class="top-bar-row">
         <div class="title-row">
-          <div class="eyebrow">11 月 14 日（六）</div>
+          <div class="eyebrow">12 月 27 日（日）</div>
           <h1>CLC受洗禮拜服事說明</h1>
         </div>
         <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="切換深色或淺色模式">
@@ -1076,11 +1076,16 @@
   </header>
 
   <main>
+    <p id="eventStatus" role="status">正在讀取 12 月 27 日場次資料…</p>
+    <details id="eventProgram" hidden>
+      <summary>聚會程序</summary>
+      <dl id="programRows"></dl>
+    </details>
     <!-- Clean Search Box Only -->
     <div class="quick-bar">
       <div class="search-box">
         <span class="search-icon">🔍</span>
-        <input type="search" id="searchInput" placeholder="搜尋姓名或位置（如：楊艾倫、招待A、位置 1）" oninput="handleSearch(this.value)" />
+        <input type="search" id="searchInput" placeholder="搜尋姓名或位置（如：招待A、位置 1）" oninput="handleSearch(this.value)" />
       </div>
     </div>
 
@@ -1156,14 +1161,14 @@
 
         <div class="map-selector" id="communion-map-filter">
           <button class="map-chip active" onclick="highlightCommunionRoute('all', this)">全部</button>
-          <button class="map-chip" onclick="highlightCommunionRoute('1', this)">1 鄭裕霖</button>
-          <button class="map-chip" onclick="highlightCommunionRoute('2', this)">2 劉唐憲</button>
-          <button class="map-chip" onclick="highlightCommunionRoute('3', this)">3 邵基明</button>
-          <button class="map-chip" onclick="highlightCommunionRoute('4', this)">4 蕭來峯</button>
-          <button class="map-chip" onclick="highlightCommunionRoute('5', this)">5 李華薇</button>
-          <button class="map-chip" onclick="highlightCommunionRoute('6', this)">6 楊艾倫</button>
-          <button class="map-chip" onclick="highlightCommunionRoute('7', this)">7 葉彥卿</button>
-          <button class="map-chip" onclick="highlightCommunionRoute('8', this)">8 廖語喬</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('1', this)">1</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('2', this)">2</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('3', this)">3</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('4', this)">4</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('5', this)">5</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('6', this)">6</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('7', this)">7</button>
+          <button class="map-chip" onclick="highlightCommunionRoute('8', this)">8</button>
         </div>
 
         <div class="svg-frame" id="main-communion-svg-container"></div>
@@ -1259,7 +1264,7 @@
   <div class="roll-toast" id="rollToast"></div>
 
   <footer>
-    11 月 14 日（六）CLC受洗禮拜服事說明
+    12 月 27 日（日）CLC受洗禮拜服事說明
   </footer>
 
   <!-- ==================== WORKER DETAIL POP-UP MODAL ==================== -->
@@ -1285,7 +1290,7 @@
     const communionWorkers = [
       {
         id: "c1", num: "1",
-        position: "位置 1", name: "鄭裕霖",
+        position: "位置 1", name: "",
         group: "聖餐服事 · 藍色右側組（確認位）",
         pillClass: "blue",
         summary: "開門等牧師手勢；右側走道與 D 區（30位）發放",
@@ -1298,7 +1303,7 @@
       },
       {
         id: "c2", num: "2",
-        position: "位置 2", name: "劉唐憲",
+        position: "位置 2", name: "",
         group: "聖餐服事 · 藍色右側組（推聖餐桌）",
         pillClass: "blue",
         summary: "推聖餐桌出去，見證分享時推回講員休息室",
@@ -1311,7 +1316,7 @@
       },
       {
         id: "c3", num: "3",
-        position: "位置 3", name: "邵基明",
+        position: "位置 3", name: "",
         group: "聖餐服事 · 藍色右側組（推聖餐桌）",
         pillClass: "blue",
         summary: "推聖餐桌出去，見證分享時推回講員休息室",
@@ -1324,7 +1329,7 @@
       },
       {
         id: "c4", num: "4",
-        position: "位置 4", name: "蕭來峯",
+        position: "位置 4", name: "",
         group: "聖餐服事 · 中央禱告位",
         pillClass: "olive",
         summary: "負責聖餐餅杯禱告；講員休息室前斜排、A區(71位)、B區(28位)",
@@ -1336,7 +1341,7 @@
       },
       {
         id: "c5", num: "5",
-        position: "位置 5", name: "李華薇",
+        position: "位置 5", name: "",
         group: "聖餐服事 · 紅色左側組",
         pillClass: "red",
         summary: "台前 5 號位；中段走道與 E 區（25位）發放",
@@ -1349,7 +1354,7 @@
       },
       {
         id: "c6", num: "6",
-        position: "位置 6", name: "楊艾倫",
+        position: "位置 6", name: "",
         group: "聖餐服事 · 紅色左側組",
         pillClass: "red",
         summary: "台前 6 號位；後方 F 區右側（115位）發放",
@@ -1361,7 +1366,7 @@
       },
       {
         id: "c7", num: "7",
-        position: "位置 7", name: "葉彥卿",
+        position: "位置 7", name: "",
         group: "聖餐服事 · 紅色左側組",
         pillClass: "red",
         summary: "協助聖餐預備，結束收聖餐；後方 F 區左側（84位）發放",
@@ -1374,7 +1379,7 @@
       },
       {
         id: "c8", num: "8",
-        position: "位置 8", name: "廖語喬",
+        position: "位置 8", name: "",
         group: "聖餐服事 · 紅色左側組（關門位）",
         pillClass: "red",
         summary: "協助聖餐預備，聖餐桌推出去後關門，結束收聖餐",
@@ -1391,7 +1396,7 @@
     const receptionWorkers = [
       {
         id: "ra", category: "sister", code: "女1",
-        position: "招待A（女1）", name: "楊艾倫",
+        position: "招待A（女1）", name: "",
         group: "受洗招待服事 · 姊妹招待組",
         pillClass: "pink",
         summary: "1. 負責報到 ｜ 2. 講台收口罩、扶姊妹下受洗池、拿拖鞋/眼鏡",
@@ -1400,7 +1405,7 @@
       },
       {
         id: "rb", category: "sister", code: "女2",
-        position: "招待B（女2）", name: "陳綺瑩",
+        position: "招待B（女2）", name: "",
         group: "受洗招待服事 · 姊妹招待組",
         pillClass: "pink",
         summary: "1. 中央側門引導報到 ｜ 2. 主會堂前側門引導家屬或組員拿衣物",
@@ -1409,7 +1414,7 @@
       },
       {
         id: "rc", category: "sister", code: "女3",
-        position: "招待C（女3）", name: "李華薇",
+        position: "招待C（女3）", name: "",
         group: "受洗招待服事 · 姊妹招待組",
         pillClass: "pink",
         summary: "1. AB區中間走道引導入座 ｜ 2. 發毛巾、扶姊妹從受洗池起來",
@@ -1418,7 +1423,7 @@
       },
       {
         id: "rd", category: "sister", code: "女4",
-        position: "招待D（女4）", name: "陳盈惠",
+        position: "招待D（女4）", name: "",
         group: "受洗招待服事 · 姊妹招待組",
         pillClass: "pink",
         summary: "1. BC區中間走道引導入座 ｜ 2. 講員休息室外到女廁走廊引導",
@@ -1427,7 +1432,7 @@
       },
       {
         id: "r1", category: "brother", code: "男1",
-        position: "招待1（男1）", name: "邵基明",
+        position: "招待1（男1）", name: "",
         group: "受洗招待服事 · 弟兄招待組",
         pillClass: "blue",
         summary: "1. 協助場地預備 ｜ 2. 講台收口罩、扶弟兄下受洗池、拿拖鞋/眼鏡",
@@ -1436,7 +1441,7 @@
       },
       {
         id: "r2", category: "brother", code: "男2",
-        position: "招待2（男2）", name: "林政哲",
+        position: "招待2（男2）", name: "",
         group: "受洗招待服事 · 弟兄招待組",
         pillClass: "blue",
         summary: "1. 協助場地預備 ｜ 2. 小組長辦公室前引導弟兄、收毛巾/吹風機/拖鞋",
@@ -1445,7 +1450,7 @@
       },
       {
         id: "r3", category: "brother", code: "男3",
-        position: "招待3（男3）", name: "陳永福",
+        position: "招待3（男3）", name: "",
         group: "受洗招待服事 · 弟兄招待組",
         pillClass: "blue",
         summary: "1. 協助場地預備 ｜ 2. 拖地_講台1：好神拖（舞台靠左側拖地）",
@@ -1454,7 +1459,7 @@
       },
       {
         id: "r4", category: "brother", code: "男4",
-        position: "招待4（男4）", name: "鄭治國",
+        position: "招待4（男4）", name: "",
         group: "受洗招待服事 · 弟兄招待組",
         pillClass: "blue",
         summary: "1. 協助場地預備 ｜ 2. 拖地_講台2：吸水海綿拖（鋼琴後方拖地）",
@@ -1463,7 +1468,7 @@
       },
       {
         id: "r5", category: "brother", code: "男5",
-        position: "招待5（男5）", name: "蕭來峯",
+        position: "招待5（男5）", name: "",
         group: "受洗招待服事 · 弟兄招待組",
         pillClass: "blue",
         summary: "1. 搬聖經至講員室前方 ｜ 2. 協助洗禮、發毛巾、扶弟兄從受洗池起來",
@@ -1472,7 +1477,7 @@
       },
       {
         id: "r6", category: "brother", code: "男6",
-        position: "招待6（男6）", name: "黃明村",
+        position: "招待6（男6）", name: "",
         group: "受洗招待服事 · 弟兄招待組",
         pillClass: "blue",
         summary: "1. 搬聖經至講員室前方 ｜ 2. 拖地_走廊1：舞台門口到講員室門外",
@@ -1481,7 +1486,7 @@
       },
       {
         id: "r7", category: "brother", code: "男7",
-        position: "招待7（男7）", name: "張孝忠",
+        position: "招待7（男7）", name: "",
         group: "受洗招待服事 · 弟兄招待組",
         pillClass: "blue",
         summary: "1. 搬聖經至講員室前方 ｜ 2. 拖地_走廊2：講員室門口到小組長辦公室",
@@ -1490,7 +1495,7 @@
       },
       {
         id: "r8", category: "brother", code: "男8",
-        position: "招待8（男8）", name: "黃哲勳",
+        position: "招待8（男8）", name: "",
         group: "受洗招待服事 · 弟兄招待組",
         pillClass: "blue",
         summary: "1. 搬聖經至講員室前方 ｜ 2. 拖地_走廊3：講員室門口到女廁",
@@ -1503,6 +1508,7 @@
     // 2. HOTLINK & CROSS-ROLE HELPERS
     // =========================================================================
     function findDualRole(workerName, currentType) {
+      if (!workerName) return null;
       if (currentType === "reception") {
         const match = communionWorkers.find(w => w.name === workerName);
         return match ? { worker: match, type: "communion" } : null;
@@ -2225,34 +2231,9 @@
     // =========================================================================
     // 7. 受洗名單
     // =========================================================================
-    const baptismGroups = [
-      { title: "1. 點水禮 4 位", pastor: "振華牧師", people: [
-        ["1", "張麗珠", "姊妹", "11/12 修改"], ["2", "吳烟村", "弟兄", "11/12 新增"],
-        ["3", "徐毓萱", "姊妹", ""], ["22", "徐向邑", "弟兄", "由 3-4 移至此"] ] },
-      { title: "2. 兒主牧區 13 位", pastor: "季瑜牧師", people: [
-        ["4", "洪宣", "姊妹"], ["5", "闞睿妍", "姊妹"], ["6", "林千甯", "姊妹"], ["7", "鄒忻圓", "姊妹"],
-        ["8", "陳宣穎", "姊妹"], ["9", "呂亮瑩", "姊妹"], ["10", "吳以柔", "姊妹"], ["11", "張恩綦", "弟兄"],
-        ["12", "陳錫恩", "弟兄"], ["13", "李陳天語", "弟兄"], ["14", "莊騏華", "弟兄"], ["15", "吳以樂", "弟兄"],
-        ["16", "潘辰洋", "弟兄"] ] },
-      { title: "3-1. 學青國中牧區 1 位", pastor: "彥蒲傳道", people: [["17", "楊千嬅", "姊妹"]] },
-      { title: "3-2. 學青高中牧區 2 位", pastor: "羅華牧師", people: [["18", "吳家誠", "弟兄"], ["19", "蘇家祥", "弟兄"]] },
-      { title: "3-3. 學青大專牧區 1 位", pastor: "冠綸長老", people: [["20", "侯冠銘", "弟兄"]] },
-      { title: "3-4. 小社青牧區 2 位", pastor: "湘文牧師", people: [["21", "黃隸", "弟兄"], ["23", "魏知儀", "姊妹"]] },
-      { title: "4-1. 社青牧區 1 位", pastor: "名君牧師", people: [["24", "林家帆", "姊妹"]] },
-      { title: "4-2. 社青牧區 1 位", pastor: "欣芳區牧", people: [["25", "鄭惠中", "姊妹"]] },
-      { title: "4-3. 社青牧區 1 位", pastor: "栗育仁牧師", people: [["26", "徐子晉", "弟兄"]] },
-      { title: "5-1. 家庭姊妹牧區 1 位", pastor: "Sophie 區長", people: [["27", "談玉鈴", "姊妹"]] },
-      { title: "5-2. 家庭姊妹牧區 5 位", pastor: "雁鴻區牧", people: [
-        ["28", "謝美芬", "姊妹"], ["29", "許安安", "姊妹"], ["30", "郭湘筠", "姊妹"], ["31", "陳宛伶", "姊妹"], ["32", "許榴容", "姊妹"] ] },
-      { title: "5-3. 家庭姊妹牧區 1 位", pastor: "玉燕區長", people: [["33", "黃嘉慧", "姊妹"]] },
-      { title: "5-4. 家庭姊妹牧區 1 位", pastor: "德蘭區長", people: [["34", "林玉芳", "姊妹"]] },
-      { title: "5-5. 家庭姊妹牧區 1 位", pastor: "尹遴區長", people: [["35", "武芸慧", "姊妹", "11/13 新增"]] },
-      { title: "6-1. 家庭弟兄牧區 2 位", pastor: "瑞賢傳道", people: [["36", "鍾昇達", "弟兄"], ["37", "辜健維", "弟兄"]] },
-      { title: "6-2. 家庭弟兄牧區 1 位", pastor: "智康區長", people: [["38", "陳綏揚", "弟兄"]] },
-      { title: "6-3. 家庭弟兄牧區 2 位", pastor: "永健牧師", people: [["39", "林尚儒", "弟兄"], ["40", "伍仁傑", "弟兄"]] }
-    ];
+    let baptismGroups = [];
 
-    const REP_KEY = "clc-baptism-reps-2026-11-14";
+    const REP_KEY = "clc-baptism-reps-2026-12-27";
     let baptismReps = [];
     try { baptismReps = JSON.parse(localStorage.getItem(REP_KEY)) || []; } catch (e) {}
 
@@ -2270,7 +2251,7 @@
 
     function bapRowHtml(num, name, gender, note, extra, searchText) {
       const isRep = baptismReps.includes(name);
-      const district = baptismDistricts[name] || "牧區小組：待補";
+      const district = baptismDistricts[name] || "";
       return `
         <div class="bap-row ${isRep ? "is-rep" : ""}" data-search="${num} ${name} ${gender} ${baptismDistricts[name] || ""} ${searchText}">
           <span class="bap-num">${num}</span>
@@ -2279,8 +2260,8 @@
             <span class="bap-district">${district}${note ? ` · ${note}` : ""}</span>
           </span>
           ${extra}
-          <span class="pos-pill ${gender === "姊妹" ? "pink" : "blue"}">${gender}</span>
-          <button type="button" class="bap-rep-btn" onclick="toggleBaptismRep('${name}')">${isRep ? "★ 代表" : "選代表"}</button>
+          ${gender ? `<span class="pos-pill ${gender === "姊妹" ? "pink" : "blue"}">${gender}</span>` : ""}
+          <button type="button" class="bap-rep-btn" onclick="toggleBaptismRep(this.closest('.bap-row').querySelector('.bap-name').textContent)">${isRep ? "★ 代表" : "選代表"}</button>
         </div>`;
     }
 
@@ -2297,7 +2278,7 @@
         </div>` : "";
       document.getElementById("baptism-list").innerHTML = repHtml + baptismGroups.map(g => `
         <div class="bap-group">
-          <h3 class="bap-group-title">${g.title} <span>· 請${g.pastor}施洗</span></h3>
+          <h3 class="bap-group-title">${g.title} ${g.pastor ? `<span>· 請${g.pastor}施洗</span>` : ""}</h3>
           <div class="bap-rows">
             ${g.people.map(([num, name, gender, note]) =>
               bapRowHtml(num, name, gender, note, "", `${g.title} ${g.pastor}`)).join("")}
@@ -2308,7 +2289,7 @@
     // =========================================================================
     // 6. ROLL CALL (點名) — 依姓名記錄，同一人兼任兩組時自動同步
     // =========================================================================
-    const ROLL_KEY = "clc-baptism-rollcall-2026-11-14";
+    const ROLL_KEY = "clc-baptism-rollcall-2026-12-27";
     let rollState = {};
 
     function loadRollState() {
@@ -2326,7 +2307,7 @@
     function getAllRollNames() {
       const names = [];
       [...receptionWorkers, ...communionWorkers].forEach(w => {
-        if (!names.includes(w.name)) names.push(w.name);
+        if (w.name && !names.includes(w.name)) names.push(w.name);
       });
       return names;
     }
@@ -2366,10 +2347,10 @@
       const sister = document.getElementById("roll-sister");
       const brother = document.getElementById("roll-brother");
       const communion = document.getElementById("roll-communion");
-      receptionWorkers.forEach(w => {
+      receptionWorkers.filter(w => w.name).forEach(w => {
         (w.category === "sister" ? sister : brother).appendChild(createRollRow(w));
       });
-      communionWorkers.forEach(w => communion.appendChild(createRollRow(w)));
+      communionWorkers.filter(w => w.name).forEach(w => communion.appendChild(createRollRow(w)));
       updateRollUI();
     }
 
@@ -2584,11 +2565,61 @@
       if (e.key === "Escape") closeModal();
     });
 
+    async function loadEvent() {
+      const status = document.getElementById("eventStatus");
+      const endpoint = "https://firestore.googleapis.com/v1/projects/clc-dx04/databases/(default)/documents/baptism_events/2026-12-27";
+      try {
+        const response = await fetch(endpoint, { cache: "no-store" });
+        if (!response.ok) throw new Error("Firestore returned " + response.status);
+        const { fields } = await response.json();
+        const readList = field => (fields[field]?.arrayValue?.values || []).map(value => {
+          const label = value.stringValue;
+          if (typeof label !== "string" || /[<>&"\\]/.test(label)) throw new Error("Invalid event field " + field);
+          return label;
+        });
+        const communion = readList("communion");
+        const reception = readList("reception");
+        const program = readList("program");
+        const names = readList("names");
+        const labels = ["程序報到", "司會", "敬拜", "讀經", "禱告", "勉勵", "受洗典禮", "領聖餐", "見證分享", "禮物拍照"];
+        if (communion.length !== communionWorkers.length || reception.length !== receptionWorkers.length ||
+            program.length !== labels.length || !names.length || names.some(name => !name.trim())) {
+          throw new Error("Incomplete baptism event");
+        }
+        communionWorkers.forEach((worker, index) => { worker.name = communion[index]; });
+        receptionWorkers.forEach((worker, index) => { worker.name = reception[index]; });
+        communionWorkers.forEach(worker => {
+          const chip = document.querySelector(`button[onclick^="highlightCommunionRoute('${worker.num}',"]`);
+          if (chip) chip.textContent = [worker.num, worker.name].filter(Boolean).join(" ");
+        });
+        baptismGroups = [{
+          title: `受洗名單（${names.length} 位）`,
+          pastor: "",
+          people: names.map((name, index) => [String(index + 1), name, "", ""])
+        }];
+        const programRows = document.getElementById("programRows");
+        labels.forEach((label, index) => {
+          const title = document.createElement("dt");
+          title.textContent = label;
+          const value = document.createElement("dd");
+          value.textContent = program[index];
+          programRows.append(title, value);
+        });
+        renderAll();
+        loadRollState();
+        renderRollCall();
+        renderBaptismList();
+        document.getElementById("eventProgram").hidden = false;
+        status.hidden = true;
+        handleSearch(document.getElementById("searchInput").value);
+      } catch (error) {
+        console.error("Could not load baptism event", error);
+        status.textContent = "暫時無法讀取 12 月 27 日場次資料，請稍後重新整理。";
+      }
+    }
+
     initTheme();
-    renderAll();
-    loadRollState();
-    renderRollCall();
-    renderBaptismList();
+    loadEvent();
   </script>
 </body>
 </html>
