@@ -187,7 +187,7 @@
     function syncClr() {}
     function showFind(v) {
       $('.mp-inw').hidden = !v; $('[data-a="find"]').setAttribute('aria-pressed', v);
-      if (v) input.focus(); else { input.value = ''; ytRes = []; sug = []; say(''); render(); }
+      if (v) input.focus(); else { searchEpoch++; clearTimeout(sugT); input.value = ''; ytRes = []; sug = []; say(''); render(); }
     }
 
     function items() { return L.current().items; }
@@ -321,13 +321,16 @@
           } } });
       });
     }
-    var lastQ = '';
+    var lastQ = '', searchEpoch = 0;
     function ytSearch(q) {
       lastQ = q;
+      var epoch = ++searchEpoch;
       say('搜尋中…');
       o.searchYouTube(q).then(function (list) {
+        if (epoch !== searchEpoch || input.value.trim() !== q) return;
         say(list.length ? '' : 'YouTube 找不到'); ytRes = list; render();
       }).catch(function (e) {
+        if (epoch !== searchEpoch || input.value.trim() !== q) return;
         var m = String(e && e.message || '');
         say(m === '429' ? '今天的搜尋次數用完了，請改貼網址' : m === '503' ? '搜尋還沒設定好（金鑰），請改貼網址' : m === '403' ? '這個網址不能用搜尋' : '搜尋暫時不能用（' + (m || '連線失敗') + '），請改貼網址');
       });
@@ -359,7 +362,7 @@
         if (cl.shared && o.canDeleteList && !o.canDeleteList(cl)) return say('共用清單只有建立的人或 Superuser 可以刪除');
         return ask('刪除「' + cl.name + '」？', null, cl.shared ? { note: SH + '刪掉後大家都看不到了。' } : null).then(function (ok) { if (ok) { L.removeList(cl.id); idx = -1; cue(0, false); render(); } });
       }
-      if (a === 'add' && li) { L.addVideo(li.dataset.yt, li.dataset.title, lastQ).then(function (it) { added(it); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
+      if (a === 'add' && li) { var epoch = searchEpoch; L.addVideo(li.dataset.yt, li.dataset.title, lastQ).then(function (it) { if (it && epoch === searchEpoch) showFind(false); added(it); if (idx < 0) cue(0, false); nowInfo(); render(); }); return; }
       if (a === 'grip') return;
       if (li && li.dataset.q != null) { input.value = li.dataset.q; sug = []; return ytSearch(li.dataset.q); }
       if (a === 'lyr') return showLyrics(true);
@@ -399,7 +402,7 @@
       }
     }, true);
     input.addEventListener('input', function () {
-      ytRes = []; sug = []; say(''); render(); syncClr(); clearTimeout(sugT);
+      searchEpoch++; ytRes = []; sug = []; say(''); render(); syncClr(); clearTimeout(sugT);
       var q = input.value.trim(); if (!o.suggest || !q || L.parseUrl(q).videoId || L.parseUrl(q).listId) return;
       sugT = setTimeout(function () {
         o.suggest(q).then(function (l) { if (input.value.trim() === q && !ytRes.length) { sug = (l || []).slice(0, 6); render(); } }).catch(function () {});
