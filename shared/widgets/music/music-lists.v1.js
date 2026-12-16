@@ -42,6 +42,7 @@
     function save() {
       if (!loaded || disposed) return Promise.reject(new Error('清單尚未完成讀取'));
       var snapshot = JSON.parse(JSON.stringify(data)), rev = ++revision;
+      if (store && store.stage) { try { store.stage(snapshot); } catch (e) { console.warn('[音樂] 暫存失敗', e); } }
       report('saving');
       var job = queue.then(function () { if (disposed) throw new Error('帳號已切換'); return store && store.save ? store.save(snapshot) : undefined; });
       queue = job.catch(function () {});
@@ -69,7 +70,9 @@
         if (d != null && !Array.isArray(d.lists)) throw new Error('清單格式無效');
         data = d ? { lists: d.lists, current: d.current || '' } : { lists: [], current: '' };
         if (oldCurrent && find(oldCurrent)) data.current = oldCurrent;
-        loaded = true; ensure(); emit('remote'); report('saved');
+        loaded = true; ensure(); emit('remote');
+        if (d && d.pending === true) { revision++; report('save-error', new Error('有尚未同步的清單變更，請重試')); }
+        else report('saved');
         if (!unsubscribe && store && store.subscribe) unsubscribe = store.subscribe(function () { api.refresh().catch(function () {}); });
         return data;
       }).catch(function (e) { if (!disposed) report('load-error', e); throw e; }).finally(function () { refreshing = null; if (refreshPending && loaded && revision === acknowledged && !disposed) api.refresh().catch(function () {}); });
