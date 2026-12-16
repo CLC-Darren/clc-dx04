@@ -390,6 +390,17 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Baptism schedules expose only the fields shown on the public event page.
+    match /baptism_events/{eventId} {
+      allow get: if eventId == '2026-12-27';
+      allow create, update: if eventId == '2026-12-27' && isAdmin()
+        && request.resource.data.keys().hasOnly(['program', 'communion', 'reception', 'names'])
+        && request.resource.data.program is list && request.resource.data.program.size() == 10
+        && request.resource.data.communion is list && request.resource.data.communion.size() == 8
+        && request.resource.data.reception is list && request.resource.data.reception.size() == 12
+        && request.resource.data.names is list && request.resource.data.names.size() > 0;
+    }
+
     // 其他集合一律關閉，之後有新功能再個別開放。
     match /{document=**} {
       allow read, write: if false;
