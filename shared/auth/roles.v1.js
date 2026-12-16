@@ -26,7 +26,7 @@
   function level(u) {
     var e = email(u);
     if (!e) return 'public';
-    if (SUPERUSERS.indexOf(e) >= 0 || (root.CLC_SITE_KEY === 'dx04' && e === 'henrylin710404@gmail.com')) return 'superuser';
+    if (SUPERUSERS.indexOf(e) >= 0 || (['dx04', 'hymn'].indexOf(root.CLC_SITE_KEY) >= 0 && e === 'henrylin710404@gmail.com')) return 'superuser';
     if (!u || u.active !== true) return 'public';      // 沒在名單或未啟用＝訪客
     var role = u.role === 'viewer' ? 'member' : u.role; // 舊 viewer 視同會員
     if (role === 'admin') return 'admin';

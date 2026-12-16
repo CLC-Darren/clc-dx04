@@ -52,6 +52,10 @@ window.ADMIN_WHITELIST = [
   "darren710404@gmail.com",
   "darren.lin@twclc.org"
 ];
+// Hymn shares YA Firebase, but this additional Owner identity is Hymn-scoped only.
+const clcHymnOwnerEmail = 'henrylin710404@gmail.com';
+const clcHymnScopedOwner = email => window.CLC_HEADER_SITE === 'hymn' && String(email || '').toLowerCase().trim() === clcHymnOwnerEmail;
+if (window.CLC_HEADER_SITE === 'hymn') window.ADMIN_WHITELIST.push(clcHymnOwnerEmail);
 
 // ---------- 檢視模式：以未登入使用者身份檢視（DX04、YA、SR 共用同一個記號，同一個分頁內切站仍維持） ----------
 // 只改畫面：登入狀態保留，但各頁一律當作未登入顯示；點右上角 🔐 或畫面下方的提示即可結束。
@@ -436,7 +440,7 @@ function clcShowPending() {
   if (dot) dot.classList.toggle('hidden', !!n || !window.canViewAdmin);
 }
 function clcWatchPending() {
-  const want = !!(window.isAdmin && window.db && !window.clcGuestView);
+  const want = !!(window.isAdmin && window.db && !window.clcGuestView && !clcHymnScopedOwner(window.currentAdminEmail));
   if (!want) { if (clcPendingUnsub) { clcPendingUnsub(); clcPendingUnsub = null; } clcPendingCount = 0; clcShowPending(); return; }
   if (!clcPendingUnsub) {
     clcPendingUnsub = window.db.collection('access_requests').where('status', '==', 'pending').onSnapshot(s => {
@@ -469,7 +473,7 @@ window.clcGetAdminRole = async function(user) {
 window.clcSiteUser = null;
 const clcGateReady = new Promise(done => {
   let n = 0;
-  ['roles.v1.js?v=2', 'app-gate.v1.js?v=1'].forEach((f, i, all) => {
+  ['roles.v1.js?v=3', 'app-gate.v1.js?v=1'].forEach((f, i, all) => {
     const s = document.createElement('script'); s.async = false; s.src = 'https://clc-dx04.pages.dev/shared/auth/' + f;
     s.onload = s.onerror = () => { if (++n === all.length) done(); };
     document.head.appendChild(s);
@@ -513,7 +517,7 @@ if (window.auth) window.auth.onAuthStateChanged(user => {
   };
   let nameChecked = false;
   if (window.ADMIN_WHITELIST.includes(email)) {
-    void fillGoogleName();
+    if (!clcHymnScopedOwner(email)) void fillGoogleName();
     clcSetSiteUser({ email });
     applyAdminState(true, email);
     return;

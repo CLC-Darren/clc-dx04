@@ -51,3 +51,24 @@ test('標題列顏色：App 視窗標題列＝Header 底色（#090A0F），不�
   }
   for (const f of ['index.html', 'open.html']) assert.match(read(f), /name="theme-color" content="#090A0F"/, f);
 });
+
+// Scope regression: the actual shared Header whitelist and CLCRoles agree only for DX/Hymn.
+const vm = require('node:vm');
+const authScopeHeader = fs.readFileSync(path.join(__dirname, '../../shared/header/site-header.v1.js'), 'utf8');
+const authScopeRoles = fs.readFileSync(path.join(__dirname, '../../shared/auth/roles.v1.js'), 'utf8');
+test('Henry Superuser is Hymn scoped, without expanding YA/SR', () => {
+  const email = 'henrylin710404@gmail.com';
+  const init = authScopeHeader.slice(authScopeHeader.indexOf('window.ADMIN_WHITELIST = ['), authScopeHeader.indexOf('// ---------- 檢視模式'));
+  for (const site of ['hymn', 'ya', 'sr', 'dx04']) {
+    const window = {CLC_HEADER_SITE: site, CLC_SITE_KEY: site};
+    vm.runInNewContext(init, {window});
+    vm.runInNewContext(authScopeRoles, {window});
+    assert.equal(window.ADMIN_WHITELIST.includes(email), site === 'hymn', site);
+    assert.equal(window.CLCRoles.level({email}), ['hymn', 'dx04'].includes(site) ? 'superuser' : 'public', site);
+    for (const owner of ['darren710404@gmail.com', 'darren.lin@twclc.org']) {
+      assert.ok(window.ADMIN_WHITELIST.includes(owner));
+      assert.equal(window.CLCRoles.level({email:owner}), 'superuser');
+    }
+    assert.equal(window.CLCRoles.level({email:'visitor@example.invalid'}), 'public');
+  }
+});
