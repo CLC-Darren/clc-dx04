@@ -1546,10 +1546,11 @@
         }
       });
 
-      // One-time arcade cabinet publication; only the authorized administrator can write.
+      // One-time default cabinet publication; only the authorized administrator can write.
       const ARCADE_APPS = [
         {id:'pac-man',name:'Pac-Man 小精靈',url:'/lf/games/pac-man/',icon:'/lf/games/pac-man/icon.svg',homeVisible:false,embeddable:true},
-        {id:'brick-breaker',name:'Brick Breaker 打磚塊',url:'/lf/games/brick-breaker/',icon:'/lf/games/brick-breaker/icon.svg',homeVisible:false,embeddable:true}
+        {id:'brick-breaker',name:'Brick Breaker 打磚塊',url:'/lf/games/brick-breaker/',icon:'/lf/games/brick-breaker/icon.svg',homeVisible:false,embeddable:true},
+        {id:'sr-hymn-extract',name:'敬拜 PPT 節錄',url:'https://clc-sr-portal.pages.dev/temp/hymn-extract/',icon:'/shared/icons/hymns.svg',homeVisible:false,openMode:'external'}
       ];
       let arcadeSeedBusy=false, arcadeSeedState=null;
       const arcadeKey = url => String(url || '').replace(/^https?:\/\/[^/]+/i,'').replace(/^\/lf\//,'/').replace(/\/?(?:index\.html)?(?:[?#].*)?$/,'/');
