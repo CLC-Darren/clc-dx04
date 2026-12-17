@@ -467,7 +467,7 @@ async function handleTranscribe(request, env) {
   return json({ ok: true, text: r.text.replace(/[\r\n]+/g, ' ').trim(), model: r.model });
 }
 
-/* Gemini 聽錄音：主力模型遇尖峰滿載時自動切換備援模型重試。/api/transcribe 和 /api/dump 共用。
+/* Gemini 聽錄音：主力模型遇尖峰滿載時自動切換備援模型重試。/api/transcribe 使用。
    3.8 Flash-Lite 沒有一般版（只有 TTS 版），備援改用 3.5 Flash-Lite 與 2.5 Flash。
    → { ok, text, model } 或 { ok:false, error } */
 async function geminiAudio(apiKey, audioBase64, mime, prompt, opt = {}) {
@@ -566,168 +566,11 @@ async function handleYtSearch(request, env, ctx) {
   return json({ items });
 }
 
-/* ---------- /api/dump：Brain Dump 收件匣（小助理鈕 🎙️，共用 shared/widgets/dump） ----------
-   POST { idToken, text, tag, audio(base64), mimeType }（只帶 idToken＋probe:true＝問有沒有權限）：只限 LF 登入、email 在變數 DUMP_EMAILS（逗號分隔）裡的人。
-   錄音存 R2（繫結 DUMP_BUCKET，原音為準），Gemini 轉文字＋分類，寫一行進 ideas-incubator 的 INBOX.md「待整理」（密碼變數 GH_INBOX_TOKEN）。
-   和 Pinky 語音助理共用同一個收件匣。
-   GET /api/dump/audio/<key>：播放錄音（key 是隨機長字串，只出現在私人 repo 的收件匣）。 */
-const DUMP_ORIGINS = ['https://clc-dx04.pages.dev', 'https://linfamily.pages.dev'];
-const DUMP_FB = 'linfamily-31cb6';
-const DUMP_REPO = 'DX04L/ideas-incubator', DUMP_FILE = 'INBOX.md';
-const DUMP_MONTH_MAX = 300;
-const DUMP_TAGS = { devotion: '靈修', idea: '想法／待辦' };
-const DUMP_PROMPT = [
-  '你是我的語音筆記轉寫助手。請聽這段錄音，只輸出 JSON：{"title":"","tag":"","text":"","todos":[]}',
-  'text：逐字稿，台灣繁體中文，去掉「嗯、啊、那個」等贅字；我中途改口時只保留改過的內容；不要摘要，也不要刪掉想法。',
-  'tag：只能是 "devotion"（讀經、禱告、講道、信仰感想）、"idea"（專案、網站、生活點子、待辦）或 ""（不確定）。',
-  'title：15 字以內的一行標題。todos：明確的待辦，每項一句；沒有就空陣列。聽不到內容就全部留空。'
-].join('\n');
+// Base64 helpers, used by /api/site-card. (The old /api/dump Brain Dump path was retired 2026-12-18; Brain Dump now runs only on LinFamily → personal Worker → DX04L/core-AI INBOX.)
 const dumpB64 = {
   bytes: s => Uint8Array.from(atob(s.replace(/\s/g, '')), c => c.charCodeAt(0)),
   enc: s => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(b); }
 };
-
-let dumpKeys = null; // Google 公鑰快取（驗 Firebase 登入）
-// → { email } 或 { why }：沒設名單 no-list／token 壞掉 bad-token／過期或不是 LF 的 token wrong-token／不在名單 not-listed
-async function dumpVerify(idToken, allow) {
-  const [h, p, sig] = String(idToken || '').split('.');
-  if (!allow.length) return { why: 'no-list' };
-  if (!sig) return { why: 'bad-token' };
-  const url64 = s => dumpB64.bytes(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
-  let head, claims;
-  try { head = JSON.parse(new TextDecoder().decode(url64(h))); claims = JSON.parse(new TextDecoder().decode(url64(p))); } catch (_) { return { why: 'bad-token' }; }
-  const now = Date.now() / 1000;
-  if (head.alg !== 'RS256' || claims.aud !== DUMP_FB || claims.iss !== 'https://securetoken.google.com/' + DUMP_FB || !(claims.exp > now) || !(claims.iat < now + 300)) return { why: 'wrong-token' };
-  if (!dumpKeys || dumpKeys.exp < Date.now()) {
-    const r = await fetch('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com');
-    dumpKeys = { keys: (await r.json()).keys || [], exp: Date.now() + 3600000 };
-  }
-  const jwk = dumpKeys.keys.find(k => k.kid === head.kid);
-  if (!jwk) return { why: 'wrong-token' };
-  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, url64(sig), new TextEncoder().encode(h + '.' + p));
-  const email = String(claims.email || '').toLowerCase();
-  if (!ok) return { why: 'bad-token' };
-  return claims.email_verified && allow.includes(email) ? { email } : { why: 'not-listed' };
-}
-
-// 在 INBOX.md 的「## 待整理」下面加一行；同時有別的改動（409）就重讀再試一次
-async function dumpAppend(token, line) {
-  const api = 'https://api.github.com/repos/' + DUMP_REPO + '/contents/' + DUMP_FILE;
-  const gh = { authorization: 'Bearer ' + token, accept: 'application/vnd.github+json', 'user-agent': 'clc-dx04-worker' };
-  for (let i = 0; i < 2; i++) {
-    const g = await fetch(api, { headers: gh });
-    if (!g.ok) return 'GitHub 讀取失敗（' + g.status + '）';
-    const f = await g.json(), md = new TextDecoder().decode(dumpB64.bytes(f.content));
-    const m = md.match(/^## 待整理[^\n]*\n/m);
-    const out = m ? md.slice(0, m.index + m[0].length) + line + '\n' + md.slice(m.index + m[0].length) : md.replace(/\n*$/, '\n\n## 待整理\n' + line + '\n');
-    const put = await fetch(api, { method: 'PUT', headers: gh, body: JSON.stringify({ message: 'Brain Dump 收件', content: dumpB64.enc(out), sha: f.sha }) });
-    if (put.ok) return '';
-    if (put.status !== 409) return 'GitHub 寫入失敗（' + put.status + '）';
-  }
-  return 'GitHub 寫入衝突，請再試一次';
-}
-
-
-// Reminder commands use the same private engine and LF ID token. Do not append a second scheduler.
-async function dumpReminder(env,b,content){
- const id=String(b.reminderRequestId||'')
- const requested=Number(b.reminderRequestedAt)
- if(!/^[a-f0-9-]{36}$/.test(id)||!Number.isFinite(requested)||requested>Date.now()+30000)return {error:'請重新開啟 Brain Dump 再送出提醒。',status:400}
- const parsed=parseReminderCommand(content,requested)
- if(parsed.state==='not-reminder')return null
- if(parsed.state==='clarify')return {error:'請說明確的提醒內容與時間，例如「五分鐘後提醒我拿包裹」。',status:422}
- if(!env.REMINDER_SERVICE?.fetch)return {error:'提醒服務尚未接通，尚未建立提醒。',status:503}
- const commandId='brain-'+id
- const post=p=>env.REMINDER_SERVICE.fetch(new Request('https://reminder.internal/reminders',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+b.idToken},body:JSON.stringify(p)}))
- try{
-  const existing=await post({action:'get',id:commandId})
-  if(existing.ok){
-   const row=await existing.json()
-   if(row.id===commandId&&row.source==='pinky-brain-dump'&&row.rev>=1&&['pending','sending','accepted','partial'].includes(row.state))return {row}
-   return {error:'這筆提醒已被修改或取消，請重新建立。',status:409}
-  }
-  if(existing.status!==404)return {error:'提醒服務未取得授權或暫時無法使用。',status:existing.status}
-  if(Date.now()-requested>15*60000||Date.parse(parsed.at)<=Date.now())return {error:'提醒時間已過或送出太久，請重新指定時間。',status:422}
-  const res=await post({action:'set',id:commandId,rev:1,source:'pinky-brain-dump',title:parsed.title,at:parsed.at})
-  if(!res.ok)return {error:'未確認提醒已儲存，請重試同一筆。',status:res.status}
-  const row=await res.json()
-  if(row.id!==commandId||row.rev!==1||row.source!=='pinky-brain-dump'||row.title!==parsed.title||row.due!==Date.parse(parsed.at)||row.state!=='pending')return {error:'未確認提醒已儲存。',status:502}
-  return {row}
- }catch{return {error:'提醒連線失敗，請重試同一筆。',status:503}}
-}
-
-async function handleDump(request, env, url) {
-  const origin = request.headers.get('Origin') || '';
-  const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'vary': 'Origin' };
-  if (DUMP_ORIGINS.includes(origin)) headers['Access-Control-Allow-Origin'] = origin;
-  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers });
-  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Content-Type' } });
-
-  if (url.pathname.startsWith('/api/dump/audio/')) { // 播放錄音
-    const key = url.pathname.slice('/api/dump/audio/'.length);
-    if (!/^\d{4}-\d{2}\/[a-f0-9-]{36}\.(webm|ogg|m4a|wav)$/.test(key) || !env.DUMP_BUCKET) return new Response('Not found', { status: 404 });
-    const obj = await env.DUMP_BUCKET.get(key);
-    if (!obj) return new Response('Not found', { status: 404 });
-    return new Response(obj.body, { headers: { 'content-type': (obj.httpMetadata && obj.httpMetadata.contentType) || 'audio/webm', 'cache-control': 'private, max-age=86400' } });
-  }
-  if (request.method !== 'POST') return json({ ok: false, error: 'method' }, 405);
-  if (!DUMP_ORIGINS.includes(origin)) return json({ ok: false, error: 'forbidden' }, 403);
-
-  let b;
-  try { b = await request.json(); } catch (_) { return json({ ok: false, error: '無效的請求格式' }, 400); }
-  // 名單可用半形／全形逗號、分號或空白隔開
-  const allow = String(env.DUMP_EMAILS || '').toLowerCase().split(/[\s,，;；]+/).filter(Boolean);
-  const who = await dumpVerify(b.idToken, allow).catch(() => ({ why: 'verify-failed' }));
-  if (!who.email) return json({ ok: false, error: '沒有 Brain Dump 權限（' + who.why + '）', why: who.why }, 403);
-  if (b.probe) return json({ ok: true }); // 小助理鈕問「這個人要不要顯示 🎙️」
-  if (!env.GH_INBOX_TOKEN) return json({ ok: false, error: '尚未在 Cloudflare 設定 GH_INBOX_TOKEN' }, 500);
-
-  const audio = String(b.audio || '').trim(), typed = String(b.text || '').trim().slice(0, 20000);
-  if (!audio && !typed) return json({ ok: false, error: '沒有內容' }, 400);
-  if (audio.length > 14 * 1024 * 1024) return json({ ok: false, error: '錄音太長（上限約 10 分鐘）' }, 413);
-  let tag = DUMP_TAGS[b.tag] ? b.tag : '', title = '', text = '', todos = [], link = '', full = false;
-  const tw = new Date(Date.now() + 8 * 3600000).toISOString(); // 台灣時間
-
-  if (audio) {
-    if (!env.DUMP_BUCKET) return json({ ok: false, error: '尚未在 Cloudflare 繫結 R2（DUMP_BUCKET）' }, 500);
-    if (!env.GEMINI_API_KEY) return json({ ok: false, error: '尚未在 Cloudflare 設定 GEMINI_API_KEY' }, 500);
-    const mime = String(b.mimeType || 'audio/webm').split(';')[0].trim();
-    const ext = { 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/wav': 'wav' }[mime] || 'webm';
-    // 停止鍵：每月最多存 DUMP_MONTH_MAX 段錄音（約 1.5GB，永遠在 R2 免費 10GB 內）；超過就只轉文字、不存原檔
-    const month = tw.slice(0, 7) + '/', listed = await env.DUMP_BUCKET.list({ prefix: month, limit: DUMP_MONTH_MAX });
-    if (listed.objects.length < DUMP_MONTH_MAX) {
-      const key = month + crypto.randomUUID() + '.' + ext;
-      await env.DUMP_BUCKET.put(key, dumpB64.bytes(audio), { httpMetadata: { contentType: mime } });
-      link = url.origin + '/api/dump/audio/' + key;
-    } else full = true;
-    const r = await geminiAudio(env.GEMINI_API_KEY, audio, mime, DUMP_PROMPT, { json: true, timeout: 60000, maxTokens: 8192 });
-    if (r.ok) {
-      try {
-        const o = JSON.parse(r.text.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-        title = String(o.title || ''); text = String(o.text || ''); todos = Array.isArray(o.todos) ? o.todos.map(String).filter(Boolean) : [];
-        if (!tag && DUMP_TAGS[o.tag]) tag = o.tag;
-      } catch (_) { text = r.text; }
-    } else text = '（轉文字失敗，請聽錄音）';
-  }
-
-  if (env.REMINDER_ENABLED === '1') {
-    const input = [typed,text].filter(Boolean).join('\n');
-    const intent = parseReminderCommand(input, Number(b.reminderRequestedAt)||Date.now());
-    if (intent.state !== 'not-reminder') {
-      const result = await dumpReminder(env,b,input);
-      if (result?.error) return json({ok:false,error:result.error},result.status);
-      if (result?.row) return json({ok:true,reminder:true,title:result.row.title,due:result.row.due,state:result.row.state});
-    }
-  }
-  const one = s => String(s).replace(/\s*[\r\n]+\s*/g, ' ／ ').trim();
-  const body = [typed, text].filter(Boolean).map(one).join(' ／ ');
-  const line = '- 🎙️ ' + tw.slice(0, 16).replace('T', ' ') + '｜' + (DUMP_TAGS[tag] || '未分類') + '｜' + (title ? '**' + one(title) + '**：' : '') + body +
-    (todos.length ? ' ／ 待辦：' + todos.map(one).join('；') : '') + (link ? ' [錄音](' + link + ')' : full ? '（本月錄音已滿 ' + DUMP_MONTH_MAX + ' 段，沒存原音）' : '');
-  const err = await dumpAppend(env.GH_INBOX_TOKEN, line);
-  if (err) return json({ ok: false, error: err, audioSaved: !!link }, 502);
-  return json({ ok: true, title: one(title || body).slice(0, 20), tag, full });
-}
 
 /* ---------- /api/site-card：網站預設站卡（2026-12-01 Henry 定案） ----------
   YA、SR 首頁的霧化站卡由 Superuser 的裝置離開首頁時上傳（最多 6 小時一次），存 R2（DUMP_BUCKET 的 site-card/），
@@ -808,7 +651,6 @@ export default {
     if (url.pathname === '/api/site-card') return handleSiteCard(request, env);
     if (url.pathname === '/api/transcribe') return handleTranscribe(request, env);
     if (url.pathname === '/api/yt-search') return handleYtSearch(request, env, ctx);
-    if (url.pathname === '/api/dump' || url.pathname.startsWith('/api/dump/')) return handleDump(request, env, url);
     if (url.pathname === '/hymn') return Response.redirect(url.origin + '/hymn/' + url.search, 301);
     if (url.pathname.startsWith('/hymn/')) return proxyApp(request, 'hymn', url);
     const site = matchSite(url.pathname);
