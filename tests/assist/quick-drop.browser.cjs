@@ -53,7 +53,7 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   await page.setViewportSize({width:1280,height:800});
   await photo.getByRole('button',{name:'預覽 photo.jpg'}).click();const preview=page.locator('dialog[aria-label="圖片預覽"]');await preview.waitFor();assert.equal(await q.evaluate(d=>d.open),true);
   const desktopPreview=await preview.boundingBox();assert.equal(Math.round(desktopPreview.width),1280);assert.equal(Math.round(desktopPreview.height),800);
-  assert.match(await preview.evaluate(d=>getComputedStyle(d).backgroundColor),/rgba\\(0, 0, 0, 0\\.84\\)/);
+  assert.equal(await preview.evaluate(d=>getComputedStyle(d).backgroundColor),'rgba(0, 0, 0, 0.84)');
   await preview.locator('.qd-preview-stage').click({position:{x:8,y:8}});await preview.waitFor({state:'hidden'});assert.equal(await q.evaluate(d=>d.open),true);
   await page.setViewportSize({width:360,height:780});
   await photo.getByRole('button',{name:'預覽 photo.jpg'}).click();await preview.waitFor();
