@@ -49,8 +49,11 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   const photo=rows.filter({hasText:'photo.jpg'});
   assert.deepEqual(await photo.locator('.qd-row-actions button').evaluateAll(bs=>bs.map(b=>b.getAttribute('aria-label'))),['Keep','下載']);
   await photo.locator('.qd-file-icon img').waitFor();assert.ok(thumbRequests>0);assert.equal(originalRequests,0);
-  await photo.getByRole('button',{name:'預覽 photo.jpg'}).click();await page.locator('dialog[aria-label="圖片預覽"]').waitFor();assert.equal(await q.evaluate(d=>d.open),true);
-  await page.locator('dialog[aria-label="圖片預覽"]').getByRole('button',{name:'關閉'}).click();
+  await photo.getByRole('button',{name:'預覽 photo.jpg'}).click();const preview=page.locator('dialog[aria-label="圖片預覽"]');await preview.waitFor();assert.equal(await q.evaluate(d=>d.open),true);
+  const previewBox=await preview.boundingBox();assert.equal(Math.round(previewBox.width),360);assert.equal(Math.round(previewBox.height),780);
+  await preview.locator('.qd-preview-stage').click({position:{x:8,y:8}});await preview.waitFor({state:'hidden'});assert.equal(await q.evaluate(d=>d.open),true);
+  await photo.getByRole('button',{name:'預覽 photo.jpg'}).click();await preview.waitFor();
+  await preview.getByRole('button',{name:'返回 Quick Drop'}).click();await preview.waitFor({state:'hidden'});
   await photo.getByRole('button',{name:'Keep',exact:true}).click();await photo.getByRole('button',{name:'取消 Keep'}).waitFor();
   const trash=q.getByRole('button',{name:'選取要刪除的檔案'}),all=q.getByRole('checkbox',{name:'全選一般檔案'}),remove=q.getByRole('button',{name:/刪除所選/});
   assert.equal(await q.getByRole('button',{name:'全部清除'}).count(),0);
