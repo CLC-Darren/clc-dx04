@@ -26,3 +26,10 @@ Follow [common development guidelines §7-2-1](../../../docs/clc-dev-guidelines.
 - Click the image thumbnail (or its keyboard-accessible button) to preview; remove the separate eye action. Keep and download share a fixed-width, vertically centered action row.
 - Files footer trash enters selection mode; check individual files or select all non-Keep files. Keep files may be explicitly checked; permanent deletion requires confirmation showing the number of selected Keep files. Cancel leaves data unchanged. Selected IDs use the existing authenticated single-delete route; failures are reported and retained for retry. Notes, storage, retention and permissions remain unchanged.
 - Updated isolated browser regression for thumbnail preview, aligned actions, selection, Keep exclusion, cancellation and read-only mode. Live browser and deployment verification still required.
+
+
+## Quick Drop v11 — fullscreen image preview and fixed mobile sheet (2026-12-17)
+- Image preview opens as a true viewport-sized dark overlay on phone, tablet and desktop; image fits the screen and supports pinch-to-zoom / double-tap zoom.
+- Tapping the empty preview area or the return control closes only the preview and restores the Quick Drop dialog; Escape remains available through native dialog behavior.
+- Phone/tablet Quick Drop sheet uses a fixed Messenger-like viewport height with independent internal scrolling, so short content does not shrink the frame and long content scrolls inside it.
+- LF loads canonical DX Pages asset with cache version v11. Automated isolated browser regression now checks full-screen dimensions and return-to-dialog behavior; real iOS/Android touch acceptance remains required.
