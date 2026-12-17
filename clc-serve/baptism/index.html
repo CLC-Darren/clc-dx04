@@ -157,6 +157,8 @@
     }
     .page-gear-menu button.secondary { background: var(--surface-subtle); color: var(--text-primary); }
     .page-gear-menu button[disabled] { opacity: .5; cursor: default; }
+    .page-gear-menu button + button { margin-top: 8px; }
+    .page-gear-menu button[hidden] { display: none; }
 
     @media (min-width: 600px) {
       .title-row {
@@ -1077,12 +1079,12 @@
             <p id="gearStatus" role="status">正在確認 DX04 登入…</p>
             <button type="button" id="gearLoginBtn" onclick="gearLogin()" disabled>登入</button>
             <button type="button" id="gearLogoutBtn" class="secondary" onclick="gearLogout()" hidden>登出（只登出本頁）</button>
+            <button type="button" id="themeToggleBtn" class="secondary" onclick="toggleTheme()" aria-label="切換深色或淺色模式">
+              <span id="themeIcon">🌙</span>
+              <span id="themeText">深色模式</span>
+            </button>
           </div>
         </div>
-        <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="切換深色或淺色模式">
-          <span id="themeIcon">🌙</span>
-          <span id="themeText">深色模式</span>
-        </button>
       </div>
 
       <div class="segmented-control" role="tablist" aria-label="服事分頁切換">
