@@ -33,3 +33,10 @@ Follow [common development guidelines §7-2-1](../../../docs/clc-dev-guidelines.
 - Tapping the empty preview area or the return control closes only the preview and restores the Quick Drop dialog; Escape remains available through native dialog behavior.
 - Phone/tablet Quick Drop sheet uses a fixed Messenger-like viewport height with independent internal scrolling, so short content does not shrink the frame and long content scrolls inside it.
 - LF loads canonical DX Pages asset with cache version v11. Automated isolated browser regression now checks full-screen dimensions and return-to-dialog behavior; real iOS/Android touch acceptance remains required.
+
+
+## Quick Drop v12 — desktop lightbox and consistent Files / Notes frame (2026-12-17)
+- Desktop image preview uses a dimmed lightbox overlay with a centered, aspect-ratio-preserving image; click outside or Escape returns to Quick Drop. Mouse wheel zoom, double-click zoom and drag-to-pan are supported.
+- Mobile image preview remains full-screen with touch zoom.
+- The Quick Drop dialog now has a fixed viewport-relative height on desktop, tablet and phone. Files and Notes share the same frame; long content scrolls inside each panel rather than resizing the dialog.
+- LF cache version advances to v12. Isolated browser regression checks desktop/mobile preview dimensions, desktop lightbox styling, return behavior, and consistent dialog height between Files and Notes.
