@@ -136,6 +136,28 @@
       text-align: left;
     }
 
+    /* 頁面齒輪（同 DX 站台規範：右上角；登入、登出只管本頁，不登出 DX04） */
+    .page-gear-wrap { position: relative; flex: 0 0 auto; }
+    .page-gear {
+      width: 36px; height: 36px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface);
+      font-size: 18px; line-height: 1; cursor: pointer; color: var(--text-primary);
+    }
+    .page-gear-menu {
+      position: absolute; right: 0; top: calc(100% + 8px); z-index: 200;
+      width: 260px; padding: 12px; border-radius: 14px;
+      background: var(--surface-elevated); border: 1px solid var(--border);
+      box-shadow: var(--shadow-md); text-align: left;
+    }
+    .page-gear-menu[hidden] { display: none; }
+    .page-gear-menu p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
+    .page-gear-menu button {
+      width: 100%; min-height: 36px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .page-gear-menu button.secondary { background: var(--surface-subtle); color: var(--text-primary); }
+    .page-gear-menu button[disabled] { opacity: .5; cursor: default; }
+
     @media (min-width: 600px) {
       .title-row {
         text-align: center;
@@ -1049,6 +1071,14 @@
           <div class="eyebrow">12 月 27 日（日）</div>
           <h1>CLC受洗禮拜服事說明</h1>
         </div>
+        <div class="page-gear-wrap">
+          <button class="page-gear" id="pageMenuGear" type="button" aria-label="設定與登入" aria-haspopup="true" aria-expanded="false" aria-controls="pageMenuDropdown" onclick="togglePageGear()">⚙️</button>
+          <div class="page-gear-menu" id="pageMenuDropdown" role="menu" hidden>
+            <p id="gearStatus" role="status">正在確認 DX04 登入…</p>
+            <button type="button" id="gearLoginBtn" onclick="gearLogin()" disabled>登入</button>
+            <button type="button" id="gearLogoutBtn" class="secondary" onclick="gearLogout()" hidden>登出（只登出本頁）</button>
+          </div>
+        </div>
         <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()" aria-label="切換深色或淺色模式">
           <span id="themeIcon">🌙</span>
           <span id="themeText">深色模式</span>
@@ -1240,7 +1270,6 @@
           <p>沿用 DX04 目前的登入。匯入會取代此場次的流程、分工和名單。</p>
           <label>場次 JSON <input id="eventImportFile" type="file" accept=".json,application/json" required></label>
           <button id="eventImportSubmit" type="submit" disabled>匯入 JSON</button>
-          <a id="eventImportLogin" href="/" hidden>前往 DX04 首頁登入</a>
           <p id="eventImportStatus" role="status" aria-live="polite"></p>
         </form>
       </details>
@@ -2598,27 +2627,89 @@
 
     const importStatus = document.getElementById("eventImportStatus");
     const importButton = document.getElementById("eventImportSubmit");
-    const loginLink = document.getElementById("eventImportLogin");
+    const gearStatus = document.getElementById("gearStatus");
+    const gearLoginBtn = document.getElementById("gearLoginBtn");
+    const gearLogoutBtn = document.getElementById("gearLogoutBtn");
+    const gearMenu = document.getElementById("pageMenuDropdown");
+    const gearButton = document.getElementById("pageMenuGear");
     let importAuth;
     let importing = false;
 
+    // 受洗頁是 DX 底下的 App（登入規範：docs/login-architecture.md）：
+    // ① DX 登入（站台）→ 保管箱把 DX 的登入放回這個入口 → 這裡複製給本頁的具名 Firebase app（只往下帶）。
+    // ② 本頁用具名 app 登入／登出，只影響本頁，不呼叫 DX 的 [DEFAULT] app 的 signOut。
+    const BAPTISM_APP = "clc-baptism";
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8",
+      authDomain: "clc-dx04.firebaseapp.com",
+      projectId: "clc-dx04"
+    };
+
+    function adoptDxSession() {
+      try {
+        const src = "firebase:authUser:" + FIREBASE_CONFIG.apiKey + ":[DEFAULT]";
+        const dst = "firebase:authUser:" + FIREBASE_CONFIG.apiKey + ":" + BAPTISM_APP;
+        const record = sessionStorage.getItem(src);
+        if (record && !sessionStorage.getItem(dst)) {
+          const copy = JSON.parse(record);
+          copy.appName = BAPTISM_APP;
+          sessionStorage.setItem(dst, JSON.stringify(copy));
+        }
+      } catch (e) { /* 取不到 DX 登入就當訪客 */ }
+    }
+
+    function setGearOpen(open) {
+      gearMenu.hidden = !open;
+      gearButton.setAttribute("aria-expanded", String(open));
+    }
+    function togglePageGear() { setGearOpen(gearMenu.hidden); }
+    document.addEventListener("click", e => {
+      if (!gearButton.contains(e.target) && !gearMenu.contains(e.target)) setGearOpen(false);
+    });
+    document.addEventListener("keydown", e => { if (e.key === "Escape") setGearOpen(false); });
+
+    let baptismAuth = null;
     try {
-      // Use DX04's default Firebase app identity so Auth restores its existing session.
-      importAuth = firebase.initializeApp({
-        apiKey: "AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8",
-          authDomain: "clc-dx04.firebaseapp.com",
-          projectId: "clc-dx04"
-      }).auth();
-      importStatus.textContent = "正在確認 DX04 登入…";
-      importAuth.onAuthStateChanged(user => {
+      adoptDxSession();
+      const app = firebase.apps.find(a => a.name === BAPTISM_APP) || firebase.initializeApp(FIREBASE_CONFIG, BAPTISM_APP);
+      baptismAuth = app.auth();
+      importAuth = baptismAuth;
+      importStatus.textContent = "正在確認登入…";
+      baptismAuth.onAuthStateChanged(user => {
         importButton.disabled = importing || !user;
-        loginLink.hidden = !!user;
-        importStatus.textContent = user ? "已沿用 DX04 登入，可以選檔匯入。" : "請先在此分頁登入 DX04，再回到受洗頁面。";
+        gearLoginBtn.hidden = !!user;
+        gearLogoutBtn.hidden = !user;
+        gearStatus.textContent = user
+          ? "已登入（沿用 DX04）：" + (user.email || "") + "。登出只會登出本頁，不影響 DX04。"
+          : "尚未登入。按下登入會使用 Google 帳號（與 DX04 同一個帳號）。";
+        importStatus.textContent = user ? "已登入，可以選檔匯入。" : "請先按右上角 ⚙️ 登入，再匯入。";
       }, () => {
-        importStatus.textContent = "無法讀取 DX04 登入狀態，請重新整理。";
+        importStatus.textContent = "無法讀取登入狀態，請重新整理。";
       });
     } catch (error) {
-      importStatus.textContent = "無法載入 DX04 登入服務，請重新整理。";
+      gearStatus.textContent = "無法載入登入服務，請重新整理。";
+      importStatus.textContent = "無法載入登入服務，請重新整理。";
+    }
+
+    async function gearLogin() {
+      if (!baptismAuth) return;
+      gearLoginBtn.disabled = true;
+      try {
+        await baptismAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+        setGearOpen(false);
+      } catch (error) {
+        if (!["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(error?.code)) {
+          gearStatus.textContent = "登入未完成（" + (error?.code || "unknown") + "），請確認彈出視窗是否被允許。";
+        }
+      } finally {
+        gearLoginBtn.disabled = false;
+      }
+    }
+
+    async function gearLogout() {
+      if (!baptismAuth || !confirm("只登出本頁，不會登出 DX04。要登出嗎？")) return;
+      setGearOpen(false);
+      await baptismAuth.signOut();
     }
 
     document.getElementById("eventImportForm").addEventListener("submit", async event => {
