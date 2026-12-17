@@ -13,8 +13,5 @@ export const firebaseAppName = "christmas2026";
 
 // 管理者＝DX04 的 Superuser（與 DX04 firestore.rules 的 bootstrapAdmin 相同）。
 // DX04 後台另外設的 admin 也能通過 Rules，但畫面上的管理按鈕只看這份名單。
-export const superusers = [
-  "darren710404@gmail.com",
-  "darren.lin@twclc.org",
-  "henrylin710404@gmail.com"
-];
+// 名單由 Identity Engine 產生（DX04L/shared-engines auth/identity/people.json），不要手改。
+export const superusers = /*@identity superusers:dx*/['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com']/*@end*/;

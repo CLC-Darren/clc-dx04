@@ -18,7 +18,13 @@
   'use strict';
   var LADDER = ['public', 'member', 'group', 'district', 'admin', 'superuser'];
   var NAMES = { public: '訪客', member: '會員', group: '小組長', district: '區長', admin: 'Admin', superuser: 'Superuser' };
-  var SUPERUSERS = ['darren710404@gmail.com', 'darren.lin@twclc.org'];
+  // Superuser 依站台（CLC_SITE_KEY）而定；名單由 Identity Engine 產生（正本 DX04L/shared-engines auth/identity/people.json），不要手改。
+  var SUPERUSERS_BY_SITE = /*@identity superuser-map:dx04,ya,sr*/{dx04: ['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com'], ya: ['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com'], sr: ['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com']}/*@end*/;
+  var SUPERUSERS = /*@identity superusers:all*/['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com']/*@end*/; // 未知站台：每一站都是 Superuser 的帳號
+  function superusers() {
+    var k = root.CLC_SITE_KEY;
+    return Object.prototype.hasOwnProperty.call(SUPERUSERS_BY_SITE, k) ? SUPERUSERS_BY_SITE[k] : SUPERUSERS;
+  }
 
   function list(v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string' && x; }) : []; }
   function email(u) { return String((u && u.email) || '').trim().toLowerCase(); }
@@ -26,7 +32,7 @@
   function level(u) {
     var e = email(u);
     if (!e) return 'public';
-    if (SUPERUSERS.indexOf(e) >= 0 || (root.CLC_SITE_KEY === 'dx04' && e === 'henrylin710404@gmail.com')) return 'superuser';
+    if (superusers().indexOf(e) >= 0) return 'superuser';
     if (!u || u.active !== true) return 'public';      // 沒在名單或未啟用＝訪客
     var role = u.role === 'viewer' ? 'member' : u.role; // 舊 viewer 視同會員
     if (role === 'admin') return 'admin';
