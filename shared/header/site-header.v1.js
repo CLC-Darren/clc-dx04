@@ -48,10 +48,11 @@ window.CLC_EMBEDDED = (function () {
 })();
 if (window.CLC_EMBEDDED) document.documentElement.classList.add('clc-embedded');
 
-window.ADMIN_WHITELIST = [
-  "darren710404@gmail.com",
-  "darren.lin@twclc.org"
-];
+// Superuser 依站台而定，名單由 Identity Engine 產生（shared/identity/；正本 DX04L/shared-engines auth/identity/people.json），不要手改。
+// 未知站台只認「每一站都是 Superuser」的帳號。
+window.CLC_SUPERUSERS_BY_SITE = /*@identity superuser-map:dx04,ya,sr*/{dx04: ['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com'], ya: ['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com'], sr: ['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com']}/*@end*/;
+window.ADMIN_WHITELIST = (Object.prototype.hasOwnProperty.call(window.CLC_SUPERUSERS_BY_SITE, window.CLC_SITE_KEY)
+  ? window.CLC_SUPERUSERS_BY_SITE[window.CLC_SITE_KEY] : /*@identity superusers:all*/['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com']/*@end*/).slice();
 
 // ---------- 檢視模式：以未登入使用者身份檢視（DX04、YA、SR 共用同一個記號，同一個分頁內切站仍維持） ----------
 // 只改畫面：登入狀態保留，但各頁一律當作未登入顯示；點右上角 🔐 或畫面下方的提示即可結束。

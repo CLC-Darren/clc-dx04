@@ -12,11 +12,8 @@
  * 登入與權限（Superuser／Admin／Viewer）沿用 YA：Superuser 為 ADMIN_WHITELIST，其餘存於 Firestore admin_users/{email}。
  */
 
-window.ADMIN_WHITELIST = [
-  "darren710404@gmail.com",
-  "darren.lin@twclc.org",
-  "henrylin710404@gmail.com"
-];
+// 名單由 Identity Engine 產生（shared/identity/；正本 DX04L/shared-engines auth/identity/people.json），不要手改。
+window.ADMIN_WHITELIST = /*@identity superusers:dx*/['darren710404@gmail.com', 'darren.lin@twclc.org', 'henrylin710404@gmail.com']/*@end*/;
 
 // ---------- 以未登入使用者身份檢視（DX04、YA、SR 共用同一個記號，同一個分頁內切站仍維持） ----------
 // 只改畫面：登入狀態保留，但各頁一律當作未登入顯示；點右上角 🔐 或畫面下方的提示即可結束。
