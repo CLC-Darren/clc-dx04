@@ -1234,6 +1234,15 @@
 
     <!-- ==================== PAGE 3: 點名 ==================== -->
     <section id="panel-rollcall" class="tab-panel active" role="tabpanel">
+      <details class="bap-group">
+        <summary>管理員 · 匯入 12 月 27 日場次 JSON</summary>
+        <form id="eventImportForm">
+          <p>選擇匯入檔並使用 DX04 管理員的 Google 帳號登入。匯入會取代此場次的流程、分工和名單。</p>
+          <label>場次 JSON <input id="eventImportFile" type="file" accept=".json,application/json" required></label>
+          <button type="submit">登入並匯入</button>
+          <p id="eventImportStatus" role="status" aria-live="polite"></p>
+        </form>
+      </details>
       <div class="roll-summary">
         <div class="roll-count" id="rollCount">0 / 0<small>已抵達</small></div>
         <div class="roll-progress"><div class="roll-progress-bar" id="rollProgressBar"></div></div>
@@ -1283,6 +1292,8 @@
     </div>
   </div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script>
     // =========================================================================
     // 1. DATA
@@ -2565,11 +2576,72 @@
       if (e.key === "Escape") closeModal();
     });
 
+    const eventEndpoint = "https://firestore.googleapis.com/v1/projects/clc-dx04/databases/(default)/documents/baptism_events/2026-12-27";
+
+    function readEventImport(document) {
+      const fields = document?.fields;
+      const lengths = { program: 10, communion: 8, reception: 12, names: null };
+      if (!fields || Object.keys(fields).length !== Object.keys(lengths).length) {
+        throw new Error("請選擇 12 月 27 日場次的 Firestore JSON 匯入檔。");
+      }
+      return Object.fromEntries(Object.entries(lengths).map(([field, length]) => {
+        const values = fields[field]?.arrayValue?.values;
+        if (!Array.isArray(values) || (length === null ? values.length < 1 : values.length !== length) ||
+            values.some(value => typeof value?.stringValue !== "string" ||
+              /[<>&"\\]/.test(value.stringValue) || (field === "names" && !value.stringValue.trim()))) {
+          throw new Error("匯入檔的 " + field + " 欄位格式有誤。");
+        }
+        return [field, { arrayValue: { values: values.map(({ stringValue }) => ({ stringValue })) } }];
+      }));
+    }
+
+    document.getElementById("eventImportForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const button = event.currentTarget.querySelector("button");
+      const status = document.getElementById("eventImportStatus");
+      const file = document.getElementById("eventImportFile").files[0];
+      button.disabled = true;
+      try {
+        if (!file || file.size > 256000) throw new Error("請選擇小於 256 KB 的 JSON 匯入檔。");
+        const fields = readEventImport(JSON.parse(await file.text()));
+        if (!window.confirm("確認取代 12 月 27 日場次資料？")) return;
+        status.textContent = "等待 DX04 管理員登入…";
+        const appName = "baptism-import";
+        const app = firebase.apps.find(item => item.name === appName) || firebase.initializeApp({
+          apiKey: "AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8",
+          authDomain: "clc-dx04.firebaseapp.com",
+          projectId: "clc-dx04"
+        }, appName);
+        const auth = app.auth();
+        await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        const { user } = await auth.signInWithPopup(provider);
+        try {
+          const token = await user.getIdToken();
+          const response = await fetch(eventEndpoint, {
+            method: "PATCH",
+            headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+            body: JSON.stringify({ fields })
+          });
+          if (response.status === 403) throw new Error("此帳號無法寫入。請確認 DX04 管理員權限及受洗規則已發布。");
+          if (!response.ok) throw new Error("匯入失敗（HTTP " + response.status + "）。");
+          status.textContent = "已匯入，正在重新載入場次。";
+          location.reload();
+        } finally {
+          await auth.signOut();
+        }
+      } catch (error) {
+        status.textContent = error.message || "匯入失敗，請重試。";
+      } finally {
+        button.disabled = false;
+      }
+    });
+
     async function loadEvent() {
       const status = document.getElementById("eventStatus");
-      const endpoint = "https://firestore.googleapis.com/v1/projects/clc-dx04/databases/(default)/documents/baptism_events/2026-12-27";
       try {
-        const response = await fetch(endpoint, { cache: "no-store" });
+        const response = await fetch(eventEndpoint, { cache: "no-store" });
         if (!response.ok) throw new Error("Firestore returned " + response.status);
         const { fields } = await response.json();
         const readList = field => (fields[field]?.arrayValue?.values || []).map(value => {
