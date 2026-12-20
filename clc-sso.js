@@ -544,7 +544,7 @@
         const b = document.createElement('button');
         b.type = 'button'; b.className = 'clc-edge-arrow'; b.textContent = side === 'left' ? '‹' : '›';
         // 貼齊畫面邊緣、只有內側圓角，像從邊緣拉出來的小分頁；出現時從邊緣滑出
-        b.style.cssText = `position:fixed;top:60px;${side}:0;transform:translate(${side === 'left' ? '-100%' : '100%'},0);z-index:2147482000;width:40px;height:72px;border:0;` +
+        b.style.cssText = `position:fixed;top:${currentSite() === 0 ? 'calc(50% - 36px)' : '60px'};${side}:0;transform:translate(${side === 'left' ? '-100%' : '100%'},0);z-index:2147482000;width:40px;height:72px;border:0;` +
           `border-radius:${side === 'left' ? '0 14px 14px 0' : '14px 0 0 14px'};padding:0;` +
           'background:rgba(15,23,42,.35);color:#fff;font:400 34px/1 Arial,sans-serif;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s ease-out,background .15s;';
         b.dataset.side = side;
@@ -563,7 +563,7 @@
       const show = (b, on) => {
         b.style.opacity = on ? '.75' : '0'; b.style.pointerEvents = on ? 'auto' : 'none';
         b.style.transform = `translate(${on ? '0' : (b.dataset.side === 'left' ? '-100%' : '100%')},0)`;
-        if (on) b.style.top = ((document.getElementById('clc-header')?.getBoundingClientRect().bottom || 48) + 10) + 'px'; // Header 下方
+        if (on && currentSite() !== 0) b.style.top = ((document.getElementById('clc-header')?.getBoundingClientRect().bottom || 48) + 10) + 'px'; // Header 下方
       };
       const hide = () => { show(left, false); show(right, false); };
       const EDGE = 72; // 離邊緣多少 px 內才出現
