@@ -148,7 +148,7 @@ function injectSso(res, key, card) {
     } });
   }
   return rw.on('head', {
-    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=20261209-entry2"></script><script src="/shared/snapshot/snapshot.v1.js?v=1"></script><script src="/clc-site-enter.js?v=20261209-entry2&snapshot=1"></script><script src="/clc-sso.js?v=20261209-entryfix1&snapshot=1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
+    element(el) { el.prepend(VAULT, { html: true }); el.append(pre + `<script src="/verse-wait.js?v=20261209-entry2"></script><script src="/shared/snapshot/snapshot.v1.js?v=1"></script><script src="/clc-site-enter.js?v=20261209-entry2&snapshot=1"></script><script src="/clc-sso.js?v=20261220-edgecenter2&snapshot=1" data-clc-site="${key}" defer></script>` + LF_BACK, { html: true }); }
   }).transform(res);
 }
 
