@@ -16,7 +16,7 @@
 .clc-tb-menu[hidden] { display:none; }
 .clc-tb-menu button { text-align:left; border:0; background:none; color:var(--text, #222); font:inherit; font-size:14px; font-weight:600; padding:10px 12px; border-radius:10px; cursor:pointer; }
 .clc-tb-menu button:hover { background:var(--btn, rgba(0,0,0,.06)); }
-.clc-tb-search { display:flex; align-items:center; gap:10px; height:48px; padding:0 8px 0 16px; margin:0 0 16px; max-width:780px; border-radius:16px; border:1px solid var(--border, rgba(0,0,0,.12)); background:var(--btn, rgba(0,0,0,.03)); }
+.clc-tb-search { display:flex; align-items:center; gap:10px; height:48px; padding:0 8px 0 16px; margin:0 0 16px auto; width:100%; max-width:780px; box-sizing:border-box; border-radius:9999px; border:1px solid var(--border, rgba(0,0,0,.12)); background:var(--btn, rgba(0,0,0,.03)); }
 .clc-tb-search[hidden] { display:none; }
 .clc-tb-search:focus-within { border-color:var(--pine, #2F5D50); }
 .clc-tb-search svg { width:18px; height:18px; flex:none; color:var(--muted, #777); }
