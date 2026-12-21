@@ -5,6 +5,12 @@
   "stage": "desktop candidate",
   "files": [
     {
+      "path": "shared/toolbar/toolbar.v1.css",
+      "version": "2",
+      "sha": "e1c85ffbd82bfabcd7c23fe37aaa3449113095bb",
+      "source_revision": "44ad08401aac90c4bc8b5cd6f7da7ca2a021dfaa"
+    },
+    {
       "path": "shared/desktop/desktop.v1.js",
       "version": "20261214-2",
       "sha": "136f5ff5e85123df7949fa90e6fa460b718aebba"
