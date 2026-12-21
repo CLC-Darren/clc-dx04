@@ -89,3 +89,33 @@ test('Keep protects files and notes across expiry, bulk clear and ticket; unkeep
  assert.equal((await call('delete/photo','DELETE')).status,200);assert.equal(objects.has('thumb/photo'),false);assert.equal((await call('thumb/photo')).status,404);
  assert.equal((await call('notes/'+note.id,'DELETE')).status,200);
 });
+
+
+test('rename changes only completed live file metadata, respects writer permissions and original extension',async()=>{
+ const original={id:'photo',name:'photo.jpg',size:100,done:true,uid:'lf:original',retentionDays:30,expires:Date.now()+86400000,keep:true,keptAt:Date.now(),thumbSize:16};
+ const data=new Map([['f:photo',structuredClone(original)],['f:expired',{...original,id:'expired',keep:false,expires:0}],['f:upload',{...original,id:'upload',done:false}],['f:noext',{...original,id:'noext',name:'README'}]]);
+ let alarm;
+ const storage={get:async k=>structuredClone(data.get(k)),put:async(k,v)=>data.set(k,structuredClone(v)),list:async({prefix})=>new Map([...data].filter(([k])=>k.startsWith(prefix))),getAlarm:async()=>alarm,setAlarm:async n=>{alarm=n;}};
+ const q=new QuickDropQuota({storage},{FILES:{get:async()=>({body:new Uint8Array(100),size:100}),put:()=>{throw Error('must not rewrite objects');},delete:()=>{throw Error('must not delete objects');}}});
+ const call=(path,method='GET',write=true,body,uid='dx:writer')=>q.fetch(new Request('https://test/'+path,{method,headers:{...(uid?{'X-QD-UID':uid}:{}),'X-QD-Write':String(write)},...(body===undefined?{}:{body:typeof body==='string'?body:JSON.stringify(body)})}));
+ const rename=(id,name,expectedName='photo.jpg',write=true)=>call('rename/'+id,'PUT',write,{name,expectedName});
+ assert.equal((await rename('photo','renamed.jpg','photo.jpg',false)).status,403);
+ assert.equal((await call('rename/photo','PUT',true,{name:'renamed.jpg',expectedName:'photo.jpg'},'')).status,401);
+ for(const name of ['',' .jpg','bad/name.jpg','bad:name.jpg','bad\\name.jpg','bad\nname.jpg','bad\uD800.jpg','x'.repeat(241)+'.jpg','photo.png'])assert.equal((await rename('photo',name)).status,400,name);
+ assert.equal((await rename('missing','new.jpg')).status,404);
+ assert.equal((await rename('expired','new.jpg')).status,404);
+ assert.equal((await rename('upload','new.jpg')).status,404);
+ assert.equal((await call('rename/photo','PUT',true,'{')).status,400);
+ assert.equal((await call('rename/photo','PUT',true,'x'.repeat(5000))).status,413);
+ assert.equal((await rename('photo','new.jpg','old.jpg')).status,409);
+ const ticket=(await (await call('ticket/photo','POST')).json()).ticket;
+ assert.equal((await rename('photo','旅行 照片.jpg')).status,200);
+ assert.deepEqual(data.get('f:photo'),{...original,name:'旅行 照片.jpg'});
+ const list=await (await call('list','GET',false,undefined,'lf:reader')).json();
+ assert.equal(list.files.find(f=>f.id==='photo').name,'旅行 照片.jpg');
+ assert.equal(list.files.find(f=>f.id==='photo').thumb,true);
+ const downloaded=await call('download/'+ticket,'GET',false,undefined,'');
+ assert.equal(downloaded.headers.get('Content-Disposition'),"attachment; filename*=UTF-8''"+encodeURIComponent('旅行 照片.jpg'));
+ assert.equal((await rename('noext','README2','README')).status,200);
+ assert.equal((await rename('noext','README2.txt','README2')).status,400);
+});

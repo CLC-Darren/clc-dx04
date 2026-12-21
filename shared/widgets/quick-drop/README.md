@@ -40,3 +40,10 @@ Follow [common development guidelines §7-2-1](../../../docs/clc-dev-guidelines.
 - Mobile image preview remains full-screen with touch zoom.
 - The Quick Drop dialog now has a fixed viewport-relative height on desktop, tablet and phone. Files and Notes share the same frame; long content scrolls inside each panel rather than resizing the dialog.
 - LF cache version advances to v12. Isolated browser regression checks desktop/mobile preview dimensions, desktop lightbox styling, return behavior, and consistent dialog height between Files and Notes.
+
+
+## Quick Drop v13 — File rename (2026-12-21)
+- Files only: right-click or long-press (~550 ms) for 重新命名; desktop F2 also opens the focused file's inline editor. Enter/儲存 saves; Escape/取消 cancels. Ordinary clicks, preview, download, drag and selection retain their existing roles.
+- Only the basename is editable. Existing extension is preserved, and the Worker rejects invalid names, viewer writes, expired/incomplete files and stale expected names. Keep and Recent use the same rule.
+- The authenticated PUT /rename/:id updates the serialized metadata record only; file ID, original R2 bytes, thumbnail, size and expiry remain unchanged. Existing ticket downloads resolve the new name. LF and DX read the same list.
+- Both site references use cache version v13; deploy the Worker and canonical asset before LF's cache update. Authorization/metadata regression and isolated desktop/long-press browser scenarios cover the new behavior.

@@ -13,7 +13,7 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
  try{
   const page=await browser.newPage({viewport:{width:360,height:780},isMobile:true,hasTouch:true});
   const uploads=[];
-  let removed=0,thumbRequests=0,originalRequests=0,role=true;
+  let removed=0,thumbRequests=0,originalRequests=0,role=true,renames=0;
   await page.route('https://linfamily.pages.dev/**',async route=>{await route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><button id="open">Quick Drop</button></body></html>'})});
   await page.route('https://clc-dx04.pages.dev/shared/**',async route=>{await route.fulfill({contentType:'application/javascript; charset=utf-8',body:route.request().url().includes('confirm.v1.js')?confirm:widget})});
   await page.route('https://fixture.invalid/**',async route=>{
@@ -28,6 +28,10 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
     else if(p==='/notes'&&m==='GET')data={write:role,notes:[...notes].sort((a,b)=>Number(b.keep)-Number(a.keep))};
     else if(p==='/notes'&&m==='POST'){notes.push({id:'n4',text:req.postDataJSON().text,created:Date.now(),expires,keep:false});}
     else if(p==='/thumb/photo'){thumbRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
+    else if(p.startsWith('/rename/')&&m==='PUT'){
+      const f=files.find(x=>x.id===p.split('/').pop()),body=req.postDataJSON();
+      assert.equal(role,true);assert.equal(body.expectedName,f.name);renames++;f.name=body.name;data={ok:true,name:f.name};
+    }
     else if(p.startsWith('/ticket/'))data={ticket:'mock-ticket'};
     else if(p==='/download/mock-ticket'){originalRequests++;await route.fulfill({headers,contentType:'image/gif',body:jpeg});return;}
     else if(p.startsWith('/keep-file/')||p.startsWith('/keep-note/')){const [,op,id,k]=p.split('/');const item=(op==='keep-file'?files:notes).find(x=>x.id===id);item.keep=k==='1';item.expires=item.keep?null:expires;item.keptAt=Date.now();}
@@ -60,6 +64,28 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   const mobilePreview=await preview.boundingBox();assert.equal(Math.round(mobilePreview.width),360);assert.equal(Math.round(mobilePreview.height),780);
   await preview.getByRole('button',{name:'返回 Quick Drop'}).click();await preview.waitFor({state:'hidden'});
   await photo.getByRole('button',{name:'Keep',exact:true}).click();await photo.getByRole('button',{name:'取消 Keep'}).waitFor();
+  // Desktop Windows-style context menu and F2, with extension kept out of the editable field.
+  await page.setViewportSize({width:1280,height:800});
+  const doc=rows.filter({hasText:'normal.pdf'});
+  await doc.locator('.qd-filename').click({button:'right'});
+  await q.getByRole('menuitem',{name:'重新命名'}).click();
+  const renameInput=q.getByRole('textbox',{name:'新檔名'});
+  assert.equal(await renameInput.inputValue(),'normal');
+  assert.deepEqual(await renameInput.evaluate(el=>[el.selectionStart,el.selectionEnd]),[0,6]);
+  await renameInput.fill('cancelled');await renameInput.press('Escape');await renameInput.waitFor({state:'detached'});assert.equal(renames,0);
+  await doc.locator('.qd-filename').click();await page.keyboard.press('F2');await renameInput.fill('bad/name');await renameInput.press('Enter');assert.equal(renames,0);assert.match(await q.locator('.qd-rename-error').innerText(),/有效檔名/);
+  await renameInput.fill('changed');await renameInput.press('Enter');await q.getByText('changed.pdf',{exact:true}).waitFor();assert.equal(renames,1);
+  // Real touch input via Chromium CDP: long press, then tap the context action.
+  await page.setViewportSize({width:360,height:780});
+  const changed=rows.filter({hasText:'changed.pdf'}).locator('.qd-filename');
+  await changed.scrollIntoViewIfNeeded();const box=await changed.boundingBox();
+  const cdp=await page.context().newCDPSession(page);const point={x:Math.round(box.x+box.width/2),y:Math.round(box.y+box.height/2)};
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
+  await page.waitForTimeout(650);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await q.getByRole('menuitem',{name:'重新命名'}).tap();
+  await renameInput.fill('normal');await q.getByRole('button',{name:'儲存',exact:true}).tap();
+  await q.getByText('normal.pdf',{exact:true}).waitFor();assert.equal(renames,2);
   const trash=q.getByRole('button',{name:'選取要刪除的檔案'}),all=q.getByRole('checkbox',{name:'全選一般檔案'}),remove=q.getByRole('button',{name:/刪除所選/});
   assert.equal(await q.getByRole('button',{name:'全部清除'}).count(),0);
   const pinBox=await photo.getByRole('button',{name:'取消 Keep'}).boundingBox(),dlBox=await photo.getByRole('button',{name:'下載'}).boundingBox();assert.equal(pinBox.y,dlBox.y);
@@ -92,6 +118,8 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   await q.getByRole('button',{name:'關閉 Quick Drop'}).click();await q.waitFor({state:'hidden'});
   role=false;await page.click('#open');await q.getByText('important.pdf',{exact:false}).waitFor();assert.equal(await q.locator('.qd-row-actions button[aria-label="刪除"]').count(),0);
   assert.equal(await q.locator('.qd-pin').count(),0);assert.equal(await trash.isDisabled(),true);
+  assert.equal(await q.locator('.qd-row[data-renameable]').count(),0);
+  await rows.first().locator('.qd-filename').click({button:'right'});assert.equal(await q.getByRole('menuitem',{name:'重新命名'}).count(),0);
   const pasteFile=()=>q.evaluate(dialog=>{
     const clipboardData=new DataTransfer();
     clipboardData.items.add(new File(['sample'],'pasted.txt',{type:'text/plain'}));
@@ -126,3 +154,4 @@ const jpeg=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7
   console.log('Quick Drop isolated browser regression passed');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
+

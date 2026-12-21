@@ -175,6 +175,20 @@ export class QuickDropQuota{
   }
   const f=await store.get('f:'+id);
   if(!f)return fail('檔案不存在',404);
+  if(op==='rename'&&req.method==='PUT'&&!n){
+   if(!f.done||!alive(f))return fail('檔案不存在或已過期',404);
+   const reader=req.body?.getReader();if(!reader)return fail('缺少新檔名');
+   const chunks=[];let bytes=0;
+   for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>4096){await reader.cancel();return fail('檔名太長',413);}chunks.push(value);}
+   let body;try{body=JSON.parse(await new Blob(chunks).text());}catch(_){return fail('格式錯誤');}
+   const name=body?.name;
+   const extension=value=>{const i=value.lastIndexOf('.');return i>0?value.slice(i):'';};
+   if(typeof name!=='string'||!name.trim()||name!==name.trim()||name.length>240||/[<>:"/\\|?*\u0000-\u001f\u007f\uD800-\uDFFF]/u.test(name)||/[. ]$/.test(name)||!name.slice(0,name.length-extension(name).length).trim())return fail('檔名無效（最多 240 字）');
+   if(body.expectedName!==f.name)return fail('檔名已變更，請重新整理後再試',409);
+   if(extension(name)!==extension(f.name))return fail('不可變更副檔名');
+   if(name!==f.name){f.name=name;await store.put('f:'+id,f);}
+   return json({ok:true,name:f.name});
+  }
   if(op==='delete'&&req.method==='DELETE'){
    if(!f.done&&f.uid!==uid)return fail('權限不足',403);
    if(!f.done&&f.uploadId){try{await bucket.resumeMultipartUpload(id,f.uploadId).abort();}catch(e){if(!/not found|does not exist|10024/i.test(String(e)))throw e;}}
@@ -198,3 +212,4 @@ export class QuickDropQuota{
   return fail('不支援的操作',404);
  }
 }
+
