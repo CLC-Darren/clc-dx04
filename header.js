@@ -584,7 +584,7 @@ document.addEventListener('DOMContentLoaded', renderHeaderComponent);
     }
     const lfPath = site && site[1].toLowerCase() === 'lf' ? site[2] || '/' :
       u.origin === ORIGINAL_HOSTS.lf ? u.pathname : '';
-    if (/^\/(?:index(?:\.html)?)?$/.test(lfPath)) return 'https://' + DX_HOST + '/lf/' + u.search + u.hash;
+    if (/^\/(?:index(?:\.html)?)?$/.test(lfPath)) return ORIGINAL_HOSTS.lf + '/' + u.search + u.hash;
     if (site) return ORIGINAL_HOSTS[site[1].toLowerCase()] + (site[2] || '/') + u.search + u.hash;
     return u.href;
   }

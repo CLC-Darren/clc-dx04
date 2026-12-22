@@ -1,13 +1,47 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const src=fs.readFileSync(new URL('file://'+__dirname+'/../../_worker.js'),'utf8');
-const upstream=src.slice(src.indexOf('function siteUpstream('),src.indexOf('function matchSite('));
-assert.match(upstream,/function siteUpstream\(/);
-const fn=upstream+'\n'+src.slice(src.indexOf('async function proxy(request,'),src.indexOf('// 分站的 HTML 頁面自動插入'));
-test('only LF Second Brain scope rewrites cookie and skips SSO injection for protected HTML',async()=>{
- let injects=0,call;const ctx={URL,Headers,Response,Request,SITES:{lf:'https://linfamily.pages.dev'},fetch:async(url,opt)=>{call={url,opt};return new Response('<html>protected</html>',{headers:{'content-type':'text/html','set-cookie':'__Secure-sb-lf=abc; Path=/api/second-brain/; HttpOnly; Secure; SameSite=Strict','content-security-policy':"default-src 'none'; frame-ancestors 'self'"}})},injectSso:()=>{injects++},CARD_SITES:[]};
- const proxy=vm.runInNewContext(fn+';proxy',ctx);const url=new URL('https://clc-dx04.pages.dev/lf/api/second-brain/session');const r=await proxy(new Request(url,{method:'POST',headers:{origin:url.origin,'content-type':'application/json'},body:'{}'}),{key:'lf',rest:'/api/second-brain/session',prefix:'/lf'},url,{});
- assert.equal(call.url,'https://linfamily.pages.dev/api/second-brain/session');assert.equal(call.opt.headers.get('origin'),'https://linfamily.pages.dev');assert.match(r.headers.get('set-cookie'),/Path=\/lf\/api\/second-brain\//);assert.match(r.headers.get('content-security-policy'),/frame-ancestors 'self'/);assert.equal(injects,0);assert.equal(await r.text(),'<html>protected</html>');
+const DX = 'https://clc-dx04.pages.dev';
+
+test('old LF homepage, app wrapper, manifest and relay are gone', async () => {
+ const { default: worker } = await import('../../_worker.js');
+ for (const path of ['/lf', '/lf/', '/LF/index.html?app=/lf/open', '/lf/index', '/lf/open.html', '/lf/open?u=test', '/lf/manifest.json']) {
+  const response = await worker.fetch(new Request(DX + path), {}, {});
+  assert.equal(response.status, 410, path);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('location'), null);
+  assert.match(await response.text(), /https:\/\/linfamily\.pages\.dev\//);
+ }
+ const head = await worker.fetch(new Request(DX + '/lf/', {method:'HEAD'}), {}, {});
+ assert.equal(head.status, 410);
+ assert.equal(await head.text(), '');
+ const relay = await worker.fetch(new Request(DX + '/lf/api/second-brain/session', {method:'POST'}), {}, {});
+ assert.equal(relay.status, 410);
+ assert.equal(relay.headers.get('set-cookie'), null);
 });
+
+test('legacy worker updates without a fetch handler or shared-origin storage changes', async () => {
+ const { default: worker } = await import('../../_worker.js');
+ const response = await worker.fetch(new Request(DX + '/lf/sw.js'), {}, {});
+ assert.equal(response.status, 200);
+ assert.match(response.headers.get('content-type'), /javascript/);
+ assert.equal(response.headers.get('cache-control'), 'no-store');
+
+ const listeners = new Map();
+ const events = [];
+ const self = {
+  addEventListener: (type, callback) => listeners.set(type, callback),
+  skipWaiting: async () => events.push('skipWaiting'),
+  clients: {claim: async () => events.push('claim')}
+ };
+ vm.runInNewContext(await response.text(), {self});
+ assert.deepEqual([...listeners.keys()], ['install', 'activate']);
+ for (const listener of listeners.values()) {
+  let pending;
+  listener({waitUntil: promise => { pending = promise; }});
+  await pending;
+ }
+ assert.deepEqual(events, ['skipWaiting', 'claim']);
+});
+
 test('DX legacy Second Brain app always resolves to a same-window DX header page',()=>{
  const index=fs.readFileSync(new URL('file://'+__dirname+'/../../index.html'),'utf8');
  const fn=index.slice(index.indexOf('function secondBrainLink('),index.indexOf('function legacyLinkFor('));

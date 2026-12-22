@@ -82,7 +82,7 @@ async function proxy(request, site, url, env) {
   const headers = new Headers(request.headers);
   headers.delete('host');
   const rewriteManifest = request.method === 'GET' && site.rest === '/manifest.json' &&
-    (site.key === 'ya' || site.key === 'sr' || site.key === 'lf');
+    (site.key === 'ya' || site.key === 'sr');
   if (rewriteManifest) {
     headers.delete('if-none-match');
     headers.delete('if-modified-since');
@@ -96,24 +96,14 @@ async function proxy(request, site, url, env) {
   const upstream = await fetch(upstreamUrl, init);
 
   // Manifest 的相對 id 以 start_url 的 origin 為基準，並不跟著轉送路徑。
-  // 保留已安裝 LF 的根 id，避免 YA／SR 被當成同一個 App 的品牌更新。
+  // Keep YA and SR installations distinct on the shared origin.
   if (rewriteManifest && upstream.ok) {
     const manifest = await upstream.json();
-    // LF 在 DX04 網域底下只管 /lf/：原本 scope "../" 會蓋到整個網域，Android 會把 DX 的網址交給 LF App 開（2026-12-01 DX 跳回 LF）
-    const scope = site.key === 'lf' ? { scope: site.prefix + '/' } : {};
-    return Response.json({ ...manifest, id: site.prefix + '/', ...scope }, {
+    return Response.json({ ...manifest, id: site.prefix + '/' }, {
       headers: { 'Content-Type': 'application/manifest+json', 'Cache-Control': 'no-cache' }
     });
   }
 
-  // LF Second Brain relay already verifies the owner and supplies nonce CSP.
-  // Keep the original LF login origin; scope only its session cookie to /lf/.
-  if (site.key === 'lf' && site.rest.startsWith('/api/second-brain/')) {
-    const out = new Headers(upstream.headers);
-    const cookie = out.get('set-cookie');
-    if (cookie && /^__Secure-sb-lf=/.test(cookie)) out.set('set-cookie', cookie.replace(/;\s*Path=\/api\/second-brain\//i, '; Path=/lf/api/second-brain/'));
-    return new Response(upstream.body, {status:upstream.status, headers:out});
-  }
   const location = upstream.headers.get('location');
   if (!location) {
     if (site.rest === '/offline/' && upstream.headers.get('X-CLC-Offline-Public') === '1') return upstream;
@@ -628,9 +618,32 @@ async function handleSiteCard(request, env) {
   return json({ ok: true });
 }
 
+const LF_RETIRED_PAGE = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>舊 LinFamily 入口已停用</title>
+<main><h1>舊 LinFamily 入口已停用</h1><p><a href="https://linfamily.pages.dev/">前往 LinFamily 正式站</a></p></main></html>`;
+
+// Replace the old installed worker without clearing storage on the shared DX origin.
+const LF_RETIRED_SW = `
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+`;
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (/^\/lf\/sw\.js$/i.test(url.pathname) && (request.method === 'GET' || request.method === 'HEAD')) {
+      return new Response(request.method === 'HEAD' ? null : LF_RETIRED_SW, {
+        headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' }
+      });
+    }
+    if (/^\/lf(?:\/(?:index(?:\.html)?\/?|open(?:\.html)?\/?|manifest\.json\/?)?)?$/i.test(url.pathname) ||
+        /^\/lf\/api\/second-brain(?:\/|$)/i.test(url.pathname)) {
+      return new Response(request.method === 'HEAD' ? null : LF_RETIRED_PAGE, {
+        status: 410,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+      });
+    }
 
     if (request.method === 'GET' || request.method === 'HEAD') {
       if (url.pathname === '/site') {
