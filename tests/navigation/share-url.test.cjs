@@ -48,6 +48,8 @@ for (const file of ['header.js', 'shared/header/site-header.v1.js']) {
     assert.equal(share(DX+'/open.html?id=ext',{frame:cross}),ext);
     assert.equal(share(DX+'/open.html?id=unknown'),null);
     assert.equal(share(DX+'/lf/QT/',{online:false}),LF+'/QT/');
+    assert.equal(share(DX+'/lf/',{online:false}), LF+'/');
+    assert.equal(share(LF+'/',{online:false}), LF+'/');
     assert.equal(share(DX+'/lf/?app='+encodeURIComponent(DX+'/lf/QT/'),{online:false}),null);
   });
 }

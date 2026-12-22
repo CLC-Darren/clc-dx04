@@ -50,6 +50,8 @@ DX `header.js` 與 YA/SR 共用 `shared/header/site-header.v1.js` 已接 LF 正�
 
 ### 共用登入與返回入口
 
+- LinFamily 正式入口是 [linfamily.pages.dev](https://linfamily.pages.dev/)。DX04 的舊 `/lf/` 首頁、站內開啟外殼、PWA manifest 與舊 Second Brain relay 回傳 HTTP 410。獨立 App 深層連結與共用資源沿用原路徑。
+
 - DX 的 `clc-sso.js` 管理共用登入與登出。層級是 LF → DX → YA／SR。登入沿子樹往下同步，分站維持各自的 Firebase 權限。共用登出後，每個分頁回到自己的入口首頁。
 - 各分頁獨立判定入口。從 LF 進入時，DX 網域下的頁面用 `lfhome` 保留返回網址，手機重建頁面後仍可顯示 🏠。各站分享連結沿用自己的網址。LF 與 DX 的休眠及自動登出計時分開。
 - 新增受 DX 管理的分站時，在 DX 的 `_worker.js` 登記代理網址，在 `clc-sso.js` 的 `SITES` 登記父站、名稱與首頁，並提供該站的 `clc-site.json`。從 YA／SR 再往下加站時，把 `parent` 指向對應父站即可沿用共用登入。需要顯示在站台選單時才更新各站的選單。
