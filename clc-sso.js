@@ -331,14 +331,18 @@
       try {
         const want = String(tok.email || '').toLowerCase();
         const sdk = Promise.all([import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js')]).catch(() => null); // 先下載，和下面同時進行
-        const list = await Promise.all(targets.map(async k => {
+        const configs = Promise.all(targets.map(async k => {
           const site = await siteConfig(k);
           const config = site && site.firebase;
           if (!config || !config.apiKey) return { k, bad: true };
           return { k, config, same: !!want && (await authEmail(config.apiKey)) === want };
         }));
+        // LF must release the input lock even if config fetch or IndexedDB never settles.
+        const list = me === 'lf' ? await withTimeout(configs, 8000) : await configs;
+        if (list === 'timeout') { notice('跨站同步逾時，請稍後再開啟其他站台。'); return; }
         await withTimeout(sdk, 8000);
         for (const it of list) {
+          if (me === 'lf' && readToken()?.t !== tok.t) return;
           if (it.bad) { failed.push(SITES[it.k].label); continue; }
           if (it.same) continue; // 已經是同一個帳號
           const err = await withTimeout(signInSite(it.config, tok), 8000);
