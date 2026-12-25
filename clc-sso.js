@@ -190,7 +190,7 @@
   async function hasAuthUser(apiKey) {
     const key = AUTH_PREFIX + apiKey + ':[DEFAULT]';
     try { if (sessionStorage.getItem(key)) return true; } catch (_) {} // 保管箱模式：這個分頁的登入
-    if (entry.key === 'dx' && window.CLCVault?.entrySession && apiKey !== SITES.lf.apiKey) return false;
+    if (window.CLCVault && apiKey !== SITES.lf.apiKey) return false; // 保管箱模式：站台只認這個分頁的登入，IndexedDB 舊紀錄不算
     const r = await withStore('readonly', s => s.getKey(key));
     if (r && r.result !== undefined) return true;
     try { return !!localStorage.getItem(key); } catch (_) { return false; }
@@ -281,7 +281,7 @@
     const key = AUTH_PREFIX + apiKey + ':[DEFAULT]';
     let v = null;
     try { v = JSON.parse(sessionStorage.getItem(key) || 'null'); } catch (_) {}
-    if (entry.key === 'dx' && window.CLCVault?.entrySession && apiKey !== SITES.lf.apiKey) return v ? String(v.email || '').toLowerCase() : '';
+    if (window.CLCVault && apiKey !== SITES.lf.apiKey) return v ? String(v.email || '').toLowerCase() : ''; // 同上：否則會誤判「已經是同一個帳號」而沒把登入帶下去
     const r = v ? null : await withStore('readonly', s => s.get(key));
     if (!v) v = r && r.result ? r.result.value : null;
     if (!v) { try { v = JSON.parse(localStorage.getItem(key) || 'null'); } catch (_) {} }
