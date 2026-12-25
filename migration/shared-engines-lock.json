@@ -42,8 +42,9 @@
     },
     {
       "path": "shared/desktop/app-entries.v1.js",
-      "version": "13-folder-launch",
-      "sha": "5733f9b818c6a4ddead2423f591d335a2663113b"
+      "version": "14-caleb-top-nav",
+      "sha": "88f54ecc4dcf779aee8e76d6e6694273e55debbe",
+      "source_revision": "03dd107cfce92b8ce0ea7a84faea19d7c9fc6322"
     }
   ]
 }
