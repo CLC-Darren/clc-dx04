@@ -274,7 +274,9 @@
     const frame = document.createElement('iframe');
     frame.title = trigger.textContent.trim() || '站內網站';
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-downloads');
+    // 福音車內嵌時的導航、撥號用 target="_top"；只對這個網域、且使用者點擊時放行整頁導向。
+    const topNav = destOrigin === 'https://clc-caleb-website.pages.dev' ? ' allow-top-navigation-by-user-activation' : '';
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-downloads' + topNav);
     frame.setAttribute('allow','fullscreen');
     frame.style.cssText = 'display:block;flex:1;min-height:0;width:100%;border:0;background:white';
     if (!document.getElementById('appFrame')) {
