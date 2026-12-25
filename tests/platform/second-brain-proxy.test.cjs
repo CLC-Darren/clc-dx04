@@ -42,17 +42,17 @@ test('legacy worker updates without a fetch handler or shared-origin storage cha
  assert.deepEqual(events, ['skipWaiting', 'claim']);
 });
 
-test('DX legacy Second Brain app always resolves to a same-window DX header page',()=>{
+test('DX Second Brain app opens Nexus directly in a new tab, from the new and the old address',()=>{
  const index=fs.readFileSync(new URL('file://'+__dirname+'/../../index.html'),'utf8');
  const fn=index.slice(index.indexOf('function secondBrainLink('),index.indexOf('function legacyLinkFor('));
  for(const [origin,mount] of [['https://clc-dx04.pages.dev',''],['https://linfamily.pages.dev','/dx']]){
   const link=vm.runInNewContext(fn+';secondBrainLink',{URL,URLSearchParams,location:{href:origin+mount+'/'},window:{CLCPath:{r:p=>mount+p}}});
-  for(const path of ['/','/architecture','/management']){const r=link('https://second-brain-portal.darren710404.workers.dev'+path);assert.equal(r.newTab,false);assert.equal(r.href,mount+'/open.html?secondBrain='+encodeURIComponent(path))}
+  for(const path of ['/','/architecture','/management']){for(const from of ['https://nexus.brain2nd.dev','https://second-brain-portal.darren710404.workers.dev']){const r=link(from+path);assert.equal(r.newTab,true);assert.equal(r.href,'https://nexus.brain2nd.dev'+path)}}
   assert.equal(link('https://evil.example/'),null);
   assert.equal(link('https://second-brain-portal.darren710404.workers.dev/api/catalog'),null);
  }
  assert.match(index,/const destination = secondBrainLink\(url\)/);
- const open=fs.readFileSync(new URL('file://'+__dirname+'/../../open.html'),'utf8');assert.match(open,/second-brain-dx-login\.v1\.js/);assert.match(open,/id="clc-header"/);
+ const open=fs.readFileSync(new URL('file://'+__dirname+'/../../open.html'),'utf8');assert.ok(open.includes("location.replace('https://nexus.brain2nd.dev'+sb)")&&!open.includes('second-brain-dx-login'));assert.match(open,/id="clc-header"/);
 });
 test('native DX relay uses separate cookie, rejects anonymous and refuses untrusted origin',async()=>{
  const {relay}=await import('../../shared/auth/second-brain-relay.v1.mjs');
