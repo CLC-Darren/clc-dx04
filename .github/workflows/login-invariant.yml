@@ -1,0 +1,22 @@
+name: Login invariant
+# 改到登入程式就檢查：LF 登入後 DX、YA、SR 都有登入（docs/login-architecture.md）
+on:
+  pull_request:
+    paths: ['clc-sso.js', 'shared/auth/**', 'tests/auth/**', 'tests/assist/vault.test.js', 'tests/platform/sso-vault-session.test.cjs', '.github/workflows/login-invariant.yml']
+  push:
+    branches: [main]
+    paths: ['clc-sso.js', 'shared/auth/**', 'tests/auth/**', 'tests/assist/vault.test.js', 'tests/platform/sso-vault-session.test.cjs', '.github/workflows/login-invariant.yml']
+permissions:
+  contents: read
+jobs:
+  login:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tests/assist/vault.test.js
+      - run: node --test tests/platform/sso-vault-session.test.cjs
+      - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+      - run: node tests/auth/lf-login-invariant.browser.cjs
