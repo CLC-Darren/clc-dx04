@@ -233,14 +233,75 @@
   }
 
   let openFrame;
+  // Opaque per-tab route for DX's in-header Apps. The URL carries only a random
+  // navigation id, never the destination or a credential. Restore only after the
+  // existing DX authorization gate confirms the same verified user.
+  const ROUTE_PARAM = 'clcInside', ROUTE_KEY = 'clc_dx_inside_route_v1';
+  function dxRouteHost() {
+    return (/(?:^|\.)clc-dx04\.pages\.dev$/.test(location.hostname) || !!CP.mount) &&
+      /^\/(?:index\.html)?$/.test(CP.v(location.pathname));
+  }
+  function routeOwner() {
+    const user = window.auth?.currentUser;
+    return dxRouteHost() && window.canViewAdmin === true && !window.clcGuestView &&
+      user?.emailVerified === true && user.uid ? user.uid : '';
+  }
+  function routeURL() { return new URL(location.href); }
+  function readRoute() {
+    if (!dxRouteHost()) return null;
+    const token = routeURL().searchParams.get(ROUTE_PARAM);
+    if (!token) return null;
+    try {
+      const record = JSON.parse(sessionStorage.getItem(ROUTE_KEY) || 'null');
+      if (!record || record.token !== token || record.path !== location.pathname ||
+          record.owner !== routeOwner() || !record.owner || !webURL(record.href)) return null;
+      return record;
+    } catch (_) { return null; }
+  }
+  function notifyRoute() {
+    try {
+      if (window.parent !== window && parent.CLCTrack?.syncRoute) parent.CLCTrack.syncRoute();
+      else if (window.parent !== window && parent.lfShellSyncUrl) parent.lfShellSyncUrl();
+    } catch (_) {}
+  }
+  function rememberRoute(destination, title) {
+    const owner = routeOwner();
+    if (!owner) return null;
+    try {
+      const token = crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+      const record = { token, owner, path: location.pathname, href: destination.href, title };
+      sessionStorage.setItem(ROUTE_KEY, JSON.stringify(record));
+      return record;
+    } catch (_) { return null; }
+  }
+  function clearRouteURL() {
+    if (!dxRouteHost()) return;
+    const url = routeURL();
+    if (!url.searchParams.has(ROUTE_PARAM)) return;
+    url.searchParams.delete(ROUTE_PARAM);
+    const state = { ...history.state };
+    delete state.clcAppEntriesFrame;
+    try { history.replaceState(state, '', url.href); } catch (_) {}
+    notifyRoute();
+  }
+  function restoreRoute() {
+    if (openFrame || !routeOwner()) return;
+    const record = readRoute();
+    if (record) showInHeader({ href: record.href, embed:true }, null, record);
+    else if (routeURL().searchParams.has(ROUTE_PARAM)) clearRouteURL();
+  }
+  window.addEventListener('clc-admin-changed', () => setTimeout(restoreRoute, 0));
+  document.addEventListener('DOMContentLoaded', () => setTimeout(restoreRoute, 0));
+  // A previous App history entry may be revisited with browser Forward.
+  window.addEventListener('popstate', () => setTimeout(() => { restoreRoute(); notifyRoute(); }, 0));
   const useHeaderMenu = location.origin === 'https://clc-ya-portal.pages.dev' ||
     location.origin === 'https://clc-sr-portal.pages.dev' ||
     (location.origin === 'https://clc-dx04.pages.dev' && /^\/(?:ya|sr)(?:\/|$)/.test(location.pathname)) ||
     (!!(window.CLCPath && window.CLCPath.mount) && /^\/(?:ya|sr)(?:\/|$)/.test(window.CLCPath.v(location.pathname)));
-  function showInHeader(destination, trigger) {
+  function showInHeader(destination, trigger, restoredRoute = null) {
     const header = document.getElementById('clc-header');
     if (!header || !header.getBoundingClientRect().height) return false;
-    const folder=trigger.closest?.('dialog.af-folder-dialog');
+    const folder=trigger?.closest?.('dialog.af-folder-dialog');
     if(folder?.open){
       folder.dispatchEvent(new Event('clc-folder-launch'));
       // Mixed cached versions must not leave a native modal above the new frame.
@@ -272,7 +333,7 @@
       section.append(tools);
     }
     const frame = document.createElement('iframe');
-    frame.title = trigger.textContent.trim() || '站內網站';
+    frame.title = restoredRoute?.title || trigger?.textContent?.trim() || '站內網站';
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-popups allow-downloads');
     frame.setAttribute('allow','fullscreen');
@@ -284,12 +345,25 @@
     }
     section.append(frame);
     const oldOverflow = document.body.style.overflow;
+    const route = restoredRoute || rememberRoute(destination, frame.title);
+    function saveCurrentPage() {
+      if (!route || routeURL().searchParams.get(ROUTE_PARAM) !== route.token) return;
+      try {
+        const current = new URL(frame.contentWindow.location.href);
+        if (current.origin !== new URL(route.href).origin || !['https:','http:'].includes(current.protocol) || current.username || current.password) return;
+        route.href = current.href;
+        sessionStorage.setItem(ROUTE_KEY, JSON.stringify(route));
+      } catch (_) {} // Cross-origin App: retain the launch URL.
+    }
+    frame.addEventListener('load', saveCurrentPage);
+    window.addEventListener('pagehide', saveCurrentPage);
     function position() { section.style.top = Math.max(0,header.getBoundingClientRect().bottom)+'px'; }
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(position);
     function dismiss() {
       const goBack = history.state?.clcAppEntriesFrame;
       closeFrame();
       if (goBack) history.back();
+      else clearRouteURL();
     }
     function escape(event) { if (event.key === 'Escape') dismiss(); }
     function closeFrame() {
@@ -300,7 +374,9 @@
       document.removeEventListener('keydown',escape);
       window.removeEventListener('popstate',closeFrame);
       openFrame = null;
-      if (trigger.isConnected) trigger.focus();
+      window.removeEventListener('pagehide', saveCurrentPage);
+      frame.removeEventListener('load', saveCurrentPage);
+      if (trigger?.isConnected) trigger.focus();
     }
     openFrame = closeFrame;
     position();
@@ -309,7 +385,26 @@
     document.addEventListener('keydown',escape);
     document.body.style.overflow = 'hidden';
     // 讓手機的返回鍵先關閉內嵌頁，原本站首頁仍在上一筆紀錄（DX 也一樣，不然返回會直接離開 DX）。
-    if (!history.state?.clcAppEntriesFrame) {
+    if (route) {
+      try {
+        const url = routeURL();
+        const current = url.searchParams.get(ROUTE_PARAM);
+        if (restoredRoute && !history.state?.clcAppEntriesFrame) {
+          // The track recreated the station frame. Rebuild its explicit Home -> App entry.
+          url.searchParams.delete(ROUTE_PARAM);
+          history.replaceState(history.state, '', url.href);
+        }
+        url.searchParams.set(ROUTE_PARAM, route.token);
+        if (history.state?.clcAppEntriesFrame && current === route.token) {
+          history.replaceState(history.state, '', url.href);
+        } else if (history.state?.clcAppEntriesFrame) {
+          history.replaceState({ ...history.state, clcAppEntriesFrame:true }, '', url.href);
+        } else {
+          history.pushState({ ...history.state, clcAppEntriesFrame:true }, '', url.href);
+        }
+        notifyRoute();
+      } catch (_) {}
+    } else if (!history.state?.clcAppEntriesFrame) {
       try { history.pushState({ ...history.state, clcAppEntriesFrame:true }, ''); } catch (_) {}
     }
     window.addEventListener('popstate',closeFrame);
