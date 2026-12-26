@@ -433,6 +433,12 @@ service cloud.firestore {
         allow delete: if eventId == '2026-12-27' && baptismAdmin();
       }
     }
+    // Ceremony check-in: exact same indices as the app's CEREMONY_ROLES.
+    function baptismWorker(eventId, worker) {
+      let d = get(/databases/$(database)/documents/baptism_public/$(eventId)).data;
+      return worker in d.reception || worker in d.communion
+        || (d.program.size() == 10 && worker in [d.program[6], d.program[1], d.program[4], d.program[3], d.program[7]]);
+    }
     match /baptism_public/{eventId} {
       allow get: if eventId == '2026-12-27';
       allow create, update: if eventId == '2026-12-27' && baptismAdmin()
@@ -441,8 +447,7 @@ service cloud.firestore {
       match /arrivals/{worker} {
         allow get, list: if eventId == '2026-12-27';
         allow create, update: if eventId == '2026-12-27' && signedIn()
-          && (worker in get(/databases/$(database)/documents/baptism_public/$(eventId)).data.reception
-            || worker in get(/databases/$(database)/documents/baptism_public/$(eventId)).data.communion)
+          && baptismWorker(eventId, worker)
           && request.resource.data.keys().hasOnly(['at'])
           && request.resource.data.at == request.time;
         allow delete: if eventId == '2026-12-27' && signedIn();
