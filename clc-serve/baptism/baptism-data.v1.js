@@ -31,9 +31,23 @@
        ||value.some(v=>typeof v!=="string"||(length==null&&!v.trim())||/[<>&"\\]/.test(v))) throw Error("場次資料格式有誤");
     return value;
   }
+  // 12/27 source program, ordered as the existing Firestore 10-item array.
+  const PROGRAM_ITEMS=Object.freeze([
+    {label:"程序報到"},{label:"司會"},
+    {label:"1. 敬拜",detail:"不停湧出來、揀選、奇異恩典不再有捆綁、你愛永不變（聖餐）、讓讚美飛揚（結束送禮物）"},
+    {label:"2. 讀經",detail:"羅馬書 6:3–14"},
+    {label:"3. 禱告"},{label:"4. 勉勵"},{label:"5. 受洗典禮"},
+    {label:"6. 領聖餐",detail:"敬拜團、聖餐人員"},
+    {label:"7. 見證分享"},{label:"8. 禮物拍照",detail:"讓讚美飛揚"}
+  ]);
+  // Keep these five indices aligned with baptismWorker() in Firestore rules.
+  const CEREMONY_ROLES=[[6,"主禮"],[1,"司會"],[4,"禱告"],[3,"讀經"],[7,"聖餐"]];
+  function ceremonyWorkers(program){
+    return CEREMONY_ROLES.map(([index,position])=>({name:program[index],position})).filter(w=>w.name);
+  }
   function validate(data){
     const result={program:list(data.program,10),communion:list(data.communion,8),reception:list(data.reception,12),names:list(data.names,null)};
-    if([...result.communion,...result.reception].some(n=>n.includes("/"))) throw Error("服事姓名不能包含斜線");
+    if([...result.communion,...result.reception,...ceremonyWorkers(result.program).map(w=>w.name)].some(n=>n.includes("/"))) throw Error("服事姓名不能包含斜線");
     return result;
   }
   function parseImport(doc){
@@ -59,5 +73,5 @@
       else tx.set(ref,data);
     });
   }
-  root.BaptismData={connect,role,validate,parseImport,saveEvent,toggle,date};
+  root.BaptismData={connect,role,validate,parseImport,saveEvent,toggle,date,PROGRAM_ITEMS,ceremonyWorkers};
 })(window);
