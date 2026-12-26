@@ -108,7 +108,11 @@
     if (!href) return '';
     try {
       var u = new URL(href, location.href), p = u.pathname, vp = CP.v(p);
-      if (u.origin !== location.origin || u.username || u.password || homeIndex(u.href) >= 0) return '';
+      if (u.origin !== location.origin || u.username || u.password) return '';
+      var home = homeIndex(u.href);
+      // DX's in-header App is a Home document with an opaque per-tab navigation id.
+      // The station itself validates the id and authenticated owner before reopening.
+      if (home >= 0 && !(i === 0 && home === 0 && /^[a-z0-9-]{8,80}$/i.test(u.searchParams.get('clcInside') || ''))) return '';
       if (i === 0 ? /^\/(?:lf|ya|sr|sites|api|__)(?:\/|$)/i.test(vp) : !vp.startsWith(HOMES[i])) return '';
       return p + u.search + u.hash;
     } catch (_) { return ''; }
@@ -283,7 +287,7 @@
     if (i !== cur || home) { pendingPage = ''; restoringPage = ''; }
     load(i);
     // Header 明確選站代表前往目的站首頁；原生滑動則保留已載入的頁面。
-    if (home && path(i) && actualHome(i) !== i) {
+    if (home && path(i) && (actualHome(i) !== i || (i === 0 && pageForSite(win(i).location.href, i)))) {
       try { win(i).location.replace(urlFor(i)); } catch (_) {}
     }
     cur = i;
@@ -347,6 +351,7 @@
   layout();
   window.CLCTrack = {
     current: function () { return SITES[cur]; },
+    syncRoute: function () { syncRoute(true); },
     frame: function (k) { var i = SITES.indexOf(k); return i < 0 ? null : frameOf(i); },
     // 診斷只讀狀態，沒有帳號、憑證或權限變更接口。
     status: function () { return { entry: window.CLCVault?.entry || '', entrySession: window.CLCVault?.entrySession?.() ?? null, current: SITES[cur], enabled: canSlide(), entryAllowed: entryAllowsTrack(), slots: SITES.map(function (k, i) { var o = observe(i); return { site: k, loaded: !!frameOf(i), path: path(i), role: o.role, signedIn: o.hasUser, sso: o.sso }; }) }; }
