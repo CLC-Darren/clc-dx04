@@ -1289,7 +1289,7 @@
           <span id="baptismProgramHost">司會：林漢威牧師</span>
         </div>
       </div>
-      <div class="private-tools" id="namesTools" hidden><button type="button" id="printNamesBtn" onclick="printBaptismNames()" aria-label="列印受洗名單">🖨 列印名單</button><button type="button" id="editNamesBtn" onclick="beginPrivateEdit('names')">✏️ 編輯名單</button><button type="button" id="selectRepsBtn" onclick="beginPrivateEdit('reps')">⭐ 選受洗代表</button><span id="namesEditActions" class="private-tools" hidden><button type="button" id="addnamesBtn" onclick="addPrivateRow()">＋ 新增受洗者</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="namesEditStatus" role="status"></span></div>
+      <div class="private-tools" id="namesTools" hidden><button type="button" id="printNamesBtn" onclick="printBaptismNames()" aria-label="列印受洗名單">🖨 列印名單</button><button type="button" id="pdfNamesBtn" onclick="openBaptismPrintPdf()" aria-label="受洗名單 PDF 備用輸出">PDF</button><button type="button" id="editNamesBtn" onclick="beginPrivateEdit('names')">✏️ 編輯名單</button><button type="button" id="selectRepsBtn" onclick="beginPrivateEdit('reps')">⭐ 選受洗代表</button><span id="namesEditActions" class="private-tools" hidden><button type="button" id="addnamesBtn" onclick="addPrivateRow()">＋ 新增受洗者</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="namesEditStatus" role="status"></span></div>
       <form class="private-command" id="namesCommandBox" hidden onsubmit="event.preventDefault();applyPrivateCommand('names')"><input type="text" id="namesCommand" aria-label="AI 助理指令" placeholder="AI 助理：3號移到41號後面、3號改成點水禮" autocomplete="off" maxlength="120"><button type="button" class="command-mic" id="namesCommandMic" aria-label="AI 助理語音輸入" title="語音輸入（瀏覽器優先，AI 備援）" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button><button type="submit">套用指令</button><span id="namesVoiceStatus" class="voice-status" role="status" hidden></span></form>
       <div id="baptism-list"></div>
     </section>
@@ -2362,6 +2362,7 @@
       document.getElementById("notesEditActions").hidden=kind!=="notes";
       document.getElementById("addnamesBtn").hidden=kind==="reps";
       document.getElementById("printNamesBtn").disabled=!!kind||writing||!privateRecord||!baptismGroups.length;
+      document.getElementById("pdfNamesBtn").disabled=document.getElementById("printNamesBtn").disabled;
       document.getElementById("editNamesBtn").disabled=!!kind||writing||!representativesReady;
       document.getElementById("selectRepsBtn").disabled=!!kind||writing||!representativesReady;
       document.getElementById("editNotesBtn").disabled=!!kind||writing;
@@ -2540,6 +2541,7 @@
 
     // One local A4 rendering for both native printing and the PWA PDF fallback.
     function closeBaptismPrint(restoreFocus=false){
+      document.getElementById("baptism-native-print")?.remove();
       document.getElementById("baptism-print-sheet")?.remove();
       document.getElementById("baptism-print-style")?.remove();
       if(restoreFocus)document.getElementById("printNamesBtn")?.focus();
@@ -2633,7 +2635,50 @@
       add("xref\n0 6\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
       return new Blob(parts,{type:"application/pdf"});
     }
+    // Same native-print path as YA hymn: isolate the printable document in an
+    // unsandboxed, hidden iframe, focus its browsing context, and print it.
+    // Do not replace the app with a custom preview or open a new tab.
     function printBaptismNames() {
+      if(!isBaptismAdmin||viewerMode||!privateRecord||privateEdit||writing||!baptismGroups.length)return;
+      closeBaptismPrint();
+      try{
+        const subtitle=document.getElementById("baptismProgramHost").textContent+"　"+document.getElementById("baptismSequenceCount").textContent;
+        printBaptismNative(baptismPrintCanvas(baptismGroups,subtitle));
+      }catch(e){privateStatus("無法建立系統列印文件，請重試或使用 PDF。","names");console.error("Baptism native print failed",e);}
+    }
+    function printBaptismNative(canvas){
+      document.getElementById("baptism-native-print")?.remove();
+      const frame=document.createElement("iframe");frame.id="baptism-native-print";frame.title="受洗名單列印文件";
+      frame.setAttribute("aria-hidden","true");frame.tabIndex=-1;
+      Object.assign(frame.style,{position:"fixed",right:"0",bottom:"0",width:"0",height:"0",border:"0"});
+      document.body.appendChild(frame);
+      const active=()=>frame.isConnected&&isBaptismAdmin&&!viewerMode&&!!privateRecord&&!privateEdit&&!writing;
+      const cleanup=()=>frame.remove();
+      try{
+        const win=frame.contentWindow,doc=win.document;
+        doc.open();
+        doc.write('<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title>受洗名單｜施洗順序</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0!important;padding:0!important;width:210mm;background:#fff;overflow:visible;print-color-adjust:exact;-webkit-print-color-adjust:exact}img{display:block;width:210mm;height:296.9mm;margin:0;break-inside:avoid;page-break-inside:avoid}</style></head><body></body></html>');
+        doc.close();
+        const image=doc.createElement("img");image.alt="受洗名單｜施洗順序";doc.body.appendChild(image);
+        let started=false,readyTimer,fallbackTimer;
+        const fail=()=>{clearTimeout(readyTimer);clearTimeout(fallbackTimer);if(frame.isConnected)cleanup();if(isBaptismAdmin&&!viewerMode)privateStatus("無法開啟系統列印，請重試或使用 PDF。","names");};
+        const invoke=()=>{
+          if(started)return;started=true;clearTimeout(readyTimer);
+          if(!active()){cleanup();return;}
+          win.addEventListener("afterprint",()=>{clearTimeout(fallbackTimer);setTimeout(cleanup,1000);},{once:true});
+          // No auto-open custom preview if the platform silently ignores print().
+          // Clear the temporary private DOM even on browsers that omit afterprint.
+          fallbackTimer=setTimeout(cleanup,120000);
+          try{win.focus();win.print();}catch(_){fail();}
+        };
+        image.onload=()=>setTimeout(invoke,100);
+        image.onerror=fail;
+        readyTimer=setTimeout(()=>{if(image.complete&&image.naturalWidth)invoke();else fail();},4000);
+        image.src=canvas.toDataURL("image/png");
+        if(image.complete&&image.naturalWidth)setTimeout(invoke,100);
+      }catch(e){cleanup();throw e;}
+    }
+    function openBaptismPrintPdf() {
       if(!isBaptismAdmin||viewerMode||!privateRecord||privateEdit||writing||!baptismGroups.length)return;
       closeBaptismPrint();
       const doc=document;
@@ -2660,7 +2705,7 @@
         const active=()=>isBaptismAdmin&&!viewerMode&&!!privateRecord&&sheet.isConnected;
         const nativePrint=()=>{
           if(!active())return;
-          try{window.print();}catch(_){status.textContent="此裝置無法直接開啟列印選單，請分享或下載 PDF。";}
+          try{printBaptismNative(canvas);}catch(_){status.textContent="此裝置無法直接開啟列印選單，請分享或下載 PDF。";}
         };
         const button=(label,fn)=>{const b=add(toolbar,"button",label);b.type="button";b.onclick=fn;return b;};
         let pdf;
@@ -2687,8 +2732,7 @@
         button("關閉",()=>closeBaptismPrint(true));
         sheet.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();closeBaptismPrint(true);}});
         printButton.focus();
-        // Keep the preview visible even if the platform silently ignores window.print().
-        nativePrint();
+        // Explicit PDF backup only; the main print action never opens this custom overlay.
       }catch(e){closeBaptismPrint();privateStatus("無法建立列印預覽，請重新整理後重試。","names");console.error("Baptism print preview failed",e);}
     }
 
