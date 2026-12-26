@@ -12,26 +12,24 @@
     render(el,ui,loaded){
       const {data,migrated}=loaded, currentEpoch=epoch;
       const card=create("div","lfa-card"), box=create("div","migration-content");
-      const heading=create("p","lfa-label",migrated?"場次已初始化":"首次移轉：保留既有場次名單及服事資料");
-      const info=create("p","lfa-hint","可直接保留原場次，或選擇既有 Firestore JSON 更新服事姓名與受洗順序。公開資料與受保護資料將同時儲存。");
+      const heading=create("p","lfa-label",migrated?"場次 JSON 匯入":"首次移轉：匯入場次資料");
+      const info=create("p","lfa-hint","選擇既有 Firestore JSON 更新場次。受洗名單與施洗須知可在正式頁面直接編輯；本處只保留 JSON 匯入，既有施洗須知不會被覆寫。");
       const input=create("input");input.type="file";input.accept=".json,application/json";
-      const label=create("label","lfa-label","施洗須知（每行一項）");
-      const notes=create("textarea","lfa-input");notes.value=Array.isArray(data?.notes)?data.notes.join("\n"):"";notes.placeholder="首次移轉請將原施洗須知逐項貼入";
-      label.append(notes);
-      const button=create("button","lfa-btn lfa-btn-primary",migrated?"儲存":"初始化公開資料並儲存");button.type="button";
+      const button=create("button","lfa-btn lfa-btn-primary",migrated?"匯入場次 JSON":"初始化公開資料並儲存");button.type="button";button.disabled=true;
+      input.onchange=()=>{button.disabled=!input.files[0];};
       const status=create("p","lfa-hint");status.setAttribute("role","status");
       button.onclick=async()=>{
         const file=input.files[0];button.disabled=true;status.textContent="正在儲存…";
         try{
           if(currentEpoch!==epoch||!sessionRole.admin)throw Error("登入已變更");
           if(file&&file.size>256000)throw Error("檔案須小於 256 KB");
-          const values=file?BaptismData.parseImport(JSON.parse(await file.text())):BaptismData.validate(data||{});
-          const entries=notes.value.split("\n").map(n=>n.trim()).filter(Boolean);
+          const values=BaptismData.parseImport(JSON.parse(await file.text()));
+          const entries=Array.isArray(data?.notes)?data.notes:[];
           await BaptismData.saveEvent(api,values,entries,data);
           status.textContent="已儲存；公開資料與私有資料同步完成。";ui.toast("已儲存");button.textContent="已儲存，請重新整理後再編輯";
         }catch(e){status.textContent=e.message;ui.toast("未儲存",true);button.disabled=false;}
       };
-      box.append(heading,info,input,label,button,status);card.append(box);el.append(card);
+      box.append(heading,info,input,button,status);card.append(box);el.append(card);
     }},
     {id:"permissions",title:"管理員",icon:"👤",desc:"僅限 Baptism 權限，不影響 DX 全站",type:"users",
       roles:[{value:"admin",label:"Admin"}],superusers:CLCRoles.SUPERUSERS,

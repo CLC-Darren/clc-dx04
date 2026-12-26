@@ -1064,7 +1064,7 @@
     h1 { font-size:22px; }
     main { max-width:1500px; padding:18px 24px 60px; }
     .toolbar-search { margin:0; }
-    .toolbar-search input { min-height:44px; padding-top:10px; padding-bottom:10px; border-radius:10px; font-size:16px; }
+    .toolbar-search input { min-height:44px; padding-top:10px; padding-bottom:10px; border-radius:999px; font-size:16px; }
     .page-gear { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; }
     #viewerExitBtn { border:1px solid var(--border); background:var(--surface); color:var(--text-primary); font:inherit; padding:3px 8px; border-radius:8px; cursor:pointer; }
     .segmented-control { max-width:100%; width:auto; }
@@ -1082,7 +1082,8 @@
       .program-row { grid-template-columns:minmax(100px,.8fr) minmax(0,1.2fr); }
       .program-detail { grid-column:1/-1; }
     }
-  </style>
+  .private-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}.private-tools>span.private-tools{margin:0}.private-tools button,.private-row-actions button{min-height:44px;min-width:44px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text-primary);font:inherit;font-size:15px;font-weight:600;padding:8px 12px;cursor:pointer}.private-tools button[data-primary]{background:#007e8a;color:white;border-color:#007e8a}.private-tools button:disabled,.private-row-actions button:disabled{opacity:.45;cursor:default}.private-status{color:var(--text-secondary);font-size:14px;overflow-wrap:anywhere}.private-edit-row{align-items:flex-start}.private-edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;flex:1;min-width:0}.private-edit-fields label{display:grid;gap:4px;color:var(--text-secondary);font-size:13px}.private-edit-fields input,.private-edit-fields select,.private-note-text{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;color:var(--text-primary);background:var(--surface);font:inherit;font-size:16px}.private-note-text{flex:1;resize:vertical;min-height:88px;line-height:1.5}.private-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.private-row-actions button{padding:6px}.bap-rep-check{width:24px;height:24px;margin:0;accent-color:#007e8a;cursor:pointer}.bap-rep-label{color:#b77a00;font-size:14px;font-weight:700;white-space:nowrap}[data-theme="dark"] .bap-rep-label{color:#ffb340}.bap-name{white-space:normal;overflow-wrap:anywhere}@media(max-width:680px){.private-edit-row{flex-wrap:wrap}.private-edit-fields,.private-note-text{min-width:calc(100% - 50px)}.private-row-actions{margin-inline-start:auto}}
+</style>
 </head>
 <body>
 
@@ -1243,6 +1244,7 @@
     <!-- ==================== PAGE 5: 施洗者注意事項 ==================== -->
     <section id="panel-baptizer" class="tab-panel" role="tabpanel">
       <div class="section-header"><h3 class="section-title">施洗者注意事項</h3></div>
+      <div class="private-tools" id="notesTools" hidden><button type="button" id="editNotesBtn" onclick="beginPrivateEdit('notes')">✏️ 編輯須知</button><span id="notesEditActions" class="private-tools" hidden><button type="button" id="addnotesBtn" onclick="addPrivateRow()">＋ 新增項目</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="notesEditStatus" role="status"></span></div>
       <div class="note-list" id="privateNotes"></div>
     </section>
 
@@ -1255,7 +1257,7 @@
           <span id="baptismProgramHost">司會：林漢威牧師</span>
         </div>
       </div>
-      <div class="bap-hint">按姓名右邊的「選代表」即可設為受洗代表，再按一次取消。</div>
+      <div class="private-tools" id="namesTools" hidden><button type="button" id="editNamesBtn" onclick="beginPrivateEdit('names')">✏️ 編輯名單</button><button type="button" id="selectRepsBtn" onclick="beginPrivateEdit('reps')">⭐ 選受洗代表</button><span id="namesEditActions" class="private-tools" hidden><button type="button" id="addnamesBtn" onclick="addPrivateRow()">＋ 新增受洗者</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="namesEditStatus" role="status"></span></div>
       <div id="baptism-list"></div>
     </section>
 
@@ -1319,7 +1321,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="../../shared/auth/roles.v1.js?v=1.1"></script>
-  <script src="baptism-data.v1.js?v=3"></script>
+  <script src="baptism-data.v1.js?v=4"></script>
   <script src="../../shared/page-menu/page-menu.v1.js?v=20261226"></script>
   <script>
     // =========================================================================
@@ -2273,32 +2275,137 @@
     let baptismGroups = [];
 
     let baptismReps = [], privateEntries = [];
-    async function toggleBaptismRep(name) {
-      if (!isBaptismAdmin || !representativesReady) return;
-      const entry=privateEntries.find(e=>e.split("（")[0]===name);
-      if (!entry) return;
-      await performWrite(()=>BaptismData.toggle(api,api.reps.doc(encodeURIComponent(entry)),{selected:true,entry}));
+    let privateRecord=null, privateEdit=null;
+    const baptismDistricts = Object.create(null);
+    function bapRowHtml(num, name, gender, note, extra, searchText, entry, district, summary=false) {
+      const isRep=repEntries().includes(entry), selecting=privateEdit?.kind==="reps";
+      const check=selecting&&!summary?`<input type="checkbox" class="bap-rep-check" aria-label="選擇第 ${num} 位受洗者為代表" data-entry-index="${Number(num)-1}" onchange="changeRepDraft(this)" ${privateEdit.selected.has(entry)?"checked":""}>`:"";
+      return `<div class="bap-row ${isRep?"is-rep":""}" data-search="${num} ${name} ${gender} ${district} ${searchText}">
+        <span class="bap-num">${num}</span><span class="bap-main"><span class="bap-name">${name}</span><span class="bap-district">${district}${note?` · ${note}`:""}</span></span>
+        ${extra}${gender?`<span class="pos-pill ${gender==="姊妹"?"pink":"blue"}">${gender}</span>`:""}${check||(!summary&&isRep?'<span class="bap-rep-label">★ 代表</span>':"")}
+      </div>`;
     }
-
-    // 牧區小組：名字 → "牧區-小組"，取得資料後填入即可
-    const baptismDistricts = {};
-
-    function bapRowHtml(num, name, gender, note, extra, searchText) {
-      const isRep = baptismReps.includes(name);
-      const district = baptismDistricts[name] || "";
-      return `
-        <div class="bap-row ${isRep ? "is-rep" : ""}" data-search="${num} ${name} ${gender} ${baptismDistricts[name] || ""} ${searchText}">
-          <span class="bap-num">${num}</span>
-          <span class="bap-main">
-            <span class="bap-name">${name}</span>
-            <span class="bap-district">${district}${note ? ` · ${note}` : ""}</span>
-          </span>
-          ${extra}
-          ${gender ? `<span class="pos-pill ${gender === "姊妹" ? "pink" : "blue"}">${gender}</span>` : ""}
-          <button type="button" class="bap-rep-btn" onclick="toggleBaptismRep(this.closest('.bap-row').querySelector('.bap-name').textContent)">${isRep ? "★ 代表" : "選代表"}</button>
-        </div>`;
+    function privateNode(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;return el;}
+    function chosenEntry(entry,names=privateEntries){
+      if(names.includes(entry))return entry;
+      const name=BaptismData.parseEntry(entry).name, matches=names.filter(e=>BaptismData.parseEntry(e).name===name);
+      return matches.length===1?matches[0]:null;
     }
-
+    function repEntries(){return [...new Set(baptismReps.map(e=>chosenEntry(e)).filter(Boolean))];}
+    function updatePrivateControls(){
+      const show=!!(isBaptismAdmin&&!viewerMode&&privateRecord), kind=privateEdit?.kind;
+      document.getElementById("namesTools").hidden=!show;
+      document.getElementById("notesTools").hidden=!show;
+      document.getElementById("editNamesBtn").hidden=kind==="names"||kind==="reps";
+      document.getElementById("selectRepsBtn").hidden=kind==="names"||kind==="reps";
+      document.getElementById("editNotesBtn").hidden=kind==="notes";
+      document.getElementById("namesEditActions").hidden=kind!=="names"&&kind!=="reps";
+      document.getElementById("notesEditActions").hidden=kind!=="notes";
+      document.getElementById("addnamesBtn").hidden=kind==="reps";
+      document.getElementById("editNamesBtn").disabled=!!kind||writing||!representativesReady;
+      document.getElementById("selectRepsBtn").disabled=!!kind||writing||!representativesReady;
+      document.getElementById("editNotesBtn").disabled=!!kind||writing;
+      document.getElementById("searchInput").disabled=kind==="notes"||kind==="names";
+      document.querySelectorAll("#namesEditActions button,#notesEditActions button").forEach(b=>b.disabled=writing);
+      document.querySelectorAll(".private-edit-row input,.private-edit-row select,.private-edit-row textarea,.bap-rep-check").forEach(b=>b.disabled=writing);
+      if(writing)document.querySelectorAll(".private-row-actions button").forEach(b=>b.disabled=true);
+    }
+    function privateStatus(text,kind=privateEdit?.kind){document.getElementById(kind==="notes"?"notesEditStatus":"namesEditStatus").textContent=text;}
+    function beginPrivateEdit(kind){
+      if(!isBaptismAdmin||viewerMode||writing||privateEdit||!privateRecord||(!representativesReady&&kind!=="notes"))return;
+      const expected=[...(privateRecord[kind==="notes"?"notes":"names"]||[])];
+      if(kind==="reps"){
+        const before=baptismReps.filter(e=>chosenEntry(e,expected));
+        privateEdit={kind,expected,before,selected:new Set(before.map(e=>chosenEntry(e,expected)))};
+      }else privateEdit={kind,expected,rows:kind==="notes"?[...expected]:expected.map(e=>({...BaptismData.parseEntry(e),original:e}))};
+      const search=document.getElementById("searchInput");search.value="";handleSearch("");
+      privateStatus(kind==="reps"?"勾選受洗代表後，按確認儲存。":"在原頁直接編輯，使用上下箭頭調整順序。");
+      updatePrivateControls();
+      if(kind==="reps")renderBaptismList();else renderPrivateEditor();
+    }
+    function changeRepDraft(input){
+      if(privateEdit?.kind!=="reps"||writing||!isBaptismAdmin)return;
+      const entry=privateEdit.expected[Number(input.dataset.entryIndex)];
+      if(entry){if(input.checked)privateEdit.selected.add(entry);else privateEdit.selected.delete(entry);}
+    }
+    function addPrivateRow(){
+      if(!privateEdit||writing||!isBaptismAdmin||privateEdit.kind==="reps")return;
+      const e=privateEdit;
+      if(e.rows.length>=(e.kind==="notes"?30:200)){privateStatus("已達項目上限");return;}
+      if(e.kind==="notes")e.rows.push("");
+      else {const prior=e.rows[e.rows.length-1]||{};e.rows.push({name:"",district:"",gender:prior.gender||"",section:prior.section||"",pastor:prior.pastor||""});}
+      renderPrivateEditor();
+      const field=document.querySelector((e.kind==="notes"?"#privateNotes":"#baptism-list")+" .private-edit-row:last-child input, "+(e.kind==="notes"?"#privateNotes":"#baptism-list")+" .private-edit-row:last-child textarea");
+      field?.focus();
+    }
+    function movePrivateRow(i,delta){
+      if(!privateEdit||writing||!isBaptismAdmin)return;
+      const rows=privateEdit.rows,j=i+delta;
+      if(!rows||j<0||j>=rows.length)return;
+      [rows[i],rows[j]]=[rows[j],rows[i]];renderPrivateEditor();
+    }
+    function deletePrivateRow(i){
+      if(!privateEdit?.rows||writing||!isBaptismAdmin)return;
+      privateEdit.rows.splice(i,1);renderPrivateEditor();
+    }
+    function renderPrivateEditor(){
+      const edit=privateEdit;if(!edit?.rows||!isBaptismAdmin)return;
+      const isNotes=edit.kind==="notes",host=document.getElementById(isNotes?"privateNotes":"baptism-list"),list=isNotes?host:privateNode("div","bap-rows");
+      host.replaceChildren();if(!isNotes)host.append(list);
+      edit.rows.forEach((value,i)=>{
+        const row=privateNode("div",(isNotes?"note-item":"bap-row")+" private-edit-row");
+        row.append(privateNode("span",isNotes?"note-num":"bap-num",i+1));
+        if(isNotes){
+          const input=privateNode("textarea","private-note-text");input.value=value;input.setAttribute("aria-label","第 "+(i+1)+" 項須知");input.maxLength=4000;input.oninput=()=>{edit.rows[i]=input.value;};row.append(input);
+        }else{
+          const fields=privateNode("div","private-edit-fields");
+          for(const [key,label] of [["name","姓名"],["district","分堂／牧區／小組"],["gender","性別"],["section","施洗分段"],["pastor","施洗者"]]){
+            const wrap=privateNode("label","",label),input=privateNode(key==="gender"?"select":"input");
+            if(key==="gender"){for(const choice of ["","姊妹","弟兄"]){const opt=privateNode("option","",choice||"未指定");opt.value=choice;input.append(opt);}}
+            else {input.type="text";input.maxLength=200;}
+            input.value=value[key]||"";input.oninput=()=>{value[key]=input.value;};wrap.append(input);fields.append(wrap);
+          }row.append(fields);
+        }
+        const actions=privateNode("div","private-row-actions");
+        for(const [label,title,fn,disabled] of [["↑","上移",()=>movePrivateRow(i,-1),i===0],["↓","下移",()=>movePrivateRow(i,1),i===edit.rows.length-1],["×","刪除此項",()=>deletePrivateRow(i),false]]){
+          const button=privateNode("button","",label);button.type="button";button.title=title;button.setAttribute("aria-label",title+"第 "+(i+1)+" 項");button.disabled=disabled;button.onclick=fn;actions.append(button);
+        }
+        row.append(actions);list.append(row);
+      });
+    }
+    function renderNotes(){
+      if(privateEdit?.kind==="notes")return;
+      const notes=document.getElementById("privateNotes");notes.replaceChildren();
+      (privateRecord?.notes||[]).forEach((n,i)=>{
+        const row=privateNode("div","note-item");row.append(privateNode("span","note-num",i+1),privateNode("div","note-body",n));notes.append(row);
+      });
+      if(!notes.children.length)notes.textContent="尚無施洗須知。";
+    }
+    function cancelPrivateEdit(){
+      if(writing)return;
+      const kind=privateEdit?.kind;privateEdit=null;privateStatus("",kind);
+      if(privateRecord)renderPrivate(privateRecord);else updatePrivateControls();
+    }
+    async function savePrivateEdit(){
+      const edit=privateEdit;if(!edit||writing||!isBaptismAdmin||viewerMode)return;
+      const current=generation;writing=true;updatePrivateControls();updateRollUI();privateStatus("正在儲存…");
+      try{
+        if(edit.kind==="reps"){
+          // Preserve unmatched historical representative entries; touched records only.
+          await BaptismData.saveRepresentatives(api,edit.before,[...edit.selected],edit.expected);
+          if(current!==generation)return;
+          baptismReps=[...baptismReps.filter(e=>!edit.before.includes(e)),...edit.selected];
+        }else{
+          const values=edit.kind==="notes"?edit.rows.map(n=>n.trim()):edit.rows.map(BaptismData.formatEntry);
+          if(edit.kind==="names"&&repEntries().some(e=>!values.includes(e)))throw Error("請先取消受洗代表，再修改或刪除該代表的資料");
+          await BaptismData.savePrivateField(api,edit.kind,values,edit.expected);
+          if(current!==generation)return;
+          privateRecord={...privateRecord,[edit.kind]:values};
+        }
+        privateEdit=null;renderPrivate(privateRecord);privateStatus("已同步儲存",edit.kind);
+      }catch(e){if(current===generation)privateStatus(e.message||"儲存失敗，請重試",edit.kind);}
+      finally{writing=false;if(privateEdit?.rows)renderPrivateEditor();updatePrivateControls();updateRollUI();}
+    }
     // Maintain the existing Firestore string-array format. Group metadata is optional
     // so earlier uploads with only a name or name + district still render correctly.
     function parseBaptismNames(names) {
@@ -2317,28 +2424,29 @@
           group = { section, pastor, people: [] };
           groups.push(group);
         }
-        group.people.push([String(index + 1), name, gender, ""]);
+        group.people.push([String(index + 1), name, gender, "", entry, district]);
       });
       return groups.map(g => ({ ...g, title: `${g.section}（${g.people.length} 位）` }));
     }
 
     function renderBaptismList() {
       const all = baptismGroups.flatMap(g => g.people.map(p => ({ p, g })));
-      const reps = baptismReps.map(n => all.find(x => x.p[1] === n)).filter(Boolean);
+      if(privateEdit?.kind==="names")return renderPrivateEditor();
+      const reps = privateEdit?.kind==="reps"?[]:repEntries().map(n => all.find(x => x.p[4] === n)).filter(Boolean);
       const repHtml = reps.length ? `
         <div class="bap-group bap-rep-card">
           <h3 class="bap-group-title">⭐ 受洗代表（${reps.length} 位）</h3>
           <div class="bap-rows">
-            ${reps.map(({ p: [num, name, gender], g }) =>
-              bapRowHtml(num, name, gender, g.title.replace(/^[\d-]+\.\s*/, "").replace(/\s*\d+\s*位$/, ""), "", "受洗代表")).join("")}
+            ${reps.map(({ p: [num, name, gender, note, entry, district], g }) =>
+              bapRowHtml(num, name, gender, g.title.replace(/^[\d-]+\.\s*/, "").replace(/\s*\d+\s*位$/, ""), "", "受洗代表", entry, district, true)).join("")}
           </div>
         </div>` : "";
       document.getElementById("baptism-list").innerHTML = repHtml + baptismGroups.map(g => `
         <div class="bap-group">
           <h3 class="bap-group-title">${g.title} ${g.pastor ? `<span>· 請${g.pastor}施洗</span>` : ""}</h3>
           <div class="bap-rows">
-            ${g.people.map(([num, name, gender, note]) =>
-              bapRowHtml(num, name, gender, note, "", `${g.title} ${g.pastor}`)).join("")}
+            ${g.people.map(([num, name, gender, note, entry, district]) =>
+              bapRowHtml(num, name, gender, note, "", `${g.title} ${g.pastor}`, entry, district)).join("")}
           </div>
         </div>`).join("");
     }
@@ -2500,7 +2608,8 @@
     function handleSearch(query) {
       const q = query.trim().toLowerCase();
       document.querySelectorAll(".worker-card, .roll-row, .bap-row, .program-row").forEach(card => {
-        const text = card.getAttribute("data-search").toLowerCase();
+        const raw=card.getAttribute("data-search");if(raw==null)return;
+        const text = raw.toLowerCase();
         card.style.display = text.includes(q) ? "" : "none";
       });
     }
@@ -2623,7 +2732,8 @@
     function setGearOpen(open){pageMenu.setOpen(open);}
     function togglePageGear(){pageMenu.toggle();}
     function clearPrivate(){
-      isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];
+      isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];privateRecord=null;privateEdit=null;
+      updatePrivateControls();privateStatus("","notes");privateStatus("","names");
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
       document.getElementById("baptism-list").replaceChildren();document.getElementById("privateNotes").replaceChildren();
       document.getElementById("baptismSequenceCount").textContent="";document.getElementById("baptismProgramHost").textContent="";
@@ -2633,19 +2743,15 @@
       privateUnsub?.();repsUnsub?.();privateUnsub=repsUnsub=null;
     }
     function renderPrivate(data){
-      const safe=BaptismData.validate(data);privateEntries=safe.names;
+      const safe=BaptismData.validate(data);privateEntries=safe.names;privateRecord=data;
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
       baptismGroups=parseBaptismNames(safe.names);
       document.getElementById("baptismSequenceCount").textContent="施洗順序 共 "+safe.names.length+" 人";
       document.getElementById("baptismProgramHost").textContent="司會："+safe.program[1];
-      const notes=document.getElementById("privateNotes");notes.replaceChildren();
-      (Array.isArray(data.notes)?data.notes:[]).forEach((n,i)=>{
-        const row=document.createElement("div");row.className="note-item";
-        const num=document.createElement("span");num.className="note-num";num.textContent=i+1;
-        const body=document.createElement("div");body.className="note-body";body.textContent=n;row.append(num,body);notes.append(row);
-      });
-      if(!notes.children.length)notes.textContent="請至管理後台完成施洗須知移轉。";
-      renderBaptismList();handleSearch(document.getElementById("searchInput").value);
+      renderNotes();
+      if(!privateEdit||privateEdit.kind==="notes")renderBaptismList();
+      updatePrivateControls();
+      handleSearch(document.getElementById("searchInput").value);
     }
     async function performWrite(fn){
       if(writing||viewerMode)return;writing=true;updateRollUI();
@@ -2691,8 +2797,8 @@
           },()=>{if(current===generation)clearPrivate();});
           repsUnsub=api.reps.onSnapshot({includeMetadataChanges:true},ss=>{
             if(current!==generation||ss.metadata.fromCache||ss.metadata.hasPendingWrites)return;
-            baptismReps=[...new Set(ss.docs.map(d=>String(d.data().entry||"").split("（")[0]))];
-            representativesReady=true;renderBaptismList();handleSearch(document.getElementById("searchInput").value);
+            baptismReps=[...new Set(ss.docs.map(d=>String(d.data().entry||"")).filter(Boolean))];
+            representativesReady=true;updatePrivateControls();if(!privateEdit||privateEdit.kind==="notes")renderBaptismList();handleSearch(document.getElementById("searchInput").value);
           },()=>{if(current===generation)clearPrivate();});
           let saved;try{saved=localStorage.getItem("clc-baptism-tab");}catch(_){}if(["baptism","baptizer"].includes(saved))switchTab(saved);
         }catch(e){if(current===generation)clearPrivate();}
