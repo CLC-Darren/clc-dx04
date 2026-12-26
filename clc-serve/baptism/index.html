@@ -2538,41 +2538,158 @@
       return groups.map(g => ({ ...g, title: `${g.section}（${g.people.length} 位）` }));
     }
 
+    // One local A4 rendering for both native printing and the PWA PDF fallback.
+    function closeBaptismPrint(restoreFocus=false){
+      document.getElementById("baptism-print-sheet")?.remove();
+      document.getElementById("baptism-print-style")?.remove();
+      if(restoreFocus)document.getElementById("printNamesBtn")?.focus();
+    }
+    function baptismPrintCanvas(groups,subtitle){
+      const canvas=document.createElement("canvas");
+      const W=595.28,H=841.89,M=22.68,gap=8.5,colW=(W-2*M-gap)/2;
+      canvas.width=2382;canvas.height=3368;
+      canvas.setAttribute("aria-label","受洗名單 A4 列印預覽");
+      const ctx=canvas.getContext("2d");
+      ctx.scale(canvas.width/W,canvas.height/H);
+      ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+      ctx.textBaseline="top";
+      const font=(size,bold=false)=>{ctx.font=(bold?"600 ":"")+size+'px "Microsoft JhengHei","PingFang TC","Noto Sans TC","Noto Sans CJK TC","Noto Sans CJK SC",Arial,sans-serif';};
+      const wrap=(value,width)=>{
+        const lines=[];let line="";
+        for(const c of String(value??"")){
+          if(c==="\n"){lines.push(line);line="";continue;}
+          if(line&&ctx.measureText(line+c).width>width){lines.push(line);line=c;}else line+=c;
+        }
+        lines.push(line);return lines;
+      };
+      const weights=groups.map(g=>g.people.length+1),total=weights.reduce((a,b)=>a+b,0);
+      let split=groups.length,best=Infinity,sum=0;
+      for(let i=1;i<groups.length;i++){sum+=weights[i-1];const d=Math.abs(total-2*sum);if(d<best){best=d;split=i;}}
+      const colors=["#eeeeee","#dcebd6","#fff1cc","#fce5d3","#ead6e3","#d5e2f6"];
+      const widths=[.13,.38,.24,.25].map(w=>w*colW);
+      ctx.fillStyle="#111";font(14,true);ctx.fillText("受洗名單｜施洗順序",M,M);
+      font(10);const subLines=wrap(subtitle,W-2*M);
+      subLines.forEach((line,i)=>ctx.fillText(line,M,M+20+i*12));
+      const top=M+20+subLines.length*12+5,available=H-M-top;
+      function layout(size){
+        const pad=size*.20,lineH=size*1.25;
+        const columns=[groups.slice(0,split),groups.slice(split)].map(part=>{
+          const rows=[];
+          function add(values,header,color){
+            font(size,header);
+            const ws=header?[colW]:widths;
+            const cells=values.map((v,i)=>wrap(v,ws[i]-2*pad));
+            const height=Math.max(...cells.map(c=>c.length))*lineH+2*pad;
+            rows.push({cells,ws,height,header,color});
+          }
+          for(const g of part){
+            const n=Number(g.section.match(/^\d+/)?.[0]);
+            add([g.title+(g.pastor?"－請"+g.pastor+"施洗":"")],true,colors[n-1]||colors[0]);
+            for(const [num,name,gender,note] of g.people)add([num,name,gender,note],false,"#fff");
+          }
+          return {rows,height:rows.reduce((a,r)=>a+r.height,0)};
+        });
+        return {columns,pad,lineH,height:Math.max(...columns.map(c=>c.height))};
+      }
+      let size=10,plan=layout(size);
+      while(plan.height>available&&size>3){size=Math.max(3,size-.25);plan=layout(size);}
+      const scale=Math.min(1,available/Math.max(1,plan.height));
+      ctx.save();ctx.translate(M,top);ctx.scale(1,scale);
+      plan.columns.forEach((column,i)=>{
+        let y=0;
+        for(const row of column.rows){
+          let x=i*(colW+gap);
+          row.cells.forEach((lines,j)=>{
+            const width=row.ws[j];
+            ctx.fillStyle=row.color;ctx.fillRect(x,y,width,row.height);
+            ctx.strokeStyle="#777";ctx.lineWidth=.65;ctx.strokeRect(x,y,width,row.height);
+            ctx.fillStyle="#111";font(size,row.header);
+            ctx.textAlign=row.header?"left":"center";
+            lines.forEach((line,k)=>ctx.fillText(line,row.header?x+plan.pad:x+width/2,y+plan.pad+k*plan.lineH));
+            x+=width;
+          });
+          y+=row.height;
+        }
+      });
+      ctx.restore();
+      return canvas;
+    }
+    function baptismPrintPdf(canvas){
+      // JPEG-backed single-page PDF, generated on-device without third-party services.
+      const jpeg=Uint8Array.from(atob(canvas.toDataURL("image/jpeg",.95).split(",")[1]),c=>c.charCodeAt(0));
+      const enc=new TextEncoder(),parts=[],offsets=[0];let length=0;
+      function add(value){const bytes=typeof value==="string"?enc.encode(value):value;parts.push(bytes);length+=bytes.length;}
+      function obj(id,body){offsets[id]=length;add(id+" 0 obj\n");add(body);add("\nendobj\n");}
+      add("%PDF-1.4\n");
+      obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+      obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+      obj(3,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");
+      offsets[4]=length;
+      add("4 0 obj\n<< /Type /XObject /Subtype /Image /Width "+canvas.width+" /Height "+canvas.height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpeg.length+" >>\nstream\n");
+      add(jpeg);add("\nendstream\nendobj\n");
+      const stream="q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n";
+      obj(5,"<< /Length "+enc.encode(stream).length+" >>\nstream\n"+stream+"endstream");
+      const xref=length;
+      add("xref\n0 6\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n");
+      return new Blob(parts,{type:"application/pdf"});
+    }
     function printBaptismNames() {
       if(!isBaptismAdmin||viewerMode||!privateRecord||privateEdit||writing||!baptismGroups.length)return;
+      closeBaptismPrint();
       const doc=document;
-      doc.getElementById("baptism-print-sheet")?.remove();
-      doc.getElementById("baptism-print-style")?.remove();
-      const style=doc.createElement("style");style.id="baptism-print-style";
-      style.textContent=`#baptism-print-sheet{position:fixed;left:-10000px;top:0;width:194mm;box-sizing:border-box;color:#111;background:#fff;font:10pt Arial,"Microsoft JhengHei",sans-serif}#baptism-print-sheet *{box-sizing:border-box}#baptism-print-sheet h1{font-size:14pt;margin:0 0 2mm;color:#111}#baptism-print-sheet p{margin:0 0 2mm;color:#111}#baptism-print-sheet .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3mm;align-items:start}#baptism-print-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}#baptism-print-sheet td,#baptism-print-sheet th{border:0.3mm solid #777;padding:0.7mm 1mm;line-height:1.15;font-size:inherit;color:#111;overflow-wrap:anywhere}#baptism-print-sheet th{text-align:left;font-weight:600;print-color-adjust:exact;-webkit-print-color-adjust:exact}#baptism-print-sheet td{text-align:center;background:#fff}@media print{@page{size:A4 portrait;margin:8mm}html,body{margin:0!important;padding:0!important;height:auto!important;overflow:visible!important;background:white!important}body>*:not(#baptism-print-sheet){display:none!important}#baptism-print-sheet{display:block!important;position:static!important;visibility:visible!important;break-inside:avoid}#baptism-print-sheet tr{break-inside:avoid}}`;
-      doc.head.append(style);
-      const add=(parent,tag,value)=>{const el=doc.createElement(tag);if(value!=null)el.textContent=value;parent.append(el);return el;};
-      const sheet=add(doc.body,"main");sheet.id="baptism-print-sheet";
-      add(sheet,"h1","受洗名單｜施洗順序");
-      add(sheet,"p",document.getElementById("baptismProgramHost").textContent+"　"+document.getElementById("baptismSequenceCount").textContent);
-      const cols=add(sheet,"div");cols.className="cols";
-      const groups=baptismGroups;
-      const weights=groups.map(g=>g.people.length+1);
-      const total=weights.reduce((a,b)=>a+b,0);
-      let split=groups.length, best=Infinity, sum=0;
-      for(let i=1;i<groups.length;i++){sum+=weights[i-1];const delta=Math.abs(total-2*sum);if(delta<best){best=delta;split=i;}}
-      const colors=["#eeeeee","#dcebd6","#fff1cc","#fce5d3","#ead6e3","#d5e2f6"];
-      for(const part of [groups.slice(0,split),groups.slice(split)]){
-        const table=add(cols,"table");
-        const cg=add(table,"colgroup");for(const w of [13,38,24,25])add(cg,"col").style.width=w+"%";
-        const body=add(table,"tbody");
-        for(const g of part){
-          const tr=add(body,"tr"),th=add(tr,"th",g.title+(g.pastor?"－請"+g.pastor+"施洗":""));th.colSpan=4;
-          const n=Number(g.section.match(/^\d+/)?.[0]);th.style.background=colors[n-1]||colors[0];
-          for(const [num,name,gender,note] of g.people){const row=add(body,"tr");for(const v of [num,name,gender,note])add(row,"td",v);}
-        }
-      }
-      const limit=280*96/25.4;let size=10;
-      while(sheet.getBoundingClientRect().height>limit&&size>7){size-=0.25;sheet.style.fontSize=size+"pt";}
-      const height=sheet.getBoundingClientRect().height;if(height>limit)sheet.style.zoom=String(limit/height);
-      const cleanup=()=>{sheet.remove();style.remove();};
-      window.addEventListener("afterprint",cleanup,{once:true});
-      try{window.print();}catch(e){cleanup();alert("此裝置未能開啟列印選單。");}
+      try{
+        const subtitle=doc.getElementById("baptismProgramHost").textContent+"　"+doc.getElementById("baptismSequenceCount").textContent;
+        const canvas=baptismPrintCanvas(baptismGroups,subtitle);
+        const style=doc.createElement("style");style.id="baptism-print-style";
+        style.textContent=`#baptism-print-sheet{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;background:#e5e7eb;color:#111;font:14px Arial,"Microsoft JhengHei",sans-serif}
+#baptism-print-sheet .print-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px;background:#fff;box-shadow:0 1px 4px #0002}
+#baptism-print-sheet .print-toolbar strong{margin-right:auto}
+#baptism-print-sheet .print-toolbar button{padding:8px 12px;border:1px solid #999;border-radius:6px;background:#fff;color:#111;cursor:pointer;font:inherit}
+#baptism-print-sheet .print-status{padding:6px 10px;font-size:12px;color:#333}
+#baptism-print-sheet .print-preview{flex:1;min-height:0;overflow:auto;padding:12px;text-align:center}
+#baptism-print-sheet canvas{display:block;width:100%;max-width:794px;height:auto;margin:0 auto;background:#fff;box-shadow:0 2px 10px #0002}
+@media print{@page{size:A4 portrait;margin:0}html,body{margin:0!important;padding:0!important;width:210mm!important;height:297mm!important;overflow:visible!important;background:white!important}body>*:not(#baptism-print-sheet){display:none!important}#baptism-print-sheet{position:static!important;display:block!important;width:210mm!important;height:297mm!important;overflow:hidden!important;background:white!important}#baptism-print-sheet .print-toolbar,#baptism-print-sheet .print-status{display:none!important}#baptism-print-sheet .print-preview{display:block!important;padding:0!important;margin:0!important;overflow:visible!important}#baptism-print-sheet canvas{width:210mm!important;max-width:none!important;height:297mm!important;margin:0!important;box-shadow:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}}`;
+        doc.head.append(style);
+        const add=(parent,tag,value,cls)=>{const el=doc.createElement(tag);if(value!=null)el.textContent=value;if(cls)el.className=cls;parent.append(el);return el;};
+        const sheet=add(doc.body,"section");sheet.id="baptism-print-sheet";
+        sheet.setAttribute("role","dialog");sheet.setAttribute("aria-modal","true");sheet.setAttribute("aria-label","受洗名單列印預覽");
+        const toolbar=add(sheet,"div",null,"print-toolbar");
+        add(toolbar,"strong","A4 列印預覽");
+        const status=add(sheet,"div","若系統列印選單未出現，可分享或下載 PDF，再從裝置列印。","print-status");status.setAttribute("role","status");
+        add(sheet,"div",null,"print-preview").append(canvas);
+        const active=()=>isBaptismAdmin&&!viewerMode&&!!privateRecord&&sheet.isConnected;
+        const nativePrint=()=>{
+          if(!active())return;
+          try{window.print();}catch(_){status.textContent="此裝置無法直接開啟列印選單，請分享或下載 PDF。";}
+        };
+        const button=(label,fn)=>{const b=add(toolbar,"button",label);b.type="button";b.onclick=fn;return b;};
+        let pdf;
+        const getPdf=()=>pdf||(pdf=baptismPrintPdf(canvas));
+        const download=()=>{
+          if(!active())return;
+          try{
+            const url=URL.createObjectURL(getPdf()),a=doc.createElement("a");
+            a.href=url;a.download="受洗名單.pdf";doc.body.append(a);a.click();a.remove();
+            setTimeout(()=>URL.revokeObjectURL(url),30000);
+          }catch(_){status.textContent="無法下載 PDF，請重試。";}
+        };
+        const share=async()=>{
+          if(!active())return;
+          try{
+            const file=new File([getPdf()],"受洗名單.pdf",{type:"application/pdf"});
+            if(!navigator.canShare?.({files:[file]})){download();return;}
+            await navigator.share({files:[file],title:"受洗名單"});
+          }catch(e){if(e.name!=="AbortError")status.textContent="無法分享，請使用下載 PDF。";}
+        };
+        const printButton=button("列印",nativePrint);
+        if(typeof navigator.share==="function")button("分享 PDF",share);
+        button("下載 PDF",download);
+        button("關閉",()=>closeBaptismPrint(true));
+        sheet.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();closeBaptismPrint(true);}});
+        printButton.focus();
+        // Keep the preview visible even if the platform silently ignores window.print().
+        nativePrint();
+      }catch(e){closeBaptismPrint();privateStatus("無法建立列印預覽，請重新整理後重試。","names");console.error("Baptism print preview failed",e);}
     }
 
     function renderBaptismList() {
@@ -2878,7 +2995,7 @@
     function setGearOpen(open){pageMenu.setOpen(open);}
     function togglePageGear(){pageMenu.toggle();}
     function clearPrivate(){
-      document.getElementById("baptism-print-sheet")?.remove();document.getElementById("baptism-print-style")?.remove();
+      closeBaptismPrint();
       isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];privateRecord=null;privateEdit=null;
       updatePrivateControls();privateStatus("","notes");privateStatus("","names");document.getElementById("notesCommand").value="";document.getElementById("namesCommand").value="";
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
