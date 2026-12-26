@@ -11,6 +11,9 @@
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <style>
+    [hidden] { display:none !important; }
+    #baptismAdminLink { display:block; padding:12px; text-decoration:none; color:inherit; }
+
     :root {
       --bg: #f5f5f7;
       --surface: #ffffff;
@@ -1089,15 +1092,7 @@
               <span id="themeIcon">🌙</span>
               <span id="themeText">深色模式</span>
             </button>
-            <details class="gear-event-import">
-              <summary>管理員 · 匯入 12 月 27 日場次 JSON</summary>
-              <form id="eventImportForm">
-                <p>沿用 DX04 目前的登入。匯入會取代此場次的流程、分工和名單。</p>
-                <label>場次 JSON <input id="eventImportFile" type="file" accept=".json,application/json" required></label>
-                <button id="eventImportSubmit" type="submit" disabled>匯入 JSON</button>
-                <p id="eventImportStatus" role="status" aria-live="polite"></p>
-              </form>
-            </details>
+            <a id="baptismAdminLink" class="secondary" href="admin-baptism.html" hidden>管理後台</a>
           </div>
         </div>
       </div>
@@ -1112,10 +1107,10 @@
         <button class="tab-btn" id="tab-communion" role="tab" aria-selected="false" onclick="switchTab('communion')">
           聖餐同工
         </button>
-        <button class="tab-btn" id="tab-baptism" role="tab" aria-selected="false" onclick="switchTab('baptism')">
+        <button class="tab-btn" id="tab-baptism" hidden role="tab" aria-selected="false" onclick="switchTab('baptism')">
           受洗名單
         </button>
-        <button class="tab-btn" id="tab-baptizer" role="tab" aria-selected="false" onclick="switchTab('baptizer')">
+        <button class="tab-btn" id="tab-baptizer" hidden role="tab" aria-selected="false" onclick="switchTab('baptizer')">
           施洗須知
         </button>
       </div>
@@ -1231,39 +1226,8 @@
 
     <!-- ==================== PAGE 5: 施洗者注意事項 ==================== -->
     <section id="panel-baptizer" class="tab-panel" role="tabpanel">
-      <div class="section-header">
-        <h3 class="section-title" style="font-size: 18px;">施洗者注意事項</h3>
-      </div>
-      <div class="note-list">
-        <div class="note-item">
-          <span class="note-num">1</span>
-          <div class="note-body">
-            <strong>施洗宣告</strong>
-            <p class="note-quote">「你既心裡相信，口裡承認，相信耶穌基督是主，就奉聖父、聖子、聖靈的名為你施洗。」</p>
-          </div>
-        </div>
-        <div class="note-item">
-          <span class="note-num">2</span>
-          <div class="note-body">
-            <strong>先舀好水，再開始施洗</strong>
-            <p>水先舀好再開始，這樣司會拿麥克風時才不會跑掉。</p>
-          </div>
-        </div>
-        <div class="note-item">
-          <span class="note-num">3</span>
-          <div class="note-body">
-            <strong>自由禱告，不用湊麥克風</strong>
-            <p>禱告時可以自由禱告，頭不用去湊麥克風，麥克風會靠近你的臉。</p>
-          </div>
-        </div>
-        <div class="note-item">
-          <span class="note-num">4</span>
-          <div class="note-body">
-            <strong>提醒受洗者採高跪姿</strong>
-            <p>受洗者下來時膝蓋跪到地上、腰挺直，不要靠太前面，不然水會潑出來。</p>
-          </div>
-        </div>
-      </div>
+      <div class="section-header"><h3 class="section-title">施洗者注意事項</h3></div>
+      <div class="note-list" id="privateNotes"></div>
     </section>
 
     <!-- ==================== PAGE 4: 受洗名單 ==================== -->
@@ -1286,10 +1250,10 @@
         <div class="roll-progress"><div class="roll-progress-bar" id="rollProgressBar"></div></div>
         <div class="roll-actions">
           <button type="button" class="roll-action-btn" onclick="copyRollSummary()">📋 複製點名結果</button>
-          <button type="button" class="roll-action-btn danger" onclick="resetRollCall()">↺ 全部重設</button>
+          <button type="button" class="roll-action-btn danger" id="resetRollBtn" onclick="resetRollCall()" disabled>↺ 全部重設</button>
         </div>
       </div>
-      <div class="roll-note">點一下姓名即可勾選／取消。紀錄只存在這支手機上。</div>
+      <div class="roll-note">點一下姓名即可勾選／取消。登入後可勾選；點名結果與其他裝置即時同步。</div>
 
       <div class="section-header">
         <h3 class="section-title" style="font-size: 18px;">姊妹招待（女1 ～ 女4）</h3>
@@ -1332,6 +1296,9 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="../../shared/auth/roles.v1.js?v=1.1"></script>
+  <script src="baptism-data.v1.js?v=1"></script>
   <script>
     // =========================================================================
     // 1. DATA
@@ -2265,6 +2232,7 @@
     }
 
     function switchTab(tabName) {
+      if (["baptism","baptizer"].includes(tabName) && !isBaptismAdmin) tabName = "rollcall";
       ["reception", "communion", "rollcall", "baptism", "baptizer"].forEach(name => {
         const isActive = name === tabName;
         const tab = document.getElementById(`tab-${name}`);
@@ -2282,17 +2250,12 @@
     // =========================================================================
     let baptismGroups = [];
 
-    const REP_KEY = "clc-baptism-reps-2026-12-27";
-    let baptismReps = [];
-    try { baptismReps = JSON.parse(localStorage.getItem(REP_KEY)) || []; } catch (e) {}
-
-    function toggleBaptismRep(name) {
-      baptismReps = baptismReps.includes(name)
-        ? baptismReps.filter(n => n !== name)
-        : [...baptismReps, name];
-      try { localStorage.setItem(REP_KEY, JSON.stringify(baptismReps)); } catch (e) {}
-      renderBaptismList();
-      handleSearch(document.getElementById("searchInput").value);
+    let baptismReps = [], privateEntries = [];
+    async function toggleBaptismRep(name) {
+      if (!isBaptismAdmin || !representativesReady) return;
+      const entry=privateEntries.find(e=>e.split("（")[0]===name);
+      if (!entry) return;
+      await performWrite(()=>BaptismData.toggle(api,api.reps.doc(encodeURIComponent(entry)),{selected:true,entry}));
     }
 
     // 牧區小組：名字 → "牧區-小組"，取得資料後填入即可
@@ -2361,20 +2324,7 @@
     // =========================================================================
     // 6. ROLL CALL (點名) — 依姓名記錄，同一人兼任兩組時自動同步
     // =========================================================================
-    const ROLL_KEY = "clc-baptism-rollcall-2026-12-27";
-    let rollState = {};
-
-    function loadRollState() {
-      try {
-        rollState = JSON.parse(localStorage.getItem(ROLL_KEY)) || {};
-      } catch (e) {
-        rollState = {};
-      }
-    }
-
-    function saveRollState() {
-      try { localStorage.setItem(ROLL_KEY, JSON.stringify(rollState)); } catch (e) {}
-    }
+    let rollState = Object.create(null);
 
     function getAllRollNames() {
       const names = [];
@@ -2412,6 +2362,7 @@
         <span class="roll-time"></span>
       `;
       row.onclick = () => toggleArrival(worker.name);
+      row.disabled = !canCheckIn();
       return row;
     }
 
@@ -2427,8 +2378,10 @@
     }
 
     function updateRollUI() {
+      document.getElementById("resetRollBtn").disabled=!canCheckIn();
       document.querySelectorAll(".roll-row").forEach(row => {
         const t = rollState[row.dataset.name];
+        row.disabled = !canCheckIn();
         row.classList.toggle("arrived", !!t);
         row.setAttribute("aria-pressed", t ? "true" : "false");
         row.querySelector(".roll-time").textContent = t ? `${t} 抵達` : "未到";
@@ -2439,26 +2392,20 @@
       const names = getAllRollNames();
       const arrived = names.filter(n => rollState[n]).length;
       document.getElementById("rollCount").innerHTML = `${arrived} / ${names.length}<small>已抵達</small>`;
-      document.getElementById("rollProgressBar").style.width = `${(arrived / names.length) * 100}%`;
+      document.getElementById("rollProgressBar").style.width = `${names.length ? (arrived / names.length) * 100 : 0}%`;
     }
 
-    function toggleArrival(name) {
-      if (rollState[name]) {
-        delete rollState[name];
-      } else {
-        const now = new Date();
-        rollState[name] = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-      }
-      saveRollState();
-      updateRollUI();
+    async function toggleArrival(name) {
+      if (!canCheckIn() || !getAllRollNames().includes(name)) return;
+      await performWrite(()=>BaptismData.toggle(api,api.arrivals.doc(name),{at:firebase.firestore.FieldValue.serverTimestamp()}));
     }
-
-    function resetRollCall() {
-      if (!Object.keys(rollState).length) return;
-      if (!confirm("確定要清除所有點名紀錄嗎？")) return;
-      rollState = {};
-      saveRollState();
-      updateRollUI();
+    async function resetRollCall() {
+      if (!canCheckIn() || !Object.keys(rollState).length) return;
+      if (!confirm("確定要為所有裝置清除點名紀錄嗎？")) return;
+      await performWrite(async ()=>{
+        const snap=await api.arrivals.get({source:"server"});
+        const batch=api.db.batch();snap.docs.forEach(d=>batch.delete(d.ref));await batch.commit();
+      });
     }
 
     function showRollToast(msg) {
@@ -2475,7 +2422,7 @@
       const missing = names.filter(n => !rollState[n]);
       const label = n => `${n}（${getRolesForName(n).map(r => r.label).join("、")}）`;
       const text = [
-        `11/14 受洗禮拜同工點名：已到 ${arrived.length} / ${names.length}`,
+        `12/27 受洗禮拜同工點名：已到 ${arrived.length} / ${names.length}`,
         "",
         `✅ 已到：`,
         ...(arrived.length ? arrived.map(n => `${label(n)} ${rollState[n]}`) : ["（無）"]),
@@ -2637,159 +2584,98 @@
       if (e.key === "Escape") closeModal();
     });
 
-    const eventEndpoint = "https://firestore.googleapis.com/v1/projects/clc-dx04/databases/(default)/documents/baptism_events/2026-12-27";
-
-    function readEventImport(document) {
-      const fields = document?.fields;
-      const lengths = { program: 10, communion: 8, reception: 12, names: null };
-      if (!fields || Object.keys(fields).length !== Object.keys(lengths).length) {
-        throw new Error("請選擇 12 月 27 日場次的 Firestore JSON 匯入檔。");
-      }
-      return Object.fromEntries(Object.entries(lengths).map(([field, length]) => {
-        const values = fields[field]?.arrayValue?.values;
-        if (!Array.isArray(values) || (length === null ? values.length < 1 : values.length !== length) ||
-            values.some(value => typeof value?.stringValue !== "string" ||
-              /[<>&"\\]/.test(value.stringValue) || (field === "names" && !value.stringValue.trim()))) {
-          throw new Error("匯入檔的 " + field + " 欄位格式有誤。");
-        }
-        return [field, { arrayValue: { values: values.map(({ stringValue }) => ({ stringValue })) } }];
-      }));
+    let api, baptismAuth, isBaptismAdmin=false, arrivalsReady=false, representativesReady=false, writing=false;
+    let generation=0, privateUnsub, repsUnsub;
+    const gearStatus=document.getElementById("gearStatus"), gearLoginBtn=document.getElementById("gearLoginBtn"),
+      gearLogoutBtn=document.getElementById("gearLogoutBtn"), gearMenu=document.getElementById("pageMenuDropdown"),
+      gearButton=document.getElementById("pageMenuGear");
+    function canCheckIn(){return !!baptismAuth?.currentUser?.emailVerified && arrivalsReady && !writing;}
+    function setGearOpen(open){gearMenu.hidden=!open;gearButton.setAttribute("aria-expanded",String(open));}
+    function togglePageGear(){setGearOpen(gearMenu.hidden);}
+    document.addEventListener("click",e=>{if(!gearButton.contains(e.target)&&!gearMenu.contains(e.target))setGearOpen(false);});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape")setGearOpen(false);});
+    function clearPrivate(){
+      isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];
+      Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
+      document.getElementById("baptism-list").replaceChildren();document.getElementById("privateNotes").replaceChildren();
+      ["baptism","baptizer"].forEach(n=>document.getElementById("tab-"+n).hidden=true);
+      document.getElementById("baptismAdminLink").hidden=true;
+      if(document.querySelector("#tab-baptism.active,#tab-baptizer.active"))switchTab("rollcall");
+      privateUnsub?.();repsUnsub?.();privateUnsub=repsUnsub=null;
     }
-
-    const importStatus = document.getElementById("eventImportStatus");
-    const importButton = document.getElementById("eventImportSubmit");
-    const gearStatus = document.getElementById("gearStatus");
-    const gearLoginBtn = document.getElementById("gearLoginBtn");
-    const gearLogoutBtn = document.getElementById("gearLogoutBtn");
-    const gearMenu = document.getElementById("pageMenuDropdown");
-    const gearButton = document.getElementById("pageMenuGear");
-    let importAuth;
-    let importing = false;
-
-    // 受洗頁是 DX 底下的 App（登入規範：docs/login-architecture.md）：
-    // ① DX 登入（站台）→ 保管箱把 DX 的登入放回這個入口 → 這裡複製給本頁的具名 Firebase app（只往下帶）。
-    // ② 本頁用具名 app 登入／登出，只影響本頁，不呼叫 DX 的 [DEFAULT] app 的 signOut。
-    const BAPTISM_APP = "clc-baptism";
-    const FIREBASE_CONFIG = {
-      apiKey: "AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8",
-      authDomain: "clc-dx04.firebaseapp.com",
-      projectId: "clc-dx04"
-    };
-
-    function adoptDxSession() {
-      try {
-        const src = "firebase:authUser:" + FIREBASE_CONFIG.apiKey + ":[DEFAULT]";
-        const dst = "firebase:authUser:" + FIREBASE_CONFIG.apiKey + ":" + BAPTISM_APP;
-        const record = sessionStorage.getItem(src);
-        if (record && !sessionStorage.getItem(dst)) {
-          const copy = JSON.parse(record);
-          copy.appName = BAPTISM_APP;
-          sessionStorage.setItem(dst, JSON.stringify(copy));
-        }
-      } catch (e) { /* 取不到 DX 登入就當訪客 */ }
-    }
-
-    function setGearOpen(open) {
-      gearMenu.hidden = !open;
-      gearButton.setAttribute("aria-expanded", String(open));
-    }
-    function togglePageGear() { setGearOpen(gearMenu.hidden); }
-    document.addEventListener("click", e => {
-      if (!gearButton.contains(e.target) && !gearMenu.contains(e.target)) setGearOpen(false);
-    });
-    document.addEventListener("keydown", e => { if (e.key === "Escape") setGearOpen(false); });
-
-    let baptismAuth = null;
-    try {
-      adoptDxSession();
-      const app = firebase.apps.find(a => a.name === BAPTISM_APP) || firebase.initializeApp(FIREBASE_CONFIG, BAPTISM_APP);
-      baptismAuth = app.auth();
-      importAuth = baptismAuth;
-      importStatus.textContent = "正在確認登入…";
-      baptismAuth.onAuthStateChanged(user => {
-        importButton.disabled = importing || !user;
-        gearLoginBtn.hidden = !!user;
-        gearLogoutBtn.hidden = !user;
-        gearStatus.textContent = user
-          ? "已登入（沿用 DX04）：" + (user.email || "") + "。登出只會登出本頁，不影響 DX04。"
-          : "尚未登入。按下登入會使用 Google 帳號（與 DX04 同一個帳號）。";
-        importStatus.textContent = user ? "已登入，可以選檔匯入。" : "請先按右上角 ⚙️ 登入，再匯入。";
-      }, () => {
-        importStatus.textContent = "無法讀取登入狀態，請重新整理。";
+    function renderPrivate(data){
+      const safe=BaptismData.validate(data);privateEntries=safe.names;
+      Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
+      baptismGroups=parseBaptismNames(safe.names);
+      document.getElementById("baptismSequenceCount").textContent="施洗順序 共 "+safe.names.length+" 人";
+      document.getElementById("baptismProgramHost").textContent="司會："+safe.program[1];
+      const notes=document.getElementById("privateNotes");notes.replaceChildren();
+      (Array.isArray(data.notes)?data.notes:[]).forEach((n,i)=>{
+        const row=document.createElement("div");row.className="note-item";
+        const num=document.createElement("span");num.className="note-num";num.textContent=i+1;
+        const body=document.createElement("div");body.className="note-body";body.textContent=n;row.append(num,body);notes.append(row);
       });
-    } catch (error) {
-      gearStatus.textContent = "無法載入登入服務，請重新整理。";
-      importStatus.textContent = "無法載入登入服務，請重新整理。";
+      if(!notes.children.length)notes.textContent="請至管理後台完成施洗須知移轉。";
+      renderBaptismList();handleSearch(document.getElementById("searchInput").value);
     }
-
-    async function gearLogin() {
-      if (!baptismAuth) return;
-      gearLoginBtn.disabled = true;
-      try {
-        await baptismAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
-        setGearOpen(false);
-      } catch (error) {
-        if (!["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(error?.code)) {
-          gearStatus.textContent = "登入未完成（" + (error?.code || "unknown") + "），請確認彈出視窗是否被允許。";
-        }
-      } finally {
-        gearLoginBtn.disabled = false;
-      }
+    async function performWrite(fn){
+      if(writing)return;writing=true;updateRollUI();
+      try{await fn();showRollToast("已同步");}catch(e){showRollToast("未儲存，請確認網路與權限後重試。");}
+      finally{writing=false;updateRollUI();}
     }
-
-    async function gearLogout() {
-      if (!baptismAuth || !confirm("只登出本頁，不會登出 DX04。要登出嗎？")) return;
-      setGearOpen(false);
-      await baptismAuth.signOut();
+    async function gearLogin(){
+      try{await baptismAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());setGearOpen(false);}
+      catch(e){gearStatus.textContent="登入未完成，請重試。";}
     }
-
-    document.getElementById("eventImportForm").addEventListener("submit", async event => {
-      event.preventDefault();
-      const user = importAuth?.currentUser;
-      if (!user || importing) return;
-      const file = document.getElementById("eventImportFile").files[0];
-      importing = true;
-      importButton.disabled = true;
-      try {
-        if (!file || file.size > 256000) throw new Error("請選擇小於 256 KB 的 JSON 匯入檔。");
-        const fields = readEventImport(JSON.parse(await file.text()));
-        importStatus.textContent = "正在匯入 12 月 27 日場次資料…";
-        const token = await user.getIdToken();
-        const response = await fetch(eventEndpoint, {
-          method: "PATCH",
-          headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-          body: JSON.stringify({ fields })
-        });
-        if (response.status === 403) throw new Error("此 DX04 帳號無法寫入，請確認管理員權限及受洗規則。");
-        if (!response.ok) throw new Error("匯入失敗（HTTP " + response.status + "）。");
-        importStatus.textContent = "已匯入，正在重新載入場次。";
-        location.reload();
-      } catch (error) {
-        importStatus.textContent = error.message || "匯入失敗，請重試。";
-      } finally {
-        importing = false;
-        importButton.disabled = !importAuth.currentUser;
-      }
-    });
+    async function gearLogout(){
+      if(confirm("只登出本頁，不會登出 DX04。要登出嗎？")){++generation;clearPrivate();await baptismAuth.signOut();setGearOpen(false);}
+    }
+    function initData(){
+      api=BaptismData.connect();baptismAuth=api.auth;
+      api.arrivals.onSnapshot({includeMetadataChanges:true},snap=>{
+        if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+        rollState=Object.create(null);
+        snap.docs.forEach(d=>{const time=d.data().at;if(time?.toDate)rollState[d.id]=time.toDate().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false});});
+        arrivalsReady=true;updateRollUI();
+      },()=>{arrivalsReady=false;updateRollUI();showRollToast("無法同步共用點名");});
+      baptismAuth.onAuthStateChanged(async user=>{
+        const current=++generation;clearPrivate();
+        gearLoginBtn.disabled=false;gearLoginBtn.hidden=!!user;gearLogoutBtn.hidden=!user;
+        gearStatus.textContent=user?"已登入："+user.email:"訪客模式；登入後可共同點名。";
+        updateRollUI();
+        if(!user?.emailVerified)return;
+        try{
+          // Firestore is the authorization boundary; do not trust client email/role alone.
+          const role=await BaptismData.role(api,user);
+          if(!role.admin||current!==generation)return;
+          const snap=await api.event.get({source:"server"});
+          if(current!==generation)return;
+          isBaptismAdmin=true;document.getElementById("baptismAdminLink").hidden=false;
+          ["baptism","baptizer"].forEach(n=>document.getElementById("tab-"+n).hidden=false);
+          if(snap.exists)renderPrivate(snap.data());
+          privateUnsub=api.event.onSnapshot({includeMetadataChanges:true},doc=>{
+            if(current===generation&&!doc.metadata.fromCache&&!doc.metadata.hasPendingWrites&&doc.exists)renderPrivate(doc.data());
+          },()=>{if(current===generation)clearPrivate();});
+          repsUnsub=api.reps.onSnapshot({includeMetadataChanges:true},ss=>{
+            if(current!==generation||ss.metadata.fromCache||ss.metadata.hasPendingWrites)return;
+            baptismReps=[...new Set(ss.docs.map(d=>String(d.data().entry||"").split("（")[0]))];
+            representativesReady=true;renderBaptismList();handleSearch(document.getElementById("searchInput").value);
+          },()=>{if(current===generation)clearPrivate();});
+          let saved;try{saved=localStorage.getItem("clc-baptism-tab");}catch(_){}if(["baptism","baptizer"].includes(saved))switchTab(saved);
+        }catch(e){if(current===generation)clearPrivate();}
+      });
+    }
 
     async function loadEvent() {
       const status = document.getElementById("eventStatus");
       try {
-        const response = await fetch(eventEndpoint, { cache: "no-store" });
-        if (!response.ok) throw new Error("Firestore returned " + response.status);
-        const { fields } = await response.json();
-        const readList = field => (fields[field]?.arrayValue?.values || []).map(value => {
-          const label = value.stringValue;
-          if (typeof label !== "string" || /[<>&"\\]/.test(label)) throw new Error("Invalid event field " + field);
-          return label;
-        });
-        const communion = readList("communion");
-        const reception = readList("reception");
-        const program = readList("program");
-        const names = readList("names");
+        const snap = await api.publicEvent.get({source:"server"});
+        if(!snap.exists) throw Error("尚未完成場次移轉");
+        const {communion,reception,program}=snap.data();
+        if(![communion,reception,program].every(Array.isArray)||[...communion,...reception,...program].some(v=>typeof v!=="string"||/[<>&"\\]/.test(v)))throw Error("場次格式不完整");
         const labels = ["程序報到", "司會", "敬拜", "讀經", "禱告", "勉勵", "受洗典禮", "領聖餐", "見證分享", "禮物拍照"];
         if (communion.length !== communionWorkers.length || reception.length !== receptionWorkers.length ||
-            program.length !== labels.length || !names.length || names.some(name => !name.trim())) {
+            program.length !== labels.length) {
           throw new Error("Incomplete baptism event");
         }
         communionWorkers.forEach((worker, index) => { worker.name = communion[index]; });
@@ -2798,9 +2684,6 @@
           const chip = document.querySelector(`button[onclick^="highlightCommunionRoute('${worker.num}',"]`);
           if (chip) chip.textContent = [worker.num, worker.name].filter(Boolean).join(" ");
         });
-        baptismGroups = parseBaptismNames(names);
-        document.getElementById("baptismSequenceCount").textContent = `施洗順序 共 ${names.length} 人`;
-        document.getElementById("baptismProgramHost").textContent = "司會：" + program[1];
         const programRows = document.getElementById("programRows");
         labels.forEach((label, index) => {
           const title = document.createElement("dt");
@@ -2810,9 +2693,7 @@
           programRows.append(title, value);
         });
         renderAll();
-        loadRollState();
         renderRollCall();
-        renderBaptismList();
         document.getElementById("eventProgram").hidden = false;
         status.hidden = true;
         handleSearch(document.getElementById("searchInput").value);
@@ -2823,7 +2704,9 @@
     }
 
     initTheme();
-    loadEvent();
+    try { initData(); loadEvent(); } catch(e) { document.getElementById("eventStatus").textContent="無法載入服務，請重新整理。"; }
+    let initialTab; try{initialTab=localStorage.getItem("clc-baptism-tab");}catch(_){}
+    if(["rollcall","reception","communion"].includes(initialTab))switchTab(initialTab);
   </script>
 </body>
 </html>
