@@ -469,7 +469,12 @@
     }
     let gesture = null, visual = null, navigating = false;
     // 只在 DX、YA、SR 各自的首頁可以換站；子頁（例如 /sr/events/…、/ya/hymn-lyrics.html、admin-xxx.html）不能左右滑、沒有箭頭、鍵盤 ← → 也不換站
-    const isHome = () => /^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(vpath());
+    const isHome = () => {
+      if (!/^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(vpath()) || new URLSearchParams(location.search).has('clcInside')) return false;
+      const frame = document.getElementById('appFrame');
+      return !(frame && !frame.hidden && !frame.classList.contains('hidden') && (frame.dataset.src || frame.getAttribute('src')));
+    };
+    let hideArrows = () => {};
     const routes = ['/', '/ya/', '/sr/'].map(CP.r), labels = ['DX04', 'YA', 'SR'];
     const currentSite = () => /^\/ya(?:\/|$)/.test(vpath()) ? 1 : /^\/sr(?:\/|$)/.test(vpath()) ? 2 : 0;
     // 換站畫面＝下一站的「站卡」（clc-site-enter.js 的 CLCSiteEnter.cover）：霧化圖＋經文卡跟著手指滑進來。
@@ -570,6 +575,12 @@
         if (on) b.style.top = ((document.getElementById('clc-header')?.getBoundingClientRect().bottom || 48) + 10) + 'px'; // Header 下方
       };
       const hide = () => { show(left, false); show(right, false); };
+      hideArrows = hide;
+      // Hide immediately even when the pointer enters an iframe and mousemove no longer bubbles.
+      const guard = document.createElement('style');
+      guard.textContent = 'html:has(#appFrame:not([hidden]):not(.hidden):is([src],[data-src])) > .clc-edge-arrow { visibility:hidden!important; pointer-events:none!important; }';
+      document.head.appendChild(guard);
+      window.addEventListener('popstate', hide);
       const EDGE = 72; // 離邊緣多少 px 內才出現
       document.addEventListener('mousemove', e => {
         if (!canArrow()) return hide();
@@ -660,7 +671,7 @@
     window.addEventListener('clc-admin-changed',scheduleSnapshot);
     window.addEventListener('pageshow',scheduleSnapshot);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSnapshot()});
-    if(isHome() && document.body) new MutationObserver(scheduleSnapshot).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','src','hidden']});
+    if(document.body) new MutationObserver(()=>{if(!isHome())hideArrows();else scheduleSnapshot();}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','src','hidden']});
     window.addEventListener('pagehide', saveSelf); // 離開首頁（開 App、換頁）時存下畫面
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSelf(); });
 
