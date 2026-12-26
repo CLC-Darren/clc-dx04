@@ -242,6 +242,14 @@
       transition: all 0.25s cubic-bezier(0.25, 0.1, 0.25, 1);
     }
 
+    .program-list { display:flex; flex-direction:column; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-md); overflow:hidden; }
+    .program-row { display:flex; align-items:flex-start; flex-wrap:wrap; gap:8px 16px; padding:15px 16px; border-bottom:1px solid var(--border); }
+    .program-row:last-child { border-bottom:0; }
+    .program-role { flex:0 0 132px; font-weight:700; }
+    .program-person { flex:1 1 140px; min-width:0; overflow-wrap:anywhere; }
+    .program-detail { flex:1 1 240px; min-width:0; color:var(--text-secondary); font-size:15px; overflow-wrap:anywhere; }
+    @media (max-width:520px) { .program-role { flex:0 0 102px; } .program-person { flex:1 1 100px; } .program-detail { flex:1 1 100%; } }
+
     #tab-rollcall {
       flex: 0 0 auto;
       padding: 10px 14px;
@@ -1101,6 +1109,9 @@
         <button class="tab-btn active" id="tab-rollcall" role="tab" aria-selected="true" onclick="switchTab('rollcall')">
           點名
         </button>
+        <button class="tab-btn" id="tab-program" role="tab" aria-selected="false" onclick="switchTab('program')">
+          聚會程序
+        </button>
         <button class="tab-btn" id="tab-reception" role="tab" aria-selected="false" onclick="switchTab('reception')">
           招待同工
         </button>
@@ -1119,10 +1130,6 @@
 
   <main>
     <p id="eventStatus" role="status">正在讀取 12 月 27 日場次資料…</p>
-    <details id="eventProgram" hidden>
-      <summary>聚會程序</summary>
-      <dl id="programRows"></dl>
-    </details>
     <!-- Clean Search Box Only -->
     <div class="quick-bar">
       <div class="search-box">
@@ -1130,6 +1137,11 @@
         <input type="search" id="searchInput" placeholder="搜尋姓名或位置（如：招待A、位置 1）" oninput="handleSearch(this.value)" />
       </div>
     </div>
+
+    <section id="panel-program" class="tab-panel" role="tabpanel" aria-labelledby="tab-program">
+      <div class="section-header"><h2 class="section-title">聚會程序</h2></div>
+      <div id="programRows" class="program-list" aria-label="12 月 27 日聚會程序"></div>
+    </section>
 
     <!-- ==================== PAGE 1: 受洗招待服事同工 ==================== -->
     <section id="panel-reception" class="tab-panel" role="tabpanel">
@@ -1256,6 +1268,11 @@
       <div class="roll-note">點一下姓名即可勾選／取消。登入後可勾選；點名結果與其他裝置即時同步。</div>
 
       <div class="section-header">
+        <h3 class="section-title" style="font-size: 18px;">典禮服事同工</h3>
+      </div>
+      <div class="roll-list" id="roll-ceremony"></div>
+
+      <div class="section-header">
         <h3 class="section-title" style="font-size: 18px;">姊妹招待（女1 ～ 女4）</h3>
       </div>
       <div class="roll-list" id="roll-sister"></div>
@@ -1298,7 +1315,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="../../shared/auth/roles.v1.js?v=1.1"></script>
-  <script src="baptism-data.v1.js?v=1"></script>
+  <script src="baptism-data.v1.js?v=2"></script>
   <script>
     // =========================================================================
     // 1. DATA
@@ -2233,7 +2250,7 @@
 
     function switchTab(tabName) {
       if (["baptism","baptizer"].includes(tabName) && !isBaptismAdmin) tabName = "rollcall";
-      ["reception", "communion", "rollcall", "baptism", "baptizer"].forEach(name => {
+      ["rollcall", "program", "reception", "communion", "baptism", "baptizer"].forEach(name => {
         const isActive = name === tabName;
         const tab = document.getElementById(`tab-${name}`);
         const panel = document.getElementById(`panel-${name}`);
@@ -2324,11 +2341,11 @@
     // =========================================================================
     // 6. ROLL CALL (點名) — 依姓名記錄，同一人兼任兩組時自動同步
     // =========================================================================
-    let rollState = Object.create(null);
+    let rollState = Object.create(null), ceremonyWorkers = [];
 
     function getAllRollNames() {
       const names = [];
-      [...receptionWorkers, ...communionWorkers].forEach(w => {
+      [...ceremonyWorkers, ...receptionWorkers, ...communionWorkers].forEach(w => {
         if (w.name && !names.includes(w.name)) names.push(w.name);
       });
       return names;
@@ -2336,6 +2353,8 @@
 
     function getRolesForName(name) {
       const roles = [];
+      ceremonyWorkers.filter(w => w.name === name)
+        .forEach(w => roles.push({ label: w.position, pillClass: "olive" }));
       receptionWorkers.filter(w => w.name === name)
         .forEach(w => roles.push({ label: w.code, pillClass: w.pillClass }));
       communionWorkers.filter(w => w.name === name)
@@ -2367,6 +2386,8 @@
     }
 
     function renderRollCall() {
+      const ceremony = document.getElementById("roll-ceremony");
+      ceremonyWorkers.filter(w => w.name).forEach(w => ceremony.appendChild(createRollRow(w)));
       const sister = document.getElementById("roll-sister");
       const brother = document.getElementById("roll-brother");
       const communion = document.getElementById("roll-communion");
@@ -2472,7 +2493,7 @@
 
     function handleSearch(query) {
       const q = query.trim().toLowerCase();
-      document.querySelectorAll(".worker-card, .roll-row, .bap-row").forEach(card => {
+      document.querySelectorAll(".worker-card, .roll-row, .bap-row, .program-row").forEach(card => {
         const text = card.getAttribute("data-search").toLowerCase();
         card.style.display = text.includes(q) ? "flex" : "none";
       });
@@ -2673,7 +2694,7 @@
         if(!snap.exists) throw Error("尚未完成場次移轉");
         const {communion,reception,program}=snap.data();
         if(![communion,reception,program].every(Array.isArray)||[...communion,...reception,...program].some(v=>typeof v!=="string"||/[<>&"\\]/.test(v)))throw Error("場次格式不完整");
-        const labels = ["程序報到", "司會", "敬拜", "讀經", "禱告", "勉勵", "受洗典禮", "領聖餐", "見證分享", "禮物拍照"];
+        const labels = BaptismData.PROGRAM_ITEMS.map(item=>item.label);
         if (communion.length !== communionWorkers.length || reception.length !== receptionWorkers.length ||
             program.length !== labels.length) {
           throw new Error("Incomplete baptism event");
@@ -2684,17 +2705,18 @@
           const chip = document.querySelector(`button[onclick^="highlightCommunionRoute('${worker.num}',"]`);
           if (chip) chip.textContent = [worker.num, worker.name].filter(Boolean).join(" ");
         });
+        ceremonyWorkers = BaptismData.ceremonyWorkers(program);
         const programRows = document.getElementById("programRows");
-        labels.forEach((label, index) => {
-          const title = document.createElement("dt");
-          title.textContent = label;
-          const value = document.createElement("dd");
-          value.textContent = program[index];
-          programRows.append(title, value);
+        BaptismData.PROGRAM_ITEMS.forEach((item, index) => {
+          const row = document.createElement("div"); row.className="program-row";
+          const title = document.createElement("span"); title.className="program-role"; title.textContent=item.label;
+          const value = document.createElement("span"); value.className="program-person"; value.textContent=program[index];
+          row.append(title,value);
+          if(item.detail){const detail = document.createElement("span"); detail.className="program-detail"; detail.textContent=item.detail; row.append(detail);}
+          row.dataset.search=row.textContent; programRows.append(row);
         });
         renderAll();
         renderRollCall();
-        document.getElementById("eventProgram").hidden = false;
         status.hidden = true;
         handleSearch(document.getElementById("searchInput").value);
       } catch (error) {
@@ -2706,7 +2728,7 @@
     initTheme();
     try { initData(); loadEvent(); } catch(e) { document.getElementById("eventStatus").textContent="無法載入服務，請重新整理。"; }
     let initialTab; try{initialTab=localStorage.getItem("clc-baptism-tab");}catch(_){}
-    if(["rollcall","reception","communion"].includes(initialTab))switchTab(initialTab);
+    if(["rollcall","program","reception","communion"].includes(initialTab))switchTab(initialTab);
   </script>
 </body>
 </html>
