@@ -68,13 +68,71 @@
   }
   async function saveEvent(api,data,notes,expected){
     const clean=validate(data);
-    if(!Array.isArray(notes)||!notes.length||notes.length>30||notes.some(n=>typeof n!=="string"||!n.trim()||n.length>4000)) throw Error("請先填寫施洗須知（每行一項）");
+    if(!Array.isArray(notes)||notes.length>30||notes.some(n=>typeof n!=="string"||!n.trim()||n.length>4000)) throw Error("請先填寫施洗須知（每行一項）");
     const {names,...publicData}=clean;
     await api.db.runTransaction(async tx=>{
       const latest=await tx.get(api.event);
       if(!sameValue(latest.exists?latest.data():null,expected))throw Error("其他裝置已修改場次，請重新整理後重試");
       tx.set(api.event,{...clean,notes});
       tx.set(api.publicEvent,publicData);
+    });
+  }
+  function parseEntry(entry){
+    const match=entry.match(/^(.+?)（([^）]+)）$/);
+    const meta=match?.[2].match(/^(.*?)｜性別:(姊妹|弟兄)｜分段:([^｜]+)｜施洗:([^｜]+)$/);
+    return {name:match?match[1]:entry,district:meta?meta[1]:(match?.[2]||""),gender:meta?.[2]||"",section:meta?.[3]||"",pastor:meta?.[4]||""};
+  }
+  function formatEntry(row){
+    const clean=Object.fromEntries(["name","district","gender","section","pastor"].map(k=>[k,String(row[k]||"").trim()]));
+    if(row.original&&sameValue(parseEntry(row.original),clean))return row.original;
+    const {name,district,gender,section,pastor}=clean;
+    if(!name||[name,district,section,pastor].some(v=>/[<>&"\\（）]/.test(v)||v.length>200)||[name,section,pastor].some(v=>v.includes("｜"))||district.includes("｜性別:"))throw Error("請填寫姓名，並確認牧區、分段及施洗者格式");
+    if(gender||section||pastor){
+      if(!["姊妹","弟兄"].includes(gender)||!section||!pastor)throw Error("分段、施洗者與性別需一併填寫");
+      return name+"（"+district+"｜性別:"+gender+"｜分段:"+section+"｜施洗:"+pastor+"）";
+    }
+    return district?name+"（"+district+"）":name;
+  }
+  function validatePrivateField(field,values){
+    if(field==="names"){
+      list(values,null);
+      if(values.length>200||new Set(values).size!==values.length||values.some(v=>v.length>800))throw Error("受洗名單需 1–200 位，且不得有完全相同的資料");
+    }else if(field==="notes"){
+      if(!Array.isArray(values)||values.length>30||values.some(v=>typeof v!=="string"||!v.trim()||v.length>4000))throw Error("施洗須知限 30 項，每項需有內容");
+    }else throw Error("無法修改此欄位");
+    return values;
+  }
+  // Only change the selected private field. Preserve latest public/other field values.
+  async function savePrivateField(api,field,values,expected){
+    validatePrivateField(field,values);
+    await api.db.runTransaction(async tx=>{
+      const snap=await tx.get(api.event);
+      if(!snap.exists)throw Error("場次資料尚未初始化");
+      const latest=snap.data(), previous=latest[field]||[];
+      if(!sameValue(previous,expected))throw Error("其他裝置已修改此資料，請取消並重新編輯");
+      if(field==="names"){
+        // Changing/deleting a representative's entry would orphan its document ID.
+        // Require explicit deselection first, including concurrent selections.
+        const removed=previous.filter(e=>!values.includes(e));
+        const refs=removed.map(e=>api.reps.doc(encodeURIComponent(e)));
+        const selected=await Promise.all(refs.map(ref=>tx.get(ref)));
+        if(selected.some(d=>d.exists))throw Error("有受洗代表的資料被修改或刪除，請先取消該代表再編輯");
+      }
+      tx.update(api.event,{[field]:values});
+    });
+  }
+  async function saveRepresentatives(api,expected,next,expectedNames){
+    const before=new Set(expected),after=new Set(next);
+    if([...after].some(e=>!expectedNames.includes(e)))throw Error("代表必須來自受洗名單");
+    const changed=[...new Set([...before,...after])].filter(e=>before.has(e)!==after.has(e));
+    if(!changed.length)return;
+    await api.db.runTransaction(async tx=>{
+      const event=await tx.get(api.event);
+      if(!event.exists||!sameValue(event.data().names,expectedNames))throw Error("受洗名單已更新，請重新選擇代表");
+      const refs=changed.map(e=>api.reps.doc(encodeURIComponent(e)));
+      const snaps=await Promise.all(refs.map(ref=>tx.get(ref)));
+      if(snaps.some((snap,i)=>snap.exists!==before.has(changed[i])))throw Error("其他裝置已修改代表，請取消後重新選擇");
+      changed.forEach((e,i)=>{if(after.has(e))tx.set(refs[i],{selected:true,entry:e});else tx.delete(refs[i]);});
     });
   }
   async function toggle(api,ref,data){
@@ -84,5 +142,5 @@
       else tx.set(ref,data);
     });
   }
-  root.BaptismData={connect,role,validate,parseImport,saveEvent,toggle,date,PROGRAM_ITEMS,ceremonyWorkers};
+  root.BaptismData={connect,role,validate,parseImport,saveEvent,parseEntry,formatEntry,validatePrivateField,savePrivateField,saveRepresentatives,toggle,date,PROGRAM_ITEMS,ceremonyWorkers};
 })(window);
