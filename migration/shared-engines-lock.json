@@ -44,6 +44,27 @@
       "path": "shared/desktop/app-entries.v1.js",
       "version": "13-folder-launch",
       "sha": "5733f9b818c6a4ddead2423f591d335a2663113b"
+    },
+    {
+      "path": "shared/page-menu/page-menu.v1.css",
+      "version": "1.0.0-candidate",
+      "sha": "25b115453293c691f7fa85d4ad8b60716f3b2e28",
+      "source_revision": "9c449fcb9d37055e4e3536293347da900868b757",
+      "source_path": "components/page-menu/page-menu.v1.css"
+    },
+    {
+      "path": "shared/page-menu/page-menu.v1.js",
+      "version": "1.0.0-candidate",
+      "sha": "f29744f6dbe88018b86d1caa62dbaf9e4bdf7656",
+      "source_revision": "9c449fcb9d37055e4e3536293347da900868b757",
+      "source_path": "components/page-menu/page-menu.v1.js"
+    },
+    {
+      "path": "shared/page-menu/page-menu.test.cjs",
+      "version": "1.0.0-candidate",
+      "sha": "9e35d83f926da87ab01e8cc19da1362c06bff3ae",
+      "source_revision": "9c449fcb9d37055e4e3536293347da900868b757",
+      "source_path": "components/page-menu/page-menu.test.cjs"
     }
   ]
 }
