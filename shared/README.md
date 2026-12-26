@@ -12,6 +12,7 @@
 | `upload/clc-icon-upload.v1.js` | App 圖示上傳＋裁切、`clcCropImage()`（頭像）、`clcIsDataIcon`；載入前可設 `CLC_ICON_UPLOAD={radius,squircle,appAccent}`（四站原本各一份，舊網址留轉接） | v1（LF、DX、YA、SR） |
 | `dialog/dialog-keyboard.v1.js` | 鍵盤打開時把最上層 `<dialog open>` 放進可見區（平板不會自動上推），載入即生效 | v1（LF、DX） |
 | `toolbar/toolbar.v1.js` `.css` | 頂部工具列：分頁＋放大鏡＋加號＋搜尋列 | v1（LF、DX 首頁） |
+| `page-menu/page-menu.v1.js` `.css` | 共用頁面／齒輪下拉選單：YA 週六場地管理及 SR 通訊錄樣式、共用圖示、外部點擊／Esc 收合。正本 [Shared Engines](https://github.com/DX04L/shared-engines/tree/9c449fcb9d37055e4e3536293347da900868b757/components/page-menu)，固定版本 vendoring；宿主負責權限與動作。 | v1 candidate（Baptism） |
 | `search/fuzzy-search.v1.js` | 模糊搜尋（`match()` 會回比對原因；`pinyin` 參數可改用 pinyin-pro，SR Serve 姓名用；完全／開頭／包含／打錯字／同音字／台灣口音／部分字），規則同 YA 歌詞搜尋；瀏覽器、Worker、Node 都能用（用法寫在 js 檔頭） | v1（音樂播放器、SR Serve 姓名；網址 `?v=2`） |
 | `search/voice-input.v1.js` | 語音輸入（`CLCVoice.attach({button, input, onState, messages})`，以 SR Serve 版為底） | v1（YA 歌詞頁、SR Serve） |
 | `home/clc-slot-grid.v1.js` | 首頁 App 格子（長按晃動、拖曳、互換、＋／−；`onManage`、`dragIcon`、`reserveEmptyRow`、`addOnClick`…；各站舊 `js/clc-slot-grid.js` 留轉接） | v1（YA、SR；LF 只用 `clcSlotGridNormalize`） |

@@ -10,9 +10,9 @@
   <meta name="theme-color" content="#007a87" />
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="stylesheet" href="../../shared/page-menu/page-menu.v1.css?v=20261226" />
   <style>
     [hidden] { display:none !important; }
-    #baptismAdminLink { display:block; padding:12px; text-decoration:none; color:inherit; }
 
     :root {
       --bg: #f5f5f7;
@@ -146,29 +146,6 @@
       border: 1px solid var(--border); background: var(--surface);
       font-size: 18px; line-height: 1; cursor: pointer; color: var(--text-primary);
     }
-    .page-gear-menu {
-      position: absolute; right: 0; top: calc(100% + 8px); z-index: 200;
-      width: 260px; padding: 12px; border-radius: 14px;
-      background: var(--surface-elevated); border: 1px solid var(--border);
-      box-shadow: var(--shadow-md); text-align: left;
-    }
-    .page-gear-menu[hidden] { display: none; }
-    .page-gear-menu p { margin: 0 0 10px; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
-    .page-gear-menu button {
-      width: 100%; min-height: 36px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
-    }
-    .page-gear-menu button.secondary { background: var(--surface-subtle); color: var(--text-primary); }
-    .page-gear-menu button[disabled] { opacity: .5; cursor: default; }
-    .page-gear-menu button + button { margin-top: 8px; }
-    .page-gear-menu button[hidden] { display: none; }
-    .page-gear-menu .gear-event-import { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
-    .gear-event-import summary { cursor: pointer; font-weight: 600; }
-    .gear-event-import form { margin-top: 10px; }
-    .gear-event-import label { display: block; margin-bottom: 8px; }
-    .gear-event-import input[type="file"] { display: block; width: 100%; max-width: 100%; margin-top: 6px; font: inherit; }
-    .gear-event-import #eventImportStatus { margin: 8px 0 0; overflow-wrap: anywhere; }
-
     @media (min-width: 600px) {
       .title-row {
         text-align: center;
@@ -1089,9 +1066,6 @@
     .toolbar-search { margin:0; }
     .toolbar-search input { min-height:44px; padding-top:10px; padding-bottom:10px; border-radius:10px; font-size:16px; }
     .page-gear { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; }
-    .page-gear-menu { max-width:calc(100vw - 32px); }
-    .page-gear-menu button { min-height:44px; font-size:15px; }
-    #baptismAdminLink { min-height:44px; font-size:15px; }
     #viewerExitBtn { border:1px solid var(--border); background:var(--surface); color:var(--text-primary); font:inherit; padding:3px 8px; border-radius:8px; cursor:pointer; }
     .segmented-control { max-width:100%; width:auto; }
     .tab-btn, #tab-rollcall { flex:0 0 auto; padding:10px 14px; font-size:15px; }
@@ -1126,17 +1100,17 @@
       </div>
     </div>
         <div class="page-gear-wrap">
-          <button class="page-gear" id="pageMenuGear" type="button" aria-label="設定與登入" aria-haspopup="true" aria-expanded="false" aria-controls="pageMenuDropdown" onclick="togglePageGear()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m10 3-.6 2.4-1.6.9-2.4-.7-2 3.5 1.8 1.7v2.4L3.4 15l2 3.5 2.4-.7 1.6.9.6 2.3h4l.6-2.3 1.6-.9 2.4.7 2-3.5-1.8-1.8v-2.4l1.8-1.7-2-3.5-2.4.7-1.6-.9L14 3Z"/></svg></button>
-          <div class="page-gear-menu" id="pageMenuDropdown" role="menu" hidden>
-            <p id="gearStatus" role="status">正在確認 DX04 登入…</p>
-            <button type="button" id="gearLoginBtn" onclick="gearLogin()" disabled>登入</button>
-            <button type="button" id="gearLogoutBtn" class="secondary" onclick="gearLogout()" hidden>登出（只登出本頁）</button>
-            <button type="button" id="themeToggleBtn" class="secondary" onclick="toggleTheme()" aria-label="切換深色或淺色模式">
-              <span id="themeIcon">🌙</span>
+          <button class="page-gear" id="pageMenuGear" type="button" aria-label="設定與登入" title="設定與登入" aria-expanded="false" aria-controls="pageMenuDropdown" onclick="togglePageGear()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m10 3-.6 2.4-1.6.9-2.4-.7-2 3.5 1.8 1.7v2.4L3.4 15l2 3.5 2.4-.7 1.6.9.6 2.3h4l.6-2.3 1.6-.9 2.4.7 2-3.5-1.8-1.8v-2.4l1.8-1.7-2-3.5-2.4.7-1.6-.9L14 3Z"/></svg></button>
+          <div class="clc-page-menu" id="pageMenuDropdown" role="group" aria-label="設定選單" hidden>
+            <p class="clc-menu-status" id="gearStatus" role="status">正在確認 DX04 登入…</p>
+            <button type="button" class="clc-menu-item" id="gearLoginBtn" onclick="gearLogin()" disabled><span class="clc-menu-icon" data-menu-icon="login" aria-hidden="true">🔑</span><span>登入</span></button>
+            <button type="button" id="gearLogoutBtn" class="clc-menu-item" onclick="gearLogout()" hidden><span class="clc-menu-icon" data-menu-icon="logout" aria-hidden="true">🚪</span><span>登出（只登出本頁）</span></button>
+            <button type="button" id="themeToggleBtn" class="clc-menu-item" onclick="toggleTheme(); setGearOpen(false)" aria-label="切換深色或淺色模式">
+              <span class="clc-menu-icon" id="themeIcon" data-menu-icon="dark" aria-hidden="true">🌙</span>
               <span id="themeText">深色模式</span>
             </button>
-            <button type="button" id="viewerModeBtn" class="secondary" onclick="toggleViewerMode()" hidden>以訪客身分檢視（Viewer）</button>
-            <a id="baptismAdminLink" class="secondary" href="admin-baptism.html" hidden>管理後台</a>
+            <button type="button" id="viewerModeBtn" class="clc-menu-item" onclick="toggleViewerMode()" hidden><span class="clc-menu-icon" data-menu-icon="viewer" aria-hidden="true">🔐</span><span id="viewerModeLabel">以訪客身分檢視（Viewer）</span></button>
+            <a id="baptismAdminLink" class="clc-menu-item" href="admin-baptism.html" hidden><span class="clc-menu-icon" data-menu-icon="admin" aria-hidden="true">📋</span><span>管理後台</span></a>
           </div>
         </div>
       </div>
@@ -1346,6 +1320,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="../../shared/auth/roles.v1.js?v=1.1"></script>
   <script src="baptism-data.v1.js?v=3"></script>
+  <script src="../../shared/page-menu/page-menu.v1.js?v=20261226"></script>
   <script>
     // =========================================================================
     // 1. DATA
@@ -2168,10 +2143,10 @@
       const iconEl = document.getElementById("themeIcon");
       const textEl = document.getElementById("themeText");
       if (theme === "dark") {
-        iconEl.textContent = "☀️";
+        iconEl.textContent = CLCPageMenu.icons.light;
         textEl.textContent = "淺色模式";
       } else {
-        iconEl.textContent = "🌙";
+        iconEl.textContent = CLCPageMenu.icons.dark;
         textEl.textContent = "深色模式";
       }
       try {
@@ -2644,10 +2619,9 @@
       gearLogoutBtn=document.getElementById("gearLogoutBtn"), gearMenu=document.getElementById("pageMenuDropdown"),
       gearButton=document.getElementById("pageMenuGear");
     function canCheckIn(){return !viewerMode && !!baptismAuth?.currentUser?.emailVerified && arrivalsReady && !writing;}
-    function setGearOpen(open){gearMenu.hidden=!open;gearButton.setAttribute("aria-expanded",String(open));}
-    function togglePageGear(){setGearOpen(gearMenu.hidden);}
-    document.addEventListener("click",e=>{if(!gearButton.contains(e.target)&&!gearMenu.contains(e.target))setGearOpen(false);});
-    document.addEventListener("keydown",e=>{if(e.key==="Escape")setGearOpen(false);});
+    const pageMenu=CLCPageMenu.bind(gearButton,gearMenu);
+    function setGearOpen(open){pageMenu.setOpen(open);}
+    function togglePageGear(){pageMenu.toggle();}
     function clearPrivate(){
       isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
@@ -2697,7 +2671,7 @@
         if(!user){viewerMode=false;try{sessionStorage.removeItem("clc-baptism-viewer");}catch(_){}}
         const modeBtn=document.getElementById("viewerModeBtn");
         modeBtn.hidden=!user?.emailVerified;
-        modeBtn.textContent=viewerMode?"結束訪客預覽":"以訪客身分檢視（Viewer）";
+        document.getElementById("viewerModeLabel").textContent=viewerMode?"結束訪客預覽":"以訪客身分檢視（Viewer）";
         document.getElementById("viewerExitBtn").hidden=!viewerMode;
         gearLoginBtn.disabled=false;gearLoginBtn.hidden=!!user;gearLogoutBtn.hidden=!user;
         gearStatus.textContent=viewerMode?"訪客預覽模式（唯讀）":user?"已登入："+user.email:"訪客模式；登入後可共同點名。";
