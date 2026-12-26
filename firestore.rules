@@ -392,15 +392,61 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // Baptism schedules expose only the fields shown on the public event page.
+    // Baptism: distinct public and restricted documents. The legacy event is now private.
+    function baptismAdmin() {
+      return isAdmin() || (signedIn() && (
+        (exists(/databases/$(database)/documents/baptism_admins/$(myEmail()))
+          && get(/databases/$(database)/documents/baptism_admins/$(myEmail())).data.active == true)
+        || (myEmail() == 'andy.chuang@twclc.org'
+          && !exists(/databases/$(database)/documents/baptism_admins/$(myEmail())))));
+    }
+    function baptismPublicFields(d) {
+      return d.program is list && d.program.size() == 10
+        && d.communion is list && d.communion.size() == 8
+        && d.reception is list && d.reception.size() == 12;
+    }
+    match /baptism_admins/{email} {
+      allow get: if signedIn() && (myEmail() == email || bootstrapAdmin());
+      allow list: if bootstrapAdmin();
+      allow create, update: if bootstrapAdmin() && email == email.lower()
+        && request.resource.data.keys().hasOnly(['active', 'name'])
+        && request.resource.data.active is bool
+        && request.resource.data.get('name', '') is string
+        && request.resource.data.get('name', '').size() <= 100;
+      // Disabled records persist so the initial Andy grant can be revoked.
+      allow delete: if false;
+    }
     match /baptism_events/{eventId} {
+      allow get: if eventId == '2026-12-27' && baptismAdmin();
+      allow create, update: if eventId == '2026-12-27' && baptismAdmin()
+        && request.resource.data.keys().hasOnly(['program', 'communion', 'reception', 'names', 'notes'])
+        && baptismPublicFields(request.resource.data)
+        && request.resource.data.names is list && request.resource.data.names.size() > 0
+        && request.resource.data.names.size() <= 200
+        && request.resource.data.notes is list && request.resource.data.notes.size() <= 30;
+      match /representatives/{entry} {
+        allow get, list: if eventId == '2026-12-27' && baptismAdmin();
+        allow create, update: if eventId == '2026-12-27' && baptismAdmin()
+          && request.resource.data.entry in get(/databases/$(database)/documents/baptism_events/$(eventId)).data.names
+          && request.resource.data.keys().hasOnly(['selected', 'entry'])
+          && request.resource.data.selected == true;
+        allow delete: if eventId == '2026-12-27' && baptismAdmin();
+      }
+    }
+    match /baptism_public/{eventId} {
       allow get: if eventId == '2026-12-27';
-      allow create, update: if eventId == '2026-12-27' && isAdmin()
-        && request.resource.data.keys().hasOnly(['program', 'communion', 'reception', 'names'])
-        && request.resource.data.program is list && request.resource.data.program.size() == 10
-        && request.resource.data.communion is list && request.resource.data.communion.size() == 8
-        && request.resource.data.reception is list && request.resource.data.reception.size() == 12
-        && request.resource.data.names is list && request.resource.data.names.size() > 0;
+      allow create, update: if eventId == '2026-12-27' && baptismAdmin()
+        && request.resource.data.keys().hasOnly(['program', 'communion', 'reception'])
+        && baptismPublicFields(request.resource.data);
+      match /arrivals/{worker} {
+        allow get, list: if eventId == '2026-12-27';
+        allow create, update: if eventId == '2026-12-27' && signedIn()
+          && (worker in get(/databases/$(database)/documents/baptism_public/$(eventId)).data.reception
+            || worker in get(/databases/$(database)/documents/baptism_public/$(eventId)).data.communion)
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time;
+        allow delete: if eventId == '2026-12-27' && signedIn();
+      }
     }
 
     // 其他集合一律關閉，之後有新功能再個別開放。
