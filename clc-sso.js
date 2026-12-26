@@ -620,7 +620,7 @@
         await waitIdle();
         if (!isHome() || !window.isSuperuser || (window.clcSiteRoleState && window.clcSiteRoleState !== 'superuser') ||
             (entry.key === 'dx' && window.CLCVault?.entrySession?.() === false) ||
-            new URLSearchParams(location.search).has('sleep') ||
+            (new URLSearchParams(location.search).has('sleep') || new URLSearchParams(location.search).has('clcInside')) ||
             window.top !== window || !matchMedia('(pointer:coarse)').matches || !['dx','lf'].includes(entry.key)) return;
         try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
         const u = new URL(CP.r('/sites/'), location.href);
