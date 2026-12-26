@@ -1079,6 +1079,35 @@
       font-size: 14px;
       color: var(--text-tertiary);
     }
+      /* Match the existing SR toolbar: aligned title, search and settings. */
+    .header-inner { max-width:1500px; padding:12px 24px; align-items:flex-start; gap:10px; }
+    .top-bar-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,300px) 44px; gap:10px; }
+    .title-row { text-align:left; padding:0; min-width:0; }
+    .eyebrow { font-size:13px; letter-spacing:0; }
+    h1 { font-size:22px; }
+    main { max-width:1500px; padding:18px 24px 60px; }
+    .toolbar-search { margin:0; }
+    .toolbar-search input { min-height:44px; padding-top:10px; padding-bottom:10px; border-radius:10px; font-size:16px; }
+    .page-gear { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; }
+    .page-gear-menu { max-width:calc(100vw - 32px); }
+    .page-gear-menu button { min-height:44px; font-size:15px; }
+    #baptismAdminLink { min-height:44px; font-size:15px; }
+    #viewerExitBtn { border:1px solid var(--border); background:var(--surface); color:var(--text-primary); font:inherit; padding:3px 8px; border-radius:8px; cursor:pointer; }
+    .segmented-control { max-width:100%; width:auto; }
+    .tab-btn, #tab-rollcall { flex:0 0 auto; padding:10px 14px; font-size:15px; }
+    .program-row { display:grid; grid-template-columns: minmax(112px, .9fr) minmax(130px, 1fr) minmax(0, 2.4fr); }
+    @media (max-width:680px) {
+      .header-inner { padding:12px 16px; }
+      main { padding:16px 16px 60px; }
+      .top-bar-row { grid-template-columns:minmax(0,1fr) 44px; }
+      .title-row { grid-column:1; grid-row:1; }
+      .page-gear-wrap { grid-column:2; grid-row:1; }
+      .toolbar-search { grid-column:1/-1; grid-row:2; }
+      h1 { font-size:20px; }
+      .segmented-control { width:100%; }
+      .program-row { grid-template-columns:minmax(100px,.8fr) minmax(0,1.2fr); }
+      .program-detail { grid-column:1/-1; }
+    }
   </style>
 </head>
 <body>
@@ -1087,11 +1116,17 @@
     <div class="header-inner">
       <div class="top-bar-row">
         <div class="title-row">
-          <div class="eyebrow">12 月 27 日（日）</div>
+          <div class="eyebrow">12 月 27 日（日） <button type="button" id="viewerExitBtn" onclick="toggleViewerMode()" hidden>Viewer · 結束檢視</button></div>
           <h1>CLC受洗禮拜服事說明</h1>
         </div>
+    <div class="quick-bar toolbar-search">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="search" id="searchInput" placeholder="搜尋姓名或位置（如：招待A、位置 1）" oninput="handleSearch(this.value)" />
+      </div>
+    </div>
         <div class="page-gear-wrap">
-          <button class="page-gear" id="pageMenuGear" type="button" aria-label="設定與登入" aria-haspopup="true" aria-expanded="false" aria-controls="pageMenuDropdown" onclick="togglePageGear()">⚙️</button>
+          <button class="page-gear" id="pageMenuGear" type="button" aria-label="設定與登入" aria-haspopup="true" aria-expanded="false" aria-controls="pageMenuDropdown" onclick="togglePageGear()"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.25a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 0 0 0-7.5Z"/><path d="m10 3-.6 2.4-1.6.9-2.4-.7-2 3.5 1.8 1.7v2.4L3.4 15l2 3.5 2.4-.7 1.6.9.6 2.3h4l.6-2.3 1.6-.9 2.4.7 2-3.5-1.8-1.8v-2.4l1.8-1.7-2-3.5-2.4.7-1.6-.9L14 3Z"/></svg></button>
           <div class="page-gear-menu" id="pageMenuDropdown" role="menu" hidden>
             <p id="gearStatus" role="status">正在確認 DX04 登入…</p>
             <button type="button" id="gearLoginBtn" onclick="gearLogin()" disabled>登入</button>
@@ -1100,6 +1135,7 @@
               <span id="themeIcon">🌙</span>
               <span id="themeText">深色模式</span>
             </button>
+            <button type="button" id="viewerModeBtn" class="secondary" onclick="toggleViewerMode()" hidden>以訪客身分檢視（Viewer）</button>
             <a id="baptismAdminLink" class="secondary" href="admin-baptism.html" hidden>管理後台</a>
           </div>
         </div>
@@ -1130,13 +1166,7 @@
 
   <main>
     <p id="eventStatus" role="status">正在讀取 12 月 27 日場次資料…</p>
-    <!-- Clean Search Box Only -->
-    <div class="quick-bar">
-      <div class="search-box">
-        <span class="search-icon">🔍</span>
-        <input type="search" id="searchInput" placeholder="搜尋姓名或位置（如：招待A、位置 1）" oninput="handleSearch(this.value)" />
-      </div>
-    </div>
+
 
     <section id="panel-program" class="tab-panel" role="tabpanel" aria-labelledby="tab-program">
       <div class="section-header"><h2 class="section-title">聚會程序</h2></div>
@@ -1265,7 +1295,7 @@
           <button type="button" class="roll-action-btn danger" id="resetRollBtn" onclick="resetRollCall()" disabled>↺ 全部重設</button>
         </div>
       </div>
-      <div class="roll-note">點一下姓名即可勾選／取消。登入後可勾選；點名結果與其他裝置即時同步。</div>
+      <div class="roll-note" id="rollNote">點一下姓名即可勾選／取消。登入後可勾選；點名結果與其他裝置即時同步。</div>
 
       <div class="section-header">
         <h3 class="section-title" style="font-size: 18px;">典禮服事同工</h3>
@@ -2400,6 +2430,7 @@
 
     function updateRollUI() {
       document.getElementById("resetRollBtn").disabled=!canCheckIn();
+      document.getElementById("rollNote").textContent=viewerMode||!baptismAuth?.currentUser?.emailVerified?"目前為唯讀檢視；點名結果與其他裝置即時同步。":"點一下姓名即可勾選／取消。點名結果與其他裝置即時同步。";
       document.querySelectorAll(".roll-row").forEach(row => {
         const t = rollState[row.dataset.name];
         row.disabled = !canCheckIn();
@@ -2495,7 +2526,7 @@
       const q = query.trim().toLowerCase();
       document.querySelectorAll(".worker-card, .roll-row, .bap-row, .program-row").forEach(card => {
         const text = card.getAttribute("data-search").toLowerCase();
-        card.style.display = text.includes(q) ? "flex" : "none";
+        card.style.display = text.includes(q) ? "" : "none";
       });
     }
 
@@ -2607,10 +2638,12 @@
 
     let api, baptismAuth, isBaptismAdmin=false, arrivalsReady=false, representativesReady=false, writing=false;
     let generation=0, privateUnsub, repsUnsub;
+    let viewerMode=false;
+    try{viewerMode=sessionStorage.getItem("clc-baptism-viewer")==="1";}catch(_){}
     const gearStatus=document.getElementById("gearStatus"), gearLoginBtn=document.getElementById("gearLoginBtn"),
       gearLogoutBtn=document.getElementById("gearLogoutBtn"), gearMenu=document.getElementById("pageMenuDropdown"),
       gearButton=document.getElementById("pageMenuGear");
-    function canCheckIn(){return !!baptismAuth?.currentUser?.emailVerified && arrivalsReady && !writing;}
+    function canCheckIn(){return !viewerMode && !!baptismAuth?.currentUser?.emailVerified && arrivalsReady && !writing;}
     function setGearOpen(open){gearMenu.hidden=!open;gearButton.setAttribute("aria-expanded",String(open));}
     function togglePageGear(){setGearOpen(gearMenu.hidden);}
     document.addEventListener("click",e=>{if(!gearButton.contains(e.target)&&!gearMenu.contains(e.target))setGearOpen(false);});
@@ -2619,6 +2652,7 @@
       isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
       document.getElementById("baptism-list").replaceChildren();document.getElementById("privateNotes").replaceChildren();
+      document.getElementById("baptismSequenceCount").textContent="";document.getElementById("baptismProgramHost").textContent="";
       ["baptism","baptizer"].forEach(n=>document.getElementById("tab-"+n).hidden=true);
       document.getElementById("baptismAdminLink").hidden=true;
       if(document.querySelector("#tab-baptism.active,#tab-baptizer.active"))switchTab("rollcall");
@@ -2640,7 +2674,7 @@
       renderBaptismList();handleSearch(document.getElementById("searchInput").value);
     }
     async function performWrite(fn){
-      if(writing)return;writing=true;updateRollUI();
+      if(writing||viewerMode)return;writing=true;updateRollUI();
       try{await fn();showRollToast("已同步");}catch(e){showRollToast("未儲存，請確認網路與權限後重試。");}
       finally{writing=false;updateRollUI();}
     }
@@ -2651,20 +2685,24 @@
     async function gearLogout(){
       if(confirm("只登出本頁，不會登出 DX04。要登出嗎？")){++generation;clearPrivate();await baptismAuth.signOut();setGearOpen(false);}
     }
-    function initData(){
-      api=BaptismData.connect();baptismAuth=api.auth;
-      api.arrivals.onSnapshot({includeMetadataChanges:true},snap=>{
-        if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-        rollState=Object.create(null);
-        snap.docs.forEach(d=>{const time=d.data().at;if(time?.toDate)rollState[d.id]=time.toDate().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false});});
-        arrivalsReady=true;updateRollUI();
-      },()=>{arrivalsReady=false;updateRollUI();showRollToast("無法同步共用點名");});
-      baptismAuth.onAuthStateChanged(async user=>{
+    function toggleViewerMode(){
+      if(!baptismAuth?.currentUser?.emailVerified||writing)return;
+      viewerMode=!viewerMode;
+      try{sessionStorage.setItem("clc-baptism-viewer",viewerMode?"1":"0");}catch(_){}
+      setGearOpen(false);
+      void syncIdentity(baptismAuth.currentUser);
+    }
+    async function syncIdentity(user){
         const current=++generation;clearPrivate();
+        if(!user){viewerMode=false;try{sessionStorage.removeItem("clc-baptism-viewer");}catch(_){}}
+        const modeBtn=document.getElementById("viewerModeBtn");
+        modeBtn.hidden=!user?.emailVerified;
+        modeBtn.textContent=viewerMode?"結束訪客預覽":"以訪客身分檢視（Viewer）";
+        document.getElementById("viewerExitBtn").hidden=!viewerMode;
         gearLoginBtn.disabled=false;gearLoginBtn.hidden=!!user;gearLogoutBtn.hidden=!user;
-        gearStatus.textContent=user?"已登入："+user.email:"訪客模式；登入後可共同點名。";
+        gearStatus.textContent=viewerMode?"訪客預覽模式（唯讀）":user?"已登入："+user.email:"訪客模式；登入後可共同點名。";
         updateRollUI();
-        if(!user?.emailVerified)return;
+        if(!user?.emailVerified||viewerMode)return;
         try{
           // Firestore is the authorization boundary; do not trust client email/role alone.
           const role=await BaptismData.role(api,user);
@@ -2684,7 +2722,16 @@
           },()=>{if(current===generation)clearPrivate();});
           let saved;try{saved=localStorage.getItem("clc-baptism-tab");}catch(_){}if(["baptism","baptizer"].includes(saved))switchTab(saved);
         }catch(e){if(current===generation)clearPrivate();}
-      });
+    }
+    function initData(){
+      api=BaptismData.connect();baptismAuth=api.auth;
+      api.arrivals.onSnapshot({includeMetadataChanges:true},snap=>{
+        if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+        rollState=Object.create(null);
+        snap.docs.forEach(d=>{const time=d.data().at;if(time?.toDate)rollState[d.id]=time.toDate().toLocaleTimeString("zh-TW",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false});});
+        arrivalsReady=true;updateRollUI();
+      },()=>{arrivalsReady=false;updateRollUI();showRollToast("無法同步共用點名");});
+      baptismAuth.onAuthStateChanged(syncIdentity);
     }
 
     async function loadEvent() {
