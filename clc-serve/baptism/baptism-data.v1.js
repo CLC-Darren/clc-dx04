@@ -55,13 +55,24 @@
     if(!fields) throw Error("請選擇 Firestore JSON 場次匯入檔");
     return validate(Object.fromEntries(["program","communion","reception","names"].map(k=>[k,fields[k]?.arrayValue?.values?.map(v=>v.stringValue)])));
   }
+  // Firestore maps do not guarantee insertion order across get() / transaction.get().
+  // Compare keys and values structurally; array order (including baptism sequence) remains significant.
+  function sameValue(a,b){
+    if(a===b)return true;
+    if(a==null||b==null||typeof a!=="object"||typeof b!=="object")return false;
+    if(Array.isArray(a)||Array.isArray(b)){
+      return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>sameValue(v,b[i]));
+    }
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(k=>Object.prototype.hasOwnProperty.call(b,k)&&sameValue(a[k],b[k]));
+  }
   async function saveEvent(api,data,notes,expected){
     const clean=validate(data);
     if(!Array.isArray(notes)||!notes.length||notes.length>30||notes.some(n=>typeof n!=="string"||!n.trim()||n.length>4000)) throw Error("請先填寫施洗須知（每行一項）");
     const {names,...publicData}=clean;
     await api.db.runTransaction(async tx=>{
       const latest=await tx.get(api.event);
-      if(JSON.stringify(latest.exists?latest.data():null)!==JSON.stringify(expected))throw Error("其他裝置已修改場次，請重新整理後重試");
+      if(!sameValue(latest.exists?latest.data():null,expected))throw Error("其他裝置已修改場次，請重新整理後重試");
       tx.set(api.event,{...clean,notes});
       tx.set(api.publicEvent,publicData);
     });
