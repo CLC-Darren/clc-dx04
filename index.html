@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW" class="dark dx-locked">
 <head>
-  <script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{var C=window.CLCPath,V=function(x){return C?C.v(x):x};if(top===self&&!new URLSearchParams(location.search).has('welcome')&&!new URLSearchParams(location.search).has('sleep')&&(!window.CLCVault||(['dx','lf'].includes(window.CLCVault.entry)&&window.CLCVault.has('firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]')))&&/^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(V(location.pathname))&&matchMedia('(pointer:coarse)').matches&&localStorage.getItem('clc_track_ok')==='1'){var p=V(location.pathname),h=new URLSearchParams(location.search).get('lfhome');location.replace((C?C.r('/sites/'):'/sites/')+'?site='+(p.indexOf('/ya/')===0?'ya':p.indexOf('/sr/')===0?'sr':'dx')+(h?'&lfhome='+encodeURIComponent(h):''))}}catch(e){}})()</script>
+  <script id="clc-track-go">/* 手機、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{var C=window.CLCPath,V=function(x){return C?C.v(x):x};if(top===self&&!new URLSearchParams(location.search).has('welcome')&&!new URLSearchParams(location.search).has('sleep')&&!new URLSearchParams(location.search).has('clcInside')&&(!window.CLCVault||(['dx','lf'].includes(window.CLCVault.entry)&&window.CLCVault.has('firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]')))&&/^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(V(location.pathname))&&matchMedia('(pointer:coarse)').matches&&localStorage.getItem('clc_track_ok')==='1'){var p=V(location.pathname),h=new URLSearchParams(location.search).get('lfhome');location.replace((C?C.r('/sites/'):'/sites/')+'?site='+(p.indexOf('/ya/')===0?'ya':p.indexOf('/sr/')===0?'sr':'dx')+(h?'&lfhome='+encodeURIComponent(h):''))}}catch(e){}})()</script>
   <link rel="stylesheet" href="/login-gate.css?v=20261119-verse-wait">
   <link rel="stylesheet" href="/light-theme.css?v=4">
   <script src="/verse-wait.js?v=20261209-entry2"></script>
@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/shared/toolbar/toolbar.v1.css?v=2">
   <script src="/shared/desktop/desktop.v1.js?v=20261214-2"></script>
   <script src="/shared/desktop/scroll-chain.v2.js?v=2.0.0" data-scroll-chain-roots="#dxDesk,#dxUtility" defer></script>
-  <script src="/shared/desktop/app-entries.v1.js?v=13-folder-launch"></script>
+  <script src="/shared/desktop/app-entries.v1.js?v=14-refresh-route"></script>
   <script src="/shared/desktop/app-cabinet.v1.js?v=3"></script>
   <script src="/shared/platform/platform-ui.v1.js?v=1" data-platform-site="dx"></script>
   <script src="/shared/toolbar/toolbar.v1.js?v=1"></script>
@@ -943,7 +943,7 @@
     <p><a href="offline/" class="underline">離線閱讀</a></p>
   </footer>
 
-  <script src="clc-sso.js?v=20261222-edgetop&snapshot=1"></script>
+  <script src="clc-sso.js?v=20261226-app-route&snapshot=1"></script>
   <script src="header.js?v=20261204-entryfix2"></script>
   <script type="text/plain" data-dx-private>
   (() => {
