@@ -17,10 +17,21 @@ const rules=fs.readFileSync(require('path').join(__dirname,'../../firestore.rule
 assert.ok(rules.includes('worker in [d.program[6], d.program[1], d.program[4], d.program[3], d.program[7]]'));
 assert.ok(rules.includes('baptismWorker(eventId, worker)'));
 assert.equal(data.names.length,46);assert.equal(data.reception.length,12);assert.equal(data.communion.length,8);
-const record={...data,notes:['測試']};let writes=[], state=null;
-const api={event:'private',publicEvent:'public',db:{doc:p=>({get:async()=>({exists:false})}),runTransaction:async fn=>fn({get:async ref=>ref==='private'?{exists:true,data:()=>record}:{exists:!!state},set:(ref,v)=>{writes.push([ref,v]);if(ref==='state')state=v},delete:ref=>{if(ref==='state')state=null}})}};
+const record={...data,notes:['測試']};let writes=[], state=null, latestRecord=record;
+const api={event:'private',publicEvent:'public',db:{doc:p=>({get:async()=>({exists:false})}),runTransaction:async fn=>fn({get:async ref=>ref==='private'?{exists:true,data:()=>latestRecord}:{exists:!!state},set:(ref,v)=>{writes.push([ref,v]);if(ref==='state')state=v},delete:ref=>{if(ref==='state')state=null}})}};
 (async()=>{
 await model.saveEvent(api,data,['測試'],record);assert.equal(writes.length,2);assert.equal(writes[0][1].names.length,46);assert.equal(writes[1][1].names,undefined);assert.equal(writes[1][1].notes,undefined);
+// The same Firestore map can be serialized with a different field order by transaction.get().
+latestRecord=Object.fromEntries(Object.entries(record).reverse());
+assert.notEqual(JSON.stringify(record),JSON.stringify(latestRecord));
+await model.saveEvent(api,data,['測試'],record);assert.equal(writes.length,4);
+// A genuine roster change or order change must still fail with no writes.
+latestRecord={...record,names:[...record.names].reverse()};
+await assert.rejects(model.saveEvent(api,data,['測試'],record),/其他裝置/);
+latestRecord={...record,notes:['另一個裝置修改']};
+await assert.rejects(model.saveEvent(api,data,['測試'],record),/其他裝置/);
+assert.equal(writes.length,4);
+latestRecord=record;
 await assert.rejects(model.saveEvent(api,data,['測試'],null),/其他裝置/);
 await model.toggle(api,'state',{selected:true});assert.equal(state.selected,true);await model.toggle(api,'state',{});assert.equal(state,null);
 assert.equal((await model.role(api,null)).admin,false);
