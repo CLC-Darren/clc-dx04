@@ -199,7 +199,15 @@
   }); }, 250);
   // 只在入口允許、當前站已確認 Superuser、且實際是自己的首頁時打開滑動。
   var allowed = false, preloading = false;
-  function canSlide() { return allowed && !pendingPage && !restoringPage && actualHome(cur) === cur; }
+  function stationAtHome(i) {
+    try {
+      var w = win(i);
+      if (actualHome(i) !== i || new URL(w.location.href).searchParams.has('clcInside')) return false;
+      var frame = w.document.getElementById('appFrame');
+      return !(frame && !frame.hidden && !frame.classList.contains('hidden') && (frame.dataset.src || frame.getAttribute('src')));
+    } catch (_) { return false; }
+  }
+  function canSlide() { return allowed && !pendingPage && !restoringPage && stationAtHome(cur); }
   function scheduleNeighbors() {
     if (!allowed || preloading) return;
     var neighbors = [(cur + 1) % 3, (cur + 2) % 3].filter(function (i) { return !frameOf(i); });
