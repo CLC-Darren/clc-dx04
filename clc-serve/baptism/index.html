@@ -1083,6 +1083,30 @@
       .program-detail { grid-column:1/-1; }
     }
   .private-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}.private-tools>span.private-tools{margin:0}.private-tools button,.private-row-actions button{min-height:44px;min-width:44px;border:1px solid var(--border);border-radius:9px;background:var(--surface);color:var(--text-primary);font:inherit;font-size:15px;font-weight:600;padding:8px 12px;cursor:pointer}.private-tools button[data-primary]{background:#007e8a;color:white;border-color:#007e8a}.private-tools button:disabled,.private-row-actions button:disabled{opacity:.45;cursor:default}.private-status{color:var(--text-secondary);font-size:14px;overflow-wrap:anywhere}.private-edit-row{align-items:flex-start}.private-edit-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;flex:1;min-width:0}.private-edit-fields label{display:grid;gap:4px;color:var(--text-secondary);font-size:13px}.private-edit-fields input,.private-edit-fields select,.private-note-text{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;color:var(--text-primary);background:var(--surface);font:inherit;font-size:16px}.private-note-text{flex:1;resize:vertical;min-height:88px;line-height:1.5}.private-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.private-row-actions button{padding:6px}.bap-rep-check{width:24px;height:24px;margin:0;accent-color:#007e8a;cursor:pointer}.bap-rep-label{color:#b77a00;font-size:14px;font-weight:700;white-space:nowrap}[data-theme="dark"] .bap-rep-label{color:#ffb340}.bap-name{white-space:normal;overflow-wrap:anywhere}@media(max-width:680px){.private-edit-row{flex-wrap:wrap}.private-edit-fields,.private-note-text{min-width:calc(100% - 50px)}.private-row-actions{margin-inline-start:auto}}
+    /* Inline edit: one row per person, scroll horizontally on narrow screens. */
+    .private-editor { max-height:min(70vh,680px); max-height:min(70dvh,680px); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+    .private-editor-roster { min-width:900px; }
+    .private-roster-head,.private-edit-row.private-roster-row { display:grid; grid-template-columns:44px 34px minmax(106px,1fr) minmax(190px,2fr) 84px minmax(116px,1.2fr) minmax(120px,1.15fr) 44px; align-items:center; gap:8px; padding:6px 10px; }
+    .private-roster-head { position:sticky; top:0; z-index:3; min-width:900px; background:var(--surface-elevated); border-bottom:1px solid var(--border); color:var(--text-secondary); font-size:13px; font-weight:700; }
+    .private-edit-row.private-roster-row { min-height:56px; }
+    .private-roster-row input,.private-roster-row select { width:100%; min-width:0; min-height:44px; padding:7px 8px; border:1px solid var(--border); border-radius:8px; color:var(--text-primary); background:var(--surface); font:inherit; font-size:15px; }
+    .private-roster-row .bap-num { width:auto; text-align:center; }
+    .private-edit-row.private-note-row { display:flex; flex-wrap:nowrap; align-items:center; gap:8px; padding:8px 10px; }
+    .private-editor-notes { display:grid; gap:8px; }
+    .private-note-row .private-note-text { min-height:44px; min-width:0; flex:1; line-height:1.45; }
+    .private-edit-row .reorder-handle,.private-edit-row .private-delete { width:44px; height:44px; flex:0 0 44px; display:grid; place-items:center; border:1px solid var(--border); background:var(--surface); color:var(--text-secondary); border-radius:8px; font-size:22px; line-height:1; cursor:pointer; }
+    .private-edit-row .reorder-handle { cursor:grab; touch-action:pan-y; user-select:none; -webkit-touch-callout:none; }
+    .private-edit-row .reorder-handle:active { cursor:grabbing; }
+    .private-edit-row .reorder-handle:focus-visible,.private-edit-row .private-delete:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+    .private-edit-row .reorder-handle:disabled,.private-edit-row .private-delete:disabled { opacity:.45; }
+    .private-edit-row.reorder-source { opacity:.28; }
+    .private-edit-row.reorder-floating { box-shadow:var(--shadow-md); background:var(--surface-elevated); border:1px solid var(--border); border-radius:8px; }
+    .private-edit-row.reorder-target { outline:2px solid var(--accent); outline-offset:-2px; }
+    .private-command { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 12px; }
+    .private-command input { flex:1; min-width:min(250px,100%); min-height:44px; padding:8px 14px; border:1px solid var(--border); border-radius:999px; color:var(--text-primary); background:var(--surface); font:inherit; }
+    .private-command button { min-height:44px; padding:8px 14px; border:1px solid var(--border); background:var(--surface); color:var(--text-primary); border-radius:10px; font:inherit; font-weight:600; cursor:pointer; }
+    @media(max-width:680px){.private-editor{max-height:65vh;max-height:65dvh}.private-note-row .note-num{width:26px;height:26px;font-size:14px}.private-note-row .private-note-text{min-width:0;min-height:62px}.private-command input{min-width:0;flex:1 1 180px}}
+
 </style>
 </head>
 <body>
@@ -1245,6 +1269,7 @@
     <section id="panel-baptizer" class="tab-panel" role="tabpanel">
       <div class="section-header"><h3 class="section-title">施洗者注意事項</h3></div>
       <div class="private-tools" id="notesTools" hidden><button type="button" id="editNotesBtn" onclick="beginPrivateEdit('notes')">✏️ 編輯須知</button><span id="notesEditActions" class="private-tools" hidden><button type="button" id="addnotesBtn" onclick="addPrivateRow()">＋ 新增項目</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="notesEditStatus" role="status"></span></div>
+      <form class="private-command" id="notesCommandBox" hidden onsubmit="event.preventDefault();applyPrivateCommand('notes')"><input type="text" id="notesCommand" aria-label="文字指令助理" placeholder="例如：第3項移到第1項前面" autocomplete="off" maxlength="120"><button type="submit">套用指令</button></form>
       <div class="note-list" id="privateNotes"></div>
     </section>
 
@@ -1258,6 +1283,7 @@
         </div>
       </div>
       <div class="private-tools" id="namesTools" hidden><button type="button" id="editNamesBtn" onclick="beginPrivateEdit('names')">✏️ 編輯名單</button><button type="button" id="selectRepsBtn" onclick="beginPrivateEdit('reps')">⭐ 選受洗代表</button><span id="namesEditActions" class="private-tools" hidden><button type="button" id="addnamesBtn" onclick="addPrivateRow()">＋ 新增受洗者</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="namesEditStatus" role="status"></span></div>
+      <form class="private-command" id="namesCommandBox" hidden onsubmit="event.preventDefault();applyPrivateCommand('names')"><input type="text" id="namesCommand" aria-label="文字指令助理" placeholder="例如：3號移到41號後面、3號改成點水禮" autocomplete="off" maxlength="120"><button type="submit">套用指令</button></form>
       <div id="baptism-list"></div>
     </section>
 
@@ -1322,6 +1348,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="../../shared/auth/roles.v1.js?v=1.1"></script>
   <script src="baptism-data.v1.js?v=4"></script>
+  <script src="../../reorder.js?v=shared-todo-4"></script>
+  <script src="baptism-commands.v1.js?v=1"></script>
   <script src="../../shared/page-menu/page-menu.v1.js?v=20261226"></script>
   <script>
     // =========================================================================
@@ -2292,6 +2320,7 @@
       return matches.length===1?matches[0]:null;
     }
     function repEntries(){return [...new Set(baptismReps.map(e=>chosenEntry(e)).filter(Boolean))];}
+    const privateEditorBindings=new WeakSet();
     function updatePrivateControls(){
       const show=!!(isBaptismAdmin&&!viewerMode&&privateRecord), kind=privateEdit?.kind;
       document.getElementById("namesTools").hidden=!show;
@@ -2307,8 +2336,11 @@
       document.getElementById("editNotesBtn").disabled=!!kind||writing;
       document.getElementById("searchInput").disabled=kind==="notes"||kind==="names";
       document.querySelectorAll("#namesEditActions button,#notesEditActions button").forEach(b=>b.disabled=writing);
-      document.querySelectorAll(".private-edit-row input,.private-edit-row select,.private-edit-row textarea,.bap-rep-check").forEach(b=>b.disabled=writing);
-      if(writing)document.querySelectorAll(".private-row-actions button").forEach(b=>b.disabled=true);
+      document.querySelectorAll(".private-edit-row input,.private-edit-row select,.private-edit-row textarea,.private-edit-row button,.bap-rep-check,.private-command input,.private-command button").forEach(b=>b.disabled=writing);
+      document.getElementById("notesCommandBox").hidden=kind!=="notes";
+      document.getElementById("namesCommandBox").hidden=kind!=="names";
+      document.getElementById("privateNotes").classList.toggle("private-editor",kind==="notes");
+      document.getElementById("baptism-list").classList.toggle("private-editor",kind==="names");
     }
     function privateStatus(text,kind=privateEdit?.kind){document.getElementById(kind==="notes"?"notesEditStatus":"namesEditStatus").textContent=text;}
     function beginPrivateEdit(kind){
@@ -2317,9 +2349,9 @@
       if(kind==="reps"){
         const before=baptismReps.filter(e=>chosenEntry(e,expected));
         privateEdit={kind,expected,before,selected:new Set(before.map(e=>chosenEntry(e,expected)))};
-      }else privateEdit={kind,expected,rows:kind==="notes"?[...expected]:expected.map(e=>({...BaptismData.parseEntry(e),original:e}))};
+      }else {privateEdit={kind,expected,rows:kind==="notes"?[...expected]:expected.map(e=>({...BaptismData.parseEntry(e),original:e})),ids:expected.map((_,i)=>"r"+i),nextId:expected.length};document.getElementById(kind+"Command").value="";}
       const search=document.getElementById("searchInput");search.value="";handleSearch("");
-      privateStatus(kind==="reps"?"勾選受洗代表後，按確認儲存。":"在原頁直接編輯，使用上下箭頭調整順序。");
+      privateStatus(kind==="reps"?"勾選受洗代表後，按確認儲存。":"拖曳左側把手調整順序；手機長按把手。修改後再確認儲存。");
       updatePrivateControls();
       if(kind==="reps")renderBaptismList();else renderPrivateEditor();
     }
@@ -2334,44 +2366,66 @@
       if(e.rows.length>=(e.kind==="notes"?30:200)){privateStatus("已達項目上限");return;}
       if(e.kind==="notes")e.rows.push("");
       else {const prior=e.rows[e.rows.length-1]||{};e.rows.push({name:"",district:"",gender:prior.gender||"",section:prior.section||"",pastor:prior.pastor||""});}
+      e.ids.push("r"+e.nextId++);
       renderPrivateEditor();
       const field=document.querySelector((e.kind==="notes"?"#privateNotes":"#baptism-list")+" .private-edit-row:last-child input, "+(e.kind==="notes"?"#privateNotes":"#baptism-list")+" .private-edit-row:last-child textarea");
       field?.focus();
     }
-    function movePrivateRow(i,delta){
-      if(!privateEdit||writing||!isBaptismAdmin)return;
-      const rows=privateEdit.rows,j=i+delta;
-      if(!rows||j<0||j>=rows.length)return;
-      [rows[i],rows[j]]=[rows[j],rows[i]];renderPrivateEditor();
+    function movePrivateRow(from,to,after){
+      if(!privateEdit?.rows||writing||!isBaptismAdmin||viewerMode)return;
+      const edit=privateEdit,result=BaptismCommands.move(edit.rows,edit.ids,from,to,after);
+      if(!result)return;
+      edit.rows=result.rows;edit.ids=result.ids;renderPrivateEditor();
     }
     function deletePrivateRow(i){
-      if(!privateEdit?.rows||writing||!isBaptismAdmin)return;
-      privateEdit.rows.splice(i,1);renderPrivateEditor();
+      if(!privateEdit?.rows||writing||!isBaptismAdmin||viewerMode)return;
+      privateEdit.rows.splice(i,1);privateEdit.ids.splice(i,1);renderPrivateEditor();
+    }
+    function applyPrivateCommand(kind){
+      const edit=privateEdit;if(!edit?.rows||edit.kind!==kind||writing||!isBaptismAdmin||viewerMode)return;
+      const input=document.getElementById(kind+"Command");
+      try{
+        const result=BaptismCommands.apply(input.value,kind,edit.rows,edit.ids);
+        edit.rows=result.rows;edit.ids=result.ids;input.value="";renderPrivateEditor();privateStatus(result.message,kind);
+        const host=document.getElementById(kind==="notes"?"privateNotes":"baptism-list");
+        host.querySelectorAll(".private-edit-row")[result.index]?.scrollIntoView?.({block:"nearest",inline:"nearest"});
+      }catch(e){privateStatus(e.message||"無法辨識指令",kind);}
     }
     function renderPrivateEditor(){
       const edit=privateEdit;if(!edit?.rows||!isBaptismAdmin)return;
-      const isNotes=edit.kind==="notes",host=document.getElementById(isNotes?"privateNotes":"baptism-list"),list=isNotes?host:privateNode("div","bap-rows");
-      host.replaceChildren();if(!isNotes)host.append(list);
+      const isNotes=edit.kind==="notes",host=document.getElementById(isNotes?"privateNotes":"baptism-list");
+      const top=host.scrollTop,left=host.scrollLeft;
+      const list=privateNode("div",isNotes?"private-editor-notes":"bap-rows private-editor-roster");
+      host.replaceChildren();
+      if(!isNotes){
+        const head=privateNode("div","private-roster-head");
+        for(const label of ["","順序","姓名","分堂／牧區／小組","性別","施洗分段","施洗者",""])head.append(privateNode("span","",label));
+        host.append(head);
+      }
+      host.append(list);
       edit.rows.forEach((value,i)=>{
-        const row=privateNode("div",(isNotes?"note-item":"bap-row")+" private-edit-row");
-        row.append(privateNode("span",isNotes?"note-num":"bap-num",i+1));
+        const row=privateNode("div",(isNotes?"note-item private-note-row":"bap-row private-roster-row")+" private-edit-row");row.dataset.sortId=edit.ids[i];
+        const handle=privateNode("button","reorder-handle","⠿");handle.type="button";handle.title="拖曳排序（手機長按；鍵盤方向鍵）";handle.setAttribute("aria-label","拖曳第 "+(i+1)+" 項排序，亦可使用鍵盤方向鍵");
+        row.append(handle,privateNode("span",isNotes?"note-num":"bap-num",i+1));
         if(isNotes){
-          const input=privateNode("textarea","private-note-text");input.value=value;input.setAttribute("aria-label","第 "+(i+1)+" 項須知");input.maxLength=4000;input.oninput=()=>{edit.rows[i]=input.value;};row.append(input);
+          const input=privateNode("textarea","private-note-text");input.value=value;input.rows=2;input.setAttribute("aria-label","第 "+(i+1)+" 項須知");input.maxLength=4000;input.oninput=()=>{edit.rows[i]=input.value;};row.append(input);
         }else{
-          const fields=privateNode("div","private-edit-fields");
           for(const [key,label] of [["name","姓名"],["district","分堂／牧區／小組"],["gender","性別"],["section","施洗分段"],["pastor","施洗者"]]){
-            const wrap=privateNode("label","",label),input=privateNode(key==="gender"?"select":"input");
+            const input=privateNode(key==="gender"?"select":"input");
             if(key==="gender"){for(const choice of ["","姊妹","弟兄"]){const opt=privateNode("option","",choice||"未指定");opt.value=choice;input.append(opt);}}
             else {input.type="text";input.maxLength=200;}
-            input.value=value[key]||"";input.oninput=()=>{value[key]=input.value;};wrap.append(input);fields.append(wrap);
-          }row.append(fields);
+            input.setAttribute("aria-label","第 "+(i+1)+" 位 "+label);input.title=label;input.value=value[key]||"";input.oninput=()=>{value[key]=input.value;};row.append(input);
+          }
         }
-        const actions=privateNode("div","private-row-actions");
-        for(const [label,title,fn,disabled] of [["↑","上移",()=>movePrivateRow(i,-1),i===0],["↓","下移",()=>movePrivateRow(i,1),i===edit.rows.length-1],["×","刪除此項",()=>deletePrivateRow(i),false]]){
-          const button=privateNode("button","",label);button.type="button";button.title=title;button.setAttribute("aria-label",title+"第 "+(i+1)+" 項");button.disabled=disabled;button.onclick=fn;actions.append(button);
-        }
-        row.append(actions);list.append(row);
+        const del=privateNode("button","private-delete","×");del.type="button";del.title="刪除第 "+(i+1)+" 項";del.setAttribute("aria-label",del.title);del.onclick=()=>deletePrivateRow(i);row.append(del);list.append(row);
       });
+      host.scrollTop=top;host.scrollLeft=left;
+      if(!privateEditorBindings.has(host)&&typeof window.clcReorder==="function"){
+        privateEditorBindings.add(host);
+        clcReorder(host,{item:".private-edit-row",directMouse:true,scroll:host,
+          allowed:()=>!!(privateEdit?.rows&&privateEdit.kind===(isNotes?"notes":"names")&&isBaptismAdmin&&!viewerMode&&!writing),
+          move:movePrivateRow,error:e=>privateStatus(e.message||"拖曳失敗，請重試",isNotes?"notes":"names")});
+      }
     }
     function renderNotes(){
       if(privateEdit?.kind==="notes")return;
@@ -2383,7 +2437,7 @@
     }
     function cancelPrivateEdit(){
       if(writing)return;
-      const kind=privateEdit?.kind;privateEdit=null;privateStatus("",kind);
+      const kind=privateEdit?.kind;privateEdit=null;if(kind==="notes"||kind==="names")document.getElementById(kind+"Command").value="";privateStatus("",kind);
       if(privateRecord)renderPrivate(privateRecord);else updatePrivateControls();
     }
     async function savePrivateEdit(){
@@ -2402,7 +2456,7 @@
           if(current!==generation)return;
           privateRecord={...privateRecord,[edit.kind]:values};
         }
-        privateEdit=null;renderPrivate(privateRecord);privateStatus("已同步儲存",edit.kind);
+        privateEdit=null;if(edit.kind!=="reps")document.getElementById(edit.kind+"Command").value="";renderPrivate(privateRecord);privateStatus("已同步儲存",edit.kind);
       }catch(e){if(current===generation)privateStatus(e.message||"儲存失敗，請重試",edit.kind);}
       finally{writing=false;if(privateEdit?.rows)renderPrivateEditor();updatePrivateControls();updateRollUI();}
     }
@@ -2733,7 +2787,7 @@
     function togglePageGear(){pageMenu.toggle();}
     function clearPrivate(){
       isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];privateRecord=null;privateEdit=null;
-      updatePrivateControls();privateStatus("","notes");privateStatus("","names");
+      updatePrivateControls();privateStatus("","notes");privateStatus("","names");document.getElementById("notesCommand").value="";document.getElementById("namesCommand").value="";
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
       document.getElementById("baptism-list").replaceChildren();document.getElementById("privateNotes").replaceChildren();
       document.getElementById("baptismSequenceCount").textContent="";document.getElementById("baptismProgramHost").textContent="";
