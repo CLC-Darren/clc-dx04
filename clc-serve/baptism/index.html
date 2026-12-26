@@ -2540,17 +2540,14 @@
 
     function printBaptismNames() {
       if(!isBaptismAdmin||viewerMode||!privateRecord||privateEdit||writing||!baptismGroups.length)return;
-      const win=window.open("","_blank");
-      if(!win){alert("請允許開啟列印視窗後再試一次。");return;}
-      win.opener=null;
-      const doc=win.document;
-      doc.title="受洗名單｜施洗順序";
-      doc.documentElement.lang="zh-Hant";
-      const style=doc.createElement("style");
-      style.textContent=`@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{margin:0;color:#111;background:#fff;font-family:Arial,"Microsoft JhengHei",sans-serif;font-size:10pt}#sheet{width:194mm}h1{font-size:14pt;margin:0 0 2mm}p{margin:0 0 2mm}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3mm;align-items:start}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:0.3mm solid #777;padding:0.7mm 1mm;line-height:1.15;overflow-wrap:anywhere}th{text-align:left;font-weight:600;print-color-adjust:exact;-webkit-print-color-adjust:exact}td{text-align:center}td:nth-child(1){width:13%}td:nth-child(2){width:38%}td:nth-child(3){width:24%}td:nth-child(4){width:25%}tr{break-inside:avoid}@media screen{body{padding:8mm}}@media print{body{padding:0}#sheet{break-inside:avoid}}`;
+      const doc=document;
+      doc.getElementById("baptism-print-sheet")?.remove();
+      doc.getElementById("baptism-print-style")?.remove();
+      const style=doc.createElement("style");style.id="baptism-print-style";
+      style.textContent=`#baptism-print-sheet{position:fixed;left:-10000px;top:0;width:194mm;box-sizing:border-box;color:#111;background:#fff;font:10pt Arial,"Microsoft JhengHei",sans-serif}#baptism-print-sheet *{box-sizing:border-box}#baptism-print-sheet h1{font-size:14pt;margin:0 0 2mm;color:#111}#baptism-print-sheet p{margin:0 0 2mm;color:#111}#baptism-print-sheet .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3mm;align-items:start}#baptism-print-sheet table{width:100%;border-collapse:collapse;table-layout:fixed}#baptism-print-sheet td,#baptism-print-sheet th{border:0.3mm solid #777;padding:0.7mm 1mm;line-height:1.15;font-size:inherit;color:#111;overflow-wrap:anywhere}#baptism-print-sheet th{text-align:left;font-weight:600;print-color-adjust:exact;-webkit-print-color-adjust:exact}#baptism-print-sheet td{text-align:center;background:#fff}@media print{@page{size:A4 portrait;margin:8mm}html,body{margin:0!important;padding:0!important;height:auto!important;overflow:visible!important;background:white!important}body>*:not(#baptism-print-sheet){display:none!important}#baptism-print-sheet{display:block!important;position:static!important;visibility:visible!important;break-inside:avoid}#baptism-print-sheet tr{break-inside:avoid}}`;
       doc.head.append(style);
       const add=(parent,tag,value)=>{const el=doc.createElement(tag);if(value!=null)el.textContent=value;parent.append(el);return el;};
-      const sheet=add(doc.body,"main");sheet.id="sheet";
+      const sheet=add(doc.body,"main");sheet.id="baptism-print-sheet";
       add(sheet,"h1","受洗名單｜施洗順序");
       add(sheet,"p",document.getElementById("baptismProgramHost").textContent+"　"+document.getElementById("baptismSequenceCount").textContent);
       const cols=add(sheet,"div");cols.className="cols";
@@ -2570,8 +2567,12 @@
           for(const [num,name,gender,note] of g.people){const row=add(body,"tr");for(const v of [num,name,gender,note])add(row,"td",v);}
         }
       }
-      const fit=()=>{const limit=280*96/25.4;let size=10;while(sheet.getBoundingClientRect().height>limit&&size>7){size-=0.25;doc.body.style.fontSize=size+"pt";}const height=sheet.getBoundingClientRect().height;if(height>limit){sheet.style.zoom=String(limit/height);}win.focus();win.print();};
-      if(doc.fonts?.ready)doc.fonts.ready.then(fit);else fit();
+      const limit=280*96/25.4;let size=10;
+      while(sheet.getBoundingClientRect().height>limit&&size>7){size-=0.25;sheet.style.fontSize=size+"pt";}
+      const height=sheet.getBoundingClientRect().height;if(height>limit)sheet.style.zoom=String(limit/height);
+      const cleanup=()=>{sheet.remove();style.remove();};
+      window.addEventListener("afterprint",cleanup,{once:true});
+      try{window.print();}catch(e){cleanup();alert("此裝置未能開啟列印選單。");}
     }
 
     function renderBaptismList() {
@@ -2877,6 +2878,7 @@
     function setGearOpen(open){pageMenu.setOpen(open);}
     function togglePageGear(){pageMenu.toggle();}
     function clearPrivate(){
+      document.getElementById("baptism-print-sheet")?.remove();document.getElementById("baptism-print-style")?.remove();
       isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];privateRecord=null;privateEdit=null;
       updatePrivateControls();privateStatus("","notes");privateStatus("","names");document.getElementById("notesCommand").value="";document.getElementById("namesCommand").value="";
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
