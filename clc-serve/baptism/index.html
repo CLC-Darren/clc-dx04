@@ -1289,7 +1289,7 @@
           <span id="baptismProgramHost">司會：林漢威牧師</span>
         </div>
       </div>
-      <div class="private-tools" id="namesTools" hidden><button type="button" id="editNamesBtn" onclick="beginPrivateEdit('names')">✏️ 編輯名單</button><button type="button" id="selectRepsBtn" onclick="beginPrivateEdit('reps')">⭐ 選受洗代表</button><span id="namesEditActions" class="private-tools" hidden><button type="button" id="addnamesBtn" onclick="addPrivateRow()">＋ 新增受洗者</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="namesEditStatus" role="status"></span></div>
+      <div class="private-tools" id="namesTools" hidden><button type="button" id="printNamesBtn" onclick="printBaptismNames()" aria-label="列印受洗名單">🖨 列印名單</button><button type="button" id="editNamesBtn" onclick="beginPrivateEdit('names')">✏️ 編輯名單</button><button type="button" id="selectRepsBtn" onclick="beginPrivateEdit('reps')">⭐ 選受洗代表</button><span id="namesEditActions" class="private-tools" hidden><button type="button" id="addnamesBtn" onclick="addPrivateRow()">＋ 新增受洗者</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="namesEditStatus" role="status"></span></div>
       <form class="private-command" id="namesCommandBox" hidden onsubmit="event.preventDefault();applyPrivateCommand('names')"><input type="text" id="namesCommand" aria-label="AI 助理指令" placeholder="AI 助理：3號移到41號後面、3號改成點水禮" autocomplete="off" maxlength="120"><button type="button" class="command-mic" id="namesCommandMic" aria-label="AI 助理語音輸入" title="語音輸入（瀏覽器優先，AI 備援）" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button><button type="submit">套用指令</button><span id="namesVoiceStatus" class="voice-status" role="status" hidden></span></form>
       <div id="baptism-list"></div>
     </section>
@@ -2361,6 +2361,7 @@
       document.getElementById("namesEditActions").hidden=kind!=="names"&&kind!=="reps";
       document.getElementById("notesEditActions").hidden=kind!=="notes";
       document.getElementById("addnamesBtn").hidden=kind==="reps";
+      document.getElementById("printNamesBtn").disabled=!!kind||writing||!privateRecord||!baptismGroups.length;
       document.getElementById("editNamesBtn").disabled=!!kind||writing||!representativesReady;
       document.getElementById("selectRepsBtn").disabled=!!kind||writing||!representativesReady;
       document.getElementById("editNotesBtn").disabled=!!kind||writing;
@@ -2535,6 +2536,42 @@
         group.people.push([String(index + 1), name, gender, "", entry, district]);
       });
       return groups.map(g => ({ ...g, title: `${g.section}（${g.people.length} 位）` }));
+    }
+
+    function printBaptismNames() {
+      if(!isBaptismAdmin||viewerMode||!privateRecord||privateEdit||writing||!baptismGroups.length)return;
+      const win=window.open("","_blank");
+      if(!win){alert("請允許開啟列印視窗後再試一次。");return;}
+      win.opener=null;
+      const doc=win.document;
+      doc.title="受洗名單｜施洗順序";
+      doc.documentElement.lang="zh-Hant";
+      const style=doc.createElement("style");
+      style.textContent=`@page{size:A4 portrait;margin:8mm}*{box-sizing:border-box}body{margin:0;color:#111;background:#fff;font-family:Arial,"Microsoft JhengHei",sans-serif;font-size:10pt}#sheet{width:194mm}h1{font-size:14pt;margin:0 0 2mm}p{margin:0 0 2mm}.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3mm;align-items:start}table{width:100%;border-collapse:collapse;table-layout:fixed}td,th{border:0.3mm solid #777;padding:0.7mm 1mm;line-height:1.15;overflow-wrap:anywhere}th{text-align:left;font-weight:600;print-color-adjust:exact;-webkit-print-color-adjust:exact}td{text-align:center}td:nth-child(1){width:13%}td:nth-child(2){width:38%}td:nth-child(3){width:24%}td:nth-child(4){width:25%}tr{break-inside:avoid}@media screen{body{padding:8mm}}@media print{body{padding:0}#sheet{break-inside:avoid}}`;
+      doc.head.append(style);
+      const add=(parent,tag,value)=>{const el=doc.createElement(tag);if(value!=null)el.textContent=value;parent.append(el);return el;};
+      const sheet=add(doc.body,"main");sheet.id="sheet";
+      add(sheet,"h1","受洗名單｜施洗順序");
+      add(sheet,"p",document.getElementById("baptismProgramHost").textContent+"　"+document.getElementById("baptismSequenceCount").textContent);
+      const cols=add(sheet,"div");cols.className="cols";
+      const groups=baptismGroups;
+      const weights=groups.map(g=>g.people.length+1);
+      const total=weights.reduce((a,b)=>a+b,0);
+      let split=groups.length, best=Infinity, sum=0;
+      for(let i=1;i<groups.length;i++){sum+=weights[i-1];const delta=Math.abs(total-2*sum);if(delta<best){best=delta;split=i;}}
+      const colors=["#eeeeee","#dcebd6","#fff1cc","#fce5d3","#ead6e3","#d5e2f6"];
+      for(const part of [groups.slice(0,split),groups.slice(split)]){
+        const table=add(cols,"table");
+        const cg=add(table,"colgroup");for(const w of [13,38,24,25])add(cg,"col").style.width=w+"%";
+        const body=add(table,"tbody");
+        for(const g of part){
+          const tr=add(body,"tr"),th=add(tr,"th",g.title+(g.pastor?"－請"+g.pastor+"施洗":""));th.colSpan=4;
+          const n=Number(g.section.match(/^\d+/)?.[0]);th.style.background=colors[n-1]||colors[0];
+          for(const [num,name,gender,note] of g.people){const row=add(body,"tr");for(const v of [num,name,gender,note])add(row,"td",v);}
+        }
+      }
+      const fit=()=>{const limit=280*96/25.4;let size=10;while(sheet.getBoundingClientRect().height>limit&&size>7){size-=0.25;doc.body.style.fontSize=size+"pt";}const height=sheet.getBoundingClientRect().height;if(height>limit){sheet.style.zoom=String(limit/height);}win.focus();win.print();};
+      if(doc.fonts?.ready)doc.fonts.ready.then(fit);else fit();
     }
 
     function renderBaptismList() {
