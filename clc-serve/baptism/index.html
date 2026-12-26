@@ -159,6 +159,12 @@
     .page-gear-menu button[disabled] { opacity: .5; cursor: default; }
     .page-gear-menu button + button { margin-top: 8px; }
     .page-gear-menu button[hidden] { display: none; }
+    .page-gear-menu .gear-event-import { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 14px; }
+    .gear-event-import summary { cursor: pointer; font-weight: 600; }
+    .gear-event-import form { margin-top: 10px; }
+    .gear-event-import label { display: block; margin-bottom: 8px; }
+    .gear-event-import input[type="file"] { display: block; width: 100%; max-width: 100%; margin-top: 6px; font: inherit; }
+    .gear-event-import #eventImportStatus { margin: 8px 0 0; overflow-wrap: anywhere; }
 
     @media (min-width: 600px) {
       .title-row {
@@ -1083,6 +1089,15 @@
               <span id="themeIcon">🌙</span>
               <span id="themeText">深色模式</span>
             </button>
+            <details class="gear-event-import">
+              <summary>管理員 · 匯入 12 月 27 日場次 JSON</summary>
+              <form id="eventImportForm">
+                <p>沿用 DX04 目前的登入。匯入會取代此場次的流程、分工和名單。</p>
+                <label>場次 JSON <input id="eventImportFile" type="file" accept=".json,application/json" required></label>
+                <button id="eventImportSubmit" type="submit" disabled>匯入 JSON</button>
+                <p id="eventImportStatus" role="status" aria-live="polite"></p>
+              </form>
+            </details>
           </div>
         </div>
       </div>
@@ -1256,8 +1271,8 @@
       <div class="callout-card">
         <div class="callout-icon">💧</div>
         <div class="callout-text">
-          <strong>施洗順序 共 40 人（不含林口 4 位）</strong>
-          <span>司會：林漢威牧師</span>
+          <strong id="baptismSequenceCount">施洗順序</strong>
+          <span id="baptismProgramHost">司會：林漢威牧師</span>
         </div>
       </div>
       <div class="bap-hint">按姓名右邊的「選代表」即可設為受洗代表，再按一次取消。</div>
@@ -1266,15 +1281,6 @@
 
     <!-- ==================== PAGE 3: 點名 ==================== -->
     <section id="panel-rollcall" class="tab-panel active" role="tabpanel">
-      <details class="bap-group">
-        <summary>管理員 · 匯入 12 月 27 日場次 JSON</summary>
-        <form id="eventImportForm">
-          <p>沿用 DX04 目前的登入。匯入會取代此場次的流程、分工和名單。</p>
-          <label>場次 JSON <input id="eventImportFile" type="file" accept=".json,application/json" required></label>
-          <button id="eventImportSubmit" type="submit" disabled>匯入 JSON</button>
-          <p id="eventImportStatus" role="status" aria-live="polite"></p>
-        </form>
-      </details>
       <div class="roll-summary">
         <div class="roll-count" id="rollCount">0 / 0<small>已抵達</small></div>
         <div class="roll-progress"><div class="roll-progress-bar" id="rollProgressBar"></div></div>
@@ -2772,8 +2778,15 @@
         baptismGroups = [{
           title: `受洗名單（${names.length} 位）`,
           pastor: "",
-          people: names.map((name, index) => [String(index + 1), name, "", ""])
+          people: names.map((entry, index) => {
+            const match = entry.match(/^(.+?)（([^）]+)）$/);
+            const name = match ? match[1] : entry;
+            if (match) baptismDistricts[name] = match[2];
+            return [String(index + 1), name, "", ""];
+          })
         }];
+        document.getElementById("baptismSequenceCount").textContent = `施洗順序 共 ${names.length} 人`;
+        document.getElementById("baptismProgramHost").textContent = "司會：" + program[1];
         const programRows = document.getElementById("programRows");
         labels.forEach((label, index) => {
           const title = document.createElement("dt");
