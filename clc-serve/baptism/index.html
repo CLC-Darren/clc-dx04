@@ -2314,6 +2314,29 @@
         </div>`;
     }
 
+    // Maintain the existing Firestore string-array format. Group metadata is optional
+    // so earlier uploads with only a name or name + district still render correctly.
+    function parseBaptismNames(names) {
+      const groups = [];
+      names.forEach((entry, index) => {
+        const match = entry.match(/^(.+?)（([^）]+)）$/);
+        const name = match ? match[1] : entry;
+        const meta = match?.[2].match(/^(.*?)｜性別:(姊妹|弟兄)｜分段:([^｜]+)｜施洗:([^｜]+)$/);
+        const district = meta ? meta[1] : (match?.[2] || "");
+        const gender = meta?.[2] || "";
+        const section = meta?.[3] || "受洗名單";
+        const pastor = meta?.[4] || "";
+        baptismDistricts[name] = district;
+        let group = groups[groups.length - 1];
+        if (!group || group.section !== section || group.pastor !== pastor) {
+          group = { section, pastor, people: [] };
+          groups.push(group);
+        }
+        group.people.push([String(index + 1), name, gender, ""]);
+      });
+      return groups.map(g => ({ ...g, title: `${g.section}（${g.people.length} 位）` }));
+    }
+
     function renderBaptismList() {
       const all = baptismGroups.flatMap(g => g.people.map(p => ({ p, g })));
       const reps = baptismReps.map(n => all.find(x => x.p[1] === n)).filter(Boolean);
@@ -2775,16 +2798,7 @@
           const chip = document.querySelector(`button[onclick^="highlightCommunionRoute('${worker.num}',"]`);
           if (chip) chip.textContent = [worker.num, worker.name].filter(Boolean).join(" ");
         });
-        baptismGroups = [{
-          title: `受洗名單（${names.length} 位）`,
-          pastor: "",
-          people: names.map((entry, index) => {
-            const match = entry.match(/^(.+?)（([^）]+)）$/);
-            const name = match ? match[1] : entry;
-            if (match) baptismDistricts[name] = match[2];
-            return [String(index + 1), name, "", ""];
-          })
-        }];
+        baptismGroups = parseBaptismNames(names);
         document.getElementById("baptismSequenceCount").textContent = `施洗順序 共 ${names.length} 人`;
         document.getElementById("baptismProgramHost").textContent = "司會：" + program[1];
         const programRows = document.getElementById("programRows");
