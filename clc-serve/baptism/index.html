@@ -1104,6 +1104,12 @@
     .private-edit-row.reorder-target { outline:2px solid var(--accent); outline-offset:-2px; }
     .private-command { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 12px; }
     .private-command input { flex:1; min-width:min(250px,100%); min-height:44px; padding:8px 14px; border:1px solid var(--border); border-radius:999px; color:var(--text-primary); background:var(--surface); font:inherit; }
+    .search-box:has(.search-assistant:not([hidden])) input { padding-right:86px; }
+    .search-assistant { position:absolute; right:6px; top:50%; transform:translateY(-50%); min-height:34px; border:0; border-radius:999px; padding:5px 10px; background:var(--accent-soft); color:var(--text-primary); font:inherit; font-size:13px; font-weight:600; cursor:pointer; }
+    .search-assistant[hidden],.private-command [hidden] { display:none!important; }
+    .private-command .command-mic { border-radius:999px; width:44px; padding:0; flex:none; display:grid; place-items:center; }
+    .command-mic[aria-pressed="true"] { color:#fff; background:#b32631; border-color:#b32631; }
+    .voice-status { flex:1 0 100%; font-size:12px; color:var(--text-secondary); }
     .private-command button { min-height:44px; padding:8px 14px; border:1px solid var(--border); background:var(--surface); color:var(--text-primary); border-radius:10px; font:inherit; font-weight:600; cursor:pointer; }
     @media(max-width:680px){.private-editor{max-height:65vh;max-height:65dvh}.private-note-row .note-num{width:26px;height:26px;font-size:14px}.private-note-row .private-note-text{min-width:0;min-height:62px}.private-command input{min-width:0;flex:1 1 180px}}
 
@@ -1122,6 +1128,7 @@
       <div class="search-box">
         <span class="search-icon">🔍</span>
         <input type="search" id="searchInput" placeholder="搜尋姓名或位置（如：招待A、位置 1）" oninput="handleSearch(this.value)" />
+        <button type="button" id="searchAssistant" class="search-assistant" hidden onclick="openCommandAssistant()">AI 助理</button>
       </div>
     </div>
         <div class="page-gear-wrap">
@@ -1269,7 +1276,7 @@
     <section id="panel-baptizer" class="tab-panel" role="tabpanel">
       <div class="section-header"><h3 class="section-title">施洗者注意事項</h3></div>
       <div class="private-tools" id="notesTools" hidden><button type="button" id="editNotesBtn" onclick="beginPrivateEdit('notes')">✏️ 編輯須知</button><span id="notesEditActions" class="private-tools" hidden><button type="button" id="addnotesBtn" onclick="addPrivateRow()">＋ 新增項目</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="notesEditStatus" role="status"></span></div>
-      <form class="private-command" id="notesCommandBox" hidden onsubmit="event.preventDefault();applyPrivateCommand('notes')"><input type="text" id="notesCommand" aria-label="文字指令助理" placeholder="例如：第3項移到第1項前面" autocomplete="off" maxlength="120"><button type="submit">套用指令</button></form>
+      <form class="private-command" id="notesCommandBox" hidden onsubmit="event.preventDefault();applyPrivateCommand('notes')"><input type="text" id="notesCommand" aria-label="AI 助理指令" placeholder="AI 助理：第3項移到第1項前面" autocomplete="off" maxlength="120"><button type="button" class="command-mic" id="notesCommandMic" aria-label="AI 助理語音輸入" title="語音輸入（瀏覽器優先，AI 備援）" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button><button type="submit">套用指令</button><span id="notesVoiceStatus" class="voice-status" role="status" hidden></span></form>
       <div class="note-list" id="privateNotes"></div>
     </section>
 
@@ -1283,7 +1290,7 @@
         </div>
       </div>
       <div class="private-tools" id="namesTools" hidden><button type="button" id="editNamesBtn" onclick="beginPrivateEdit('names')">✏️ 編輯名單</button><button type="button" id="selectRepsBtn" onclick="beginPrivateEdit('reps')">⭐ 選受洗代表</button><span id="namesEditActions" class="private-tools" hidden><button type="button" id="addnamesBtn" onclick="addPrivateRow()">＋ 新增受洗者</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="namesEditStatus" role="status"></span></div>
-      <form class="private-command" id="namesCommandBox" hidden onsubmit="event.preventDefault();applyPrivateCommand('names')"><input type="text" id="namesCommand" aria-label="文字指令助理" placeholder="例如：3號移到41號後面、3號改成點水禮" autocomplete="off" maxlength="120"><button type="submit">套用指令</button></form>
+      <form class="private-command" id="namesCommandBox" hidden onsubmit="event.preventDefault();applyPrivateCommand('names')"><input type="text" id="namesCommand" aria-label="AI 助理指令" placeholder="AI 助理：3號移到41號後面、3號改成點水禮" autocomplete="off" maxlength="120"><button type="button" class="command-mic" id="namesCommandMic" aria-label="AI 助理語音輸入" title="語音輸入（瀏覽器優先，AI 備援）" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button><button type="submit">套用指令</button><span id="namesVoiceStatus" class="voice-status" role="status" hidden></span></form>
       <div id="baptism-list"></div>
     </section>
 
@@ -1349,7 +1356,8 @@
   <script src="../../shared/auth/roles.v1.js?v=1.1"></script>
   <script src="baptism-data.v1.js?v=4"></script>
   <script src="../../reorder.js?v=shared-todo-4"></script>
-  <script src="baptism-commands.v1.js?v=1"></script>
+  <script src="baptism-commands.v1.js?v=2"></script>
+  <script src="../../shared/search/voice-input.v1.js?v=20261226-command"></script>
   <script src="../../shared/page-menu/page-menu.v1.js?v=20261226"></script>
   <script>
     // =========================================================================
@@ -2284,6 +2292,8 @@
     }
 
     function switchTab(tabName) {
+      if(tabName!=="baptism")cancelCommandVoice("names");
+      if(tabName!=="baptizer")cancelCommandVoice("notes");
       if (["baptism","baptizer"].includes(tabName) && !isBaptismAdmin) tabName = "rollcall";
       ["rollcall", "program", "reception", "communion", "baptism", "baptizer"].forEach(name => {
         const isActive = name === tabName;
@@ -2321,6 +2331,26 @@
     }
     function repEntries(){return [...new Set(baptismReps.map(e=>chosenEntry(e)).filter(Boolean))];}
     const privateEditorBindings=new WeakSet();
+    const commandVoices={};
+    function attachCommandVoice(kind){
+      if(commandVoices[kind]||!window.CLCVoice)return;
+      const status=document.getElementById(kind+"VoiceStatus");
+      const voice=window.CLCVoice.attach({
+        button:document.getElementById(kind+"CommandMic"),input:document.getElementById(kind+"Command"),
+        kind:"command",lang:"zh-TW",transcribeUrl:"/api/transcribe",
+        messages:{listening:"瀏覽器語音辨識中…",recording:"AI 備援錄音中（音訊會送至 Gemini 辨識），說完再按一次。",thinking:"AI 辨識中…"},
+        onState(active,message){status.textContent=message;status.hidden=!message;}
+      });
+      if(voice)commandVoices[kind]=voice;
+    }
+    function cancelCommandVoice(kind){commandVoices[kind]?.cancel();const status=document.getElementById(kind+"VoiceStatus");status.hidden=true;status.textContent="";}
+    function openCommandAssistant(){
+      if(!isBaptismAdmin||viewerMode||writing||!privateRecord||privateEdit?.kind==="reps")return;
+      const kind=privateEdit?.kind||(document.getElementById("tab-baptizer").classList.contains("active")?"notes":"names");
+      switchTab(kind==="notes"?"baptizer":"baptism");
+      if(!privateEdit)beginPrivateEdit(kind);
+      if(privateEdit?.kind===kind)document.getElementById(kind+"Command").focus();
+    }
     function updatePrivateControls(){
       const show=!!(isBaptismAdmin&&!viewerMode&&privateRecord), kind=privateEdit?.kind;
       document.getElementById("namesTools").hidden=!show;
@@ -2335,6 +2365,9 @@
       document.getElementById("selectRepsBtn").disabled=!!kind||writing||!representativesReady;
       document.getElementById("editNotesBtn").disabled=!!kind||writing;
       document.getElementById("searchInput").disabled=kind==="notes"||kind==="names";
+      const shortcut=document.getElementById("searchAssistant");shortcut.hidden=!show;shortcut.disabled=writing||kind==="reps"||(!kind&&!representativesReady);
+      if(!show||kind!=="names"||writing)cancelCommandVoice("names");
+      if(!show||kind!=="notes"||writing)cancelCommandVoice("notes");
       document.querySelectorAll("#namesEditActions button,#notesEditActions button").forEach(b=>b.disabled=writing);
       document.querySelectorAll(".private-edit-row input,.private-edit-row select,.private-edit-row textarea,.private-edit-row button,.bap-rep-check,.private-command input,.private-command button").forEach(b=>b.disabled=writing);
       document.getElementById("notesCommandBox").hidden=kind!=="notes";
@@ -2353,7 +2386,7 @@
       const search=document.getElementById("searchInput");search.value="";handleSearch("");
       privateStatus(kind==="reps"?"勾選受洗代表後，按確認儲存。":"拖曳左側把手調整順序；手機長按把手。修改後再確認儲存。");
       updatePrivateControls();
-      if(kind==="reps")renderBaptismList();else renderPrivateEditor();
+      if(kind==="reps")renderBaptismList();else {attachCommandVoice(kind);renderPrivateEditor();}
     }
     function changeRepDraft(input){
       if(privateEdit?.kind!=="reps"||writing||!isBaptismAdmin)return;
@@ -2381,15 +2414,36 @@
       if(!privateEdit?.rows||writing||!isBaptismAdmin||viewerMode)return;
       privateEdit.rows.splice(i,1);privateEdit.ids.splice(i,1);renderPrivateEditor();
     }
-    function applyPrivateCommand(kind){
-      const edit=privateEdit;if(!edit?.rows||edit.kind!==kind||writing||!isBaptismAdmin||viewerMode)return;
-      const input=document.getElementById(kind+"Command");
+    async function applyPrivateCommand(kind){
+      const edit=privateEdit;if(!edit?.rows||edit.kind!==kind||writing||!isBaptismAdmin||viewerMode||edit.aiBusy)return;
+      if(commandVoices[kind]?.active()){privateStatus("請先結束語音辨識，再套用指令。",kind);return;}
+      const input=document.getElementById(kind+"Command"), text=input.value.trim();
+      if(!text)return;
+      const current=generation;
+      let result,usedAI=false;
       try{
-        const result=BaptismCommands.apply(input.value,kind,edit.rows,edit.ids);
-        edit.rows=result.rows;edit.ids=result.ids;input.value="";renderPrivateEditor();privateStatus(result.message,kind);
+        let action;
+        try{action=BaptismCommands.parse(text,kind);}
+        catch(e){
+          if(e.code!=="unrecognized")throw e;
+          edit.aiBusy=true;usedAI=true;
+          const before=JSON.stringify([edit.rows,edit.ids]);
+          privateStatus("AI 正在解析指令…",kind);
+          const token=await baptismAuth.currentUser.getIdToken();
+          if(privateEdit!==edit||generation!==current||viewerMode||!isBaptismAdmin||writing)return;
+          const response=await fetch("/api/baptism-command",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({kind,text})});
+          const data=await response.json();
+          if(privateEdit!==edit||generation!==current||viewerMode||!isBaptismAdmin||writing)return;
+          if(JSON.stringify([edit.rows,edit.ids])!==before||input.value.trim()!==text)throw Error("編輯內容已變更，請重新套用指令。");
+          if(!response.ok||!data.ok)throw Error(data.error||"AI 解析失敗");
+          action=data.action;
+        }
+        result=BaptismCommands.applyAction(action,kind,edit.rows,edit.ids);
+        edit.rows=result.rows;edit.ids=result.ids;input.value="";renderPrivateEditor();privateStatus((usedAI?"AI：":"")+result.message,kind);
         const host=document.getElementById(kind==="notes"?"privateNotes":"baptism-list");
         host.querySelectorAll(".private-edit-row")[result.index]?.scrollIntoView?.({block:"nearest",inline:"nearest"});
-      }catch(e){privateStatus(e.message||"無法辨識指令",kind);}
+      }catch(e){if(privateEdit===edit&&generation===current)privateStatus(e.message||"無法辨識指令",kind);}
+      finally{edit.aiBusy=false;}
     }
     function renderPrivateEditor(){
       const edit=privateEdit;if(!edit?.rows||!isBaptismAdmin)return;

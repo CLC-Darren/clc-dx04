@@ -43,8 +43,9 @@ test("front-page private editing and batch selection are guarded and cancellable
  let written=0,rollUpdates=0;const bindings=[];const reorder=(host,opts)=>bindings.push({host,opts});
  const ctx={document:doc,window:{clcReorder:reorder},clcReorder:reorder,BaptismCommands:commands,BaptismData:{...data,saveRepresentatives:async(_api,prior,next,expected)=>{written++;assert.deepEqual([...prior],[A]);assert.deepEqual([...next],[A,B]);assert.deepEqual([...expected],[A,B]);},savePrivateField:async()=>{written++;}},api:{},privateRecord:{names:[A,B],notes:["甲","乙"]},privateEdit:null,privateEntries:[A,B],baptismReps:[A],isBaptismAdmin:true,viewerMode:false,writing:false,representativesReady:true,generation:1,renderBaptismList(){},renderPrivate(){},handleSearch(){},updateRollUI(){rollUpdates++;}};
  vm.createContext(ctx);vm.runInContext(html.slice(html.indexOf("    function privateNode"),html.indexOf("    // Maintain the existing Firestore")),ctx);
- ctx.beginPrivateEdit("notes");assert.equal(ctx.privateEdit.kind,"notes");ctx.movePrivateRow(ctx.privateEdit.ids[1],ctx.privateEdit.ids[0],false);assert.deepEqual([...ctx.privateEdit.rows],["乙","甲"]);ctx.addPrivateRow();assert.equal(ctx.privateEdit.rows.length,3);ctx.cancelPrivateEdit();assert.equal(written,0);assert.equal(ctx.privateEdit,null);
+ ctx.beginPrivateEdit("notes");assert.equal(ctx.privateEdit.kind,"notes");ctx.movePrivateRow(ctx.privateEdit.ids[1],ctx.privateEdit.ids[0],false);assert.deepEqual([...ctx.privateEdit.rows],["乙","甲"]);ctx.addPrivateRow();assert.equal(ctx.privateEdit.rows.length,3);nodes.get("notesCommand").value="把1 和二對調";ctx.applyPrivateCommand("notes");assert.deepEqual([...ctx.privateEdit.rows].slice(0,2),["甲","乙"]);ctx.cancelPrivateEdit();assert.equal(written,0);assert.equal(ctx.privateEdit,null);
  ctx.beginPrivateEdit("names");assert.equal(bindings.length,2);assert(bindings[1].opts.allowed());bindings[1].opts.move(ctx.privateEdit.ids[1],ctx.privateEdit.ids[0],false);assert.equal(ctx.privateEdit.rows[0].original,B);nodes.get("namesCommand").value="第1號移到第2號後面";ctx.applyPrivateCommand("names");assert.equal(ctx.privateEdit.rows[0].original,A);ctx.cancelPrivateEdit();assert(!bindings[1].opts.allowed());
+ ctx.beginPrivateEdit("notes");let aiCalls=0;ctx.baptismAuth={currentUser:{getIdToken:async()=>"fake.token"}};ctx.fetch=async(url,opts)=>{aiCalls++;assert.equal(url,"/api/baptism-command");assert.deepEqual(JSON.parse(opts.body),{kind:"notes",text:"第二點和第一點請互相交換一下"});return {ok:true,json:async()=>({ok:true,action:{type:"swap",from:2,to:1}})};};nodes.get("notesCommand").value="第二點和第一點請互相交換一下";await ctx.applyPrivateCommand("notes");assert.equal(aiCalls,1);assert.deepEqual([...ctx.privateEdit.rows],["乙","甲"]);assert.equal(written,0);ctx.cancelPrivateEdit();
  ctx.beginPrivateEdit("reps");ctx.changeRepDraft({checked:true,dataset:{entryIndex:"1"}});await ctx.savePrivateEdit();assert.equal(written,1);assert.equal(ctx.privateEdit,null);assert.equal(ctx.writing,false);assert.equal(rollUpdates,2);
  ctx.viewerMode=true;ctx.beginPrivateEdit("notes");assert.equal(ctx.privateEdit,null);
  ctx.viewerMode=false;ctx.isBaptismAdmin=false;ctx.beginPrivateEdit("names");assert.equal(ctx.privateEdit,null);
@@ -61,5 +62,9 @@ test("explicit command dry-run, stable ordering, Chinese speech variants, ambigu
  assert.throws(()=>commands.apply("183號移到41號後面","names",rows,ids),/找不到/);
  assert.throws(()=>commands.apply("第8號換成點水禮","names",rows.map((r,i)=>i===1?{...r,pastor:"different"}:r),ids),/多個/);
  assert.deepEqual(commands.apply("第3項移到第1項前面","notes",["a","b","c"],["x","y","z"]).rows,["c","a","b"]);
+ assert.deepEqual(commands.apply("把1 和二對調","notes",["a","b","c"],["x","y","z"]).rows,["b","a","c"]);
+ assert.deepEqual(commands.applyAction({type:"swap",from:1,to:3},"notes",["a","b","c"],["x","y","z"]).ids,["z","y","x"]);
+ assert.throws(()=>commands.applyAction({type:"group",from:1,group:"點水禮"},"notes",["a"],["x"]),/無效/);
+ assert.throws(()=>commands.applyAction({type:"move",from:1,to:2},"notes",["a","b"],["x","y"]),/前後/);
  assert.throws(()=>commands.apply("刪掉所有名單","names",rows,ids),/未能辨識/);
 });
