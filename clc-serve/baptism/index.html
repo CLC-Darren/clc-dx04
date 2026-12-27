@@ -977,6 +977,8 @@
 
     .roster-compare-box{margin:0 0 14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);display:grid;gap:8px}
     .roster-compare-box label,.roster-compare-box #rosterCompareResult{font-size:14px;color:var(--text-secondary);white-space:pre-wrap;overflow-wrap:anywhere}
+    .photo-roster-details{display:grid;gap:6px;max-height:40vh;overflow:auto;overflow-wrap:anywhere;font-size:14px}
+    .photo-roster-details>div{padding:4px 0;border-bottom:1px solid var(--border)}
     .roster-compare-box textarea{box-sizing:border-box;width:100%;resize:vertical;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text-primary);font:inherit;font-size:16px;padding:8px}
     .roster-compare-box .private-tools{margin:0}
     .bap-filters { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin:0 0 16px; }
@@ -1317,6 +1319,25 @@
         <button type="button" id="baptismFilterReset" onclick="resetBaptismFilters()">清除篩選</button>
         <span class="bap-filter-status" id="baptismFilterStatus" role="status" aria-live="polite"></span>
       </div>
+      <div id="photoRosterTools" class="private-tools" hidden>
+        <button type="button" id="photoRosterCaptureBtn" onclick="document.getElementById('photoRosterCapture').click()">📷 AI 拍照</button>
+        <button type="button" id="photoRosterUploadBtn" onclick="document.getElementById('photoRosterUpload').click()">AI 上傳照片／PDF</button>
+        <input id="photoRosterCapture" type="file" accept="image/*" capture="environment" onchange="importRosterPhoto(this)" hidden>
+        <input id="photoRosterUpload" type="file" accept="image/*,application/pdf,.pdf" onchange="importRosterPhoto(this)" hidden>
+        <button type="button" id="photoRosterCancel" onclick="cancelRosterPhoto()" hidden>取消</button>
+        <small>檔案交由 Gemini 辨識；已有名單須確認，空名單辨識完整時直接匯入。</small>
+        <span id="photoRosterStatus" class="private-status" role="status" aria-live="polite"></span>
+      </div>
+      <div id="photoRosterReview" class="roster-compare-box" hidden>
+        <strong id="photoRosterSummary"></strong>
+        <div id="photoRosterDetails" class="photo-roster-details"></div>
+        <label id="photoRosterRemoveLabel" hidden><input id="photoRosterRemove" type="checkbox" onchange="drawPhotoReview()"> 確認本文件是完整最新名單，移除照片未列出的人員</label>
+        <div class="private-tools">
+          <button type="button" id="photoRosterApply" onclick="applyPhotoReview()" disabled>套用至編輯草稿</button>
+          <button type="button" onclick="cancelRosterPhoto()">取消</button>
+        </div>
+        <small>請核對新增、姓名及分段；照片未提供的原欄位會保留。草稿確認儲存後才同步。</small>
+      </div>
       <div class="private-tools" id="rosterCompareTools" hidden>
         <button type="button" onclick="toggleRosterCompare()">比對紙本名單</button>
       </div>
@@ -1392,7 +1413,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
   <script src="../../shared/auth/roles.v1.js?v=1.1"></script>
-  <script src="baptism-data.v1.js?v=4"></script>
+  <script src="baptism-data.v1.js?v=5-photo"></script>
+  <script type="module" src="baptism-photo.v1.mjs?v=1"></script>
   <script src="../../reorder.js?v=shared-todo-4"></script>
   <script src="baptism-commands.v1.js?v=2"></script>
   <script src="../../shared/search/fuzzy-search.v1.js?v=2"></script>
@@ -2426,9 +2448,150 @@
       document.getElementById("namesCommandBox").hidden=kind!=="names";
       document.getElementById("privateNotes").classList.toggle("private-editor",kind==="notes");
       document.getElementById("baptism-list").classList.toggle("private-editor",kind==="names");
+      updatePhotoTools(show,kind);
     }
     function privateStatus(text,kind=privateEdit?.kind){document.getElementById(kind==="notes"?"notesEditStatus":"namesEditStatus").textContent=text;}
     let rosterComparison=null;
+    // Photo/PDF upload and review remain in this authorized page. Gemini receives only the selected file.
+    let photoJob=null,photoReview=null;
+    const photoEl=id=>document.getElementById(id);
+    const photoStatus=message=>{photoEl("photoRosterStatus").textContent=message;};
+    const canStartPhoto=()=>isBaptismAdmin&&!viewerMode&&!!privateRecord&&representativesReady&&!privateEdit&&!workerEditMode&&!writing;
+    function clearPhotoReview(){
+      photoReview=null;
+      photoEl("photoRosterReview").hidden=true;
+      photoEl("photoRosterSummary").textContent="";
+      photoEl("photoRosterDetails").replaceChildren();
+      photoEl("photoRosterRemove").checked=false;
+      photoEl("photoRosterRemoveLabel").hidden=true;
+      photoEl("photoRosterApply").disabled=true;
+    }
+    function cancelRosterPhoto(){
+      const job=photoJob;photoJob=null;job?.controller.abort();
+      clearPhotoReview();photoStatus("已取消，未修改名單。");updatePrivateControls();
+    }
+    function updatePhotoTools(show,kind){
+      const allowed=show&&representativesReady&&!kind&&!workerEditMode&&!writing;
+      photoEl("photoRosterTools").hidden=!show||!!kind;
+      photoEl("photoRosterCaptureBtn").disabled=photoEl("photoRosterUploadBtn").disabled=!allowed||!!photoJob;
+      photoEl("photoRosterCancel").hidden=!photoJob&&!photoReview;
+      if(!show||kind){clearPhotoReview();if(!show)photoStatus("");}
+      if(photoJob){
+        ["editNamesBtn","selectRepsBtn","editNotesBtn","searchAssistant"].forEach(id=>photoEl(id).disabled=true);
+      }
+    }
+    function readPhotoData(file){
+      return new Promise((resolve,reject)=>{
+        const r=new FileReader();r.onerror=()=>reject(Error("無法讀取檔案"));
+        r.onload=()=>resolve(String(r.result).split(",")[1]||"");r.readAsDataURL(file);
+      });
+    }
+    async function prepareRosterPhoto(file){
+      const cap=7.5*1024*1024, imageTypes=["image/jpeg","image/png","image/webp","image/heic","image/heif"];
+      const ext=(file.name.split(".").pop()||"").toLowerCase();
+      let mime=file.type.toLowerCase()||({jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic",heif:"image/heif",pdf:"application/pdf"}[ext]||"");
+      if(mime==="application/pdf"){
+        if(file.size>cap)throw Error("PDF 超過 7.5 MB，請縮小後上傳");
+        return {mimeType:mime,data:await readPhotoData(file)};
+      }
+      if(!mime.startsWith("image/"))throw Error("請選擇照片或 PDF");
+      if(file.size>35*1024*1024)throw Error("照片檔案過大，請先縮小");
+      let blob=file;
+      const url=URL.createObjectURL(file);
+      try{
+        const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=url;});
+        const ratio=Math.min(1,3000/Math.max(img.naturalWidth,img.naturalHeight));
+        if(ratio<1||file.size>3*1024*1024||!imageTypes.includes(mime)){
+          const c=document.createElement("canvas");c.width=Math.max(1,Math.round(img.naturalWidth*ratio));c.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+          const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);
+          blob=await new Promise(resolve=>c.toBlob(resolve,"image/jpeg",0.92));
+          if(!blob)throw Error("圖片轉換失敗");mime="image/jpeg";
+        }
+      }catch(e){
+        // Some phones provide HEIC which the browser cannot decode; Gemini can receive it directly.
+        if(!imageTypes.includes(mime)||file.size>cap)throw Error("無法開啟此照片，請改用 JPG、PNG 或 PDF");
+        blob=file;
+      }finally{URL.revokeObjectURL(url);}
+      if(blob.size>cap||!imageTypes.includes(mime))throw Error("圖片超過大小上限或不支援");
+      return {mimeType:mime,data:await readPhotoData(blob)};
+    }
+    function photoStillCurrent(review){
+      return canStartPhoto()&&generation===review.generation&&BaptismData.sameValue(privateRecord.names||[],review.expected);
+    }
+    function photoPlan(review,removeMissing=false){
+      return BaptismPhoto.comparePhotoRoster(review.expected,review.source,BaptismData.parseEntry,BaptismData.formatEntry,{removeMissing});
+    }
+    function drawPhotoReview(){
+      if(!photoReview)return;
+      const review=photoReview;
+      const plan=photoPlan(review,photoEl("photoRosterRemove").checked);
+      photoEl("photoRosterReview").hidden=false;
+      photoEl("photoRosterSummary").textContent="線上 "+review.expected.length+" 位 → 更新後 "+plan.rows.length+" 位（照片辨識 "+review.source.rows.length+" 位）";
+      const host=photoEl("photoRosterDetails");host.replaceChildren();
+      const add=(label,items)=>{if(!items.length)return;const line=privateNode("div","");line.append(privateNode("strong","",label+"："),privateNode("span","",items.join("、")));host.append(line);};
+      add("新增",plan.additions);add("資料修改",plan.changes);add("排序差異",plan.moves);
+      add("照片未列出（預設保留）",plan.retained);add("確認移除",plan.removed);
+      add("可能是姓名修正（不自動配對，請核對）",plan.suspected);
+      add("待核對姓名或欄位",plan.uncertain);add("須補齊性別／分段／施洗者",plan.incomplete);
+      add("AI 注意事項",review.source.warnings);
+      if(plan.values){const conflicts=repEntries().filter(e=>!plan.values.includes(e)).map(e=>BaptismData.parseEntry(e).name);add("這些受洗代表有資料異動（請先取消代表，更新後重選）",conflicts);}
+      if(!review.source.complete)host.append(privateNode("div","","AI 無法確認完整名單；不自動刪除既有人員。"));
+      if(!plan.changed)host.append(privateNode("div","","目前沒有需要更新的資料。"));
+      photoEl("photoRosterRemoveLabel").hidden=!plan.canRemove||!plan.missing.length;
+      photoEl("photoRosterApply").disabled=!plan.changed;
+    }
+    function stagePhotoReview(review,plan){
+      if(!photoStillCurrent(review)||!plan.changed)throw Error("名單或登入狀態已改變，請重新上傳比對");
+      clearPhotoReview();photoStatus("");
+      beginPrivateEdit("names");
+      const edit=privateEdit;if(edit?.kind!=="names")throw Error("無法開啟編輯草稿");
+      edit.rows=plan.rows;edit.ids=plan.rows.map((_,i)=>"photo"+i);edit.nextId=plan.rows.length;
+      renderPrivateEditor();privateStatus("已套用 AI 草稿："+plan.rows.length+" 位。請核對內容後確認儲存。","names");
+      return edit;
+    }
+    function applyPhotoReview(){
+      const review=photoReview;if(!review)return;
+      try{stagePhotoReview(review,photoPlan(review,photoEl("photoRosterRemove").checked));}
+      catch(e){clearPhotoReview();photoStatus(e.message||"無法套用草稿");updatePrivateControls();}
+    }
+    async function importRosterPhoto(input){
+      const file=input.files?.[0];input.value="";
+      if(!file||!canStartPhoto()||photoJob)return;
+      if(!window.BaptismPhoto){photoStatus("AI 模組尚未載入，請重新整理");return;}
+      clearPhotoReview();
+      const job={generation,expected:[...(privateRecord.names||[])],controller:new AbortController()};
+      photoJob=job;photoStatus("正在準備檔案並交由 Gemini 解析…");updatePrivateControls();
+      const timer=setTimeout(()=>job.controller.abort(),120000);
+      let review=null;
+      try{
+        const payload=await prepareRosterPhoto(file);
+        if(photoJob!==job||!photoStillCurrent(job))throw Error("登入或名單已變更，請重新上傳");
+        const token=await baptismAuth.currentUser.getIdToken();
+        if(photoJob!==job||!photoStillCurrent(job))throw Error("登入或名單已變更，請重新上傳");
+        const response=await fetch("/api/baptism-photo",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify(payload),signal:job.controller.signal});
+        const data=await response.json();
+        if(photoJob!==job)return;
+        if(!photoStillCurrent(job))throw Error("解析期間線上名單已更新，請重新上傳");
+        if(!response.ok||!data.ok)throw Error(data.error||"Gemini 解析失敗");
+        review={generation:job.generation,expected:job.expected,source:BaptismPhoto.validatePhotoRoster(data.roster)};
+        const plan=photoPlan(review);
+        photoJob=null;photoReview=review;updatePrivateControls();
+        if(plan.autoImport){
+          stagePhotoReview(review,plan);
+          await savePrivateEdit();
+          // The existing transaction may fail; retain the edit draft and its error message in that case.
+          if(generation===review.generation&&!privateEdit)photoStatus("已將 "+plan.rows.length+" 位同步至 Firebase。");
+        }else{
+          drawPhotoReview();
+          photoStatus(plan.changed?"解析完成，請確認差異。":"解析完成，名單相同，不需要儲存。");
+        }
+      }catch(e){
+        if(photoJob===job){photoJob=null;clearPhotoReview();photoStatus(e.name==="AbortError"?"解析逾時，未修改名單，請重試。":e.message||"無法解析名單");}
+        else if(review&&photoReview===review&&generation===job.generation){clearPhotoReview();photoStatus(e.message||"無法比對名單");}
+      }finally{clearTimeout(timer);if(photoJob===job)photoJob=null;updatePrivateControls();}
+    }
+
+
     function toggleRosterCompare(){
       if(!isBaptismAdmin||viewerMode||writing||!privateRecord||privateEdit&&privateEdit.kind!=="names")return;
       if(!privateEdit)beginPrivateEdit("names");
@@ -3342,6 +3505,7 @@
     function togglePageGear(){pageMenu.toggle();}
     function clearPrivate(){
       closeBaptismPrint();
+      photoJob?.controller.abort();photoJob=null;clearPhotoReview();photoStatus("");
       const wasWorkerEdit=workerEditMode;workerEditMode=false;
       isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];privateRecord=null;privateEdit=null;
       if(wasWorkerEdit&&publicEventData)renderPublicEvent(publicEventData);
@@ -3356,7 +3520,7 @@
       privateUnsub?.();repsUnsub?.();privateUnsub=repsUnsub=null;
     }
     function renderPrivate(data){
-      const safe=BaptismData.validate(data);privateEntries=safe.names;privateRecord=data;
+      const safe=BaptismData.validate(data,{allowEmptyNames:true});privateEntries=safe.names;privateRecord=data;
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
       baptismGroups=parseBaptismNames(safe.names);
       refreshBaptismFilters();
@@ -3480,7 +3644,7 @@
     }
 
     // Preserve in-progress changes when the DX Header requests a refresh.
-    window.CLC_CAN_REFRESH=()=>!privateEdit&&!workerEditMode&&!writing;
+    window.CLC_CAN_REFRESH=()=>!privateEdit&&!workerEditMode&&!writing&&!photoJob&&!photoReview;
     initTheme();
     try { initData(); loadEvent(); } catch(e) { document.getElementById("eventStatus").textContent="無法載入服務，請重新整理。"; }
     let initialTab; try{initialTab=localStorage.getItem("clc-baptism-tab");}catch(_){}

@@ -45,8 +45,9 @@
   function ceremonyWorkers(program){
     return CEREMONY_ROLES.map(([index,position])=>({name:program[index],position})).filter(w=>w.name);
   }
-  function validate(data){
-    const result={program:list(data.program,10),communion:list(data.communion,8),reception:list(data.reception,12),names:list(data.names,null)};
+  function validate(data,{allowEmptyNames=false}={}){
+    const names=allowEmptyNames&&(data.names==null||(Array.isArray(data.names)&&!data.names.length))?[]:list(data.names,null);
+    const result={program:list(data.program,10),communion:list(data.communion,8),reception:list(data.reception,12),names};
     if([...result.communion,...result.reception,...ceremonyWorkers(result.program).map(w=>w.name)].some(n=>n.includes("/"))) throw Error("服事姓名不能包含斜線");
     return result;
   }
@@ -142,5 +143,5 @@
       else tx.set(ref,data);
     });
   }
-  root.BaptismData={connect,role,validate,parseImport,saveEvent,parseEntry,formatEntry,validatePrivateField,savePrivateField,saveRepresentatives,toggle,date,PROGRAM_ITEMS,ceremonyWorkers};
+  root.BaptismData={connect,role,validate,sameValue,parseImport,saveEvent,parseEntry,formatEntry,validatePrivateField,savePrivateField,saveRepresentatives,toggle,date,PROGRAM_ITEMS,ceremonyWorkers};
 })(window);
