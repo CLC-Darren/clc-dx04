@@ -975,6 +975,10 @@
     .note-body p { margin: 0; font-size: 16.5px; line-height: 1.6; color: var(--text-secondary); }
     .note-body .note-quote { color: var(--text-primary); font-weight: 700; }
 
+    .roster-compare-box{margin:0 0 14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface);display:grid;gap:8px}
+    .roster-compare-box label,.roster-compare-box #rosterCompareResult{font-size:14px;color:var(--text-secondary);white-space:pre-wrap;overflow-wrap:anywhere}
+    .roster-compare-box textarea{box-sizing:border-box;width:100%;resize:vertical;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text-primary);font:inherit;font-size:16px;padding:8px}
+    .roster-compare-box .private-tools{margin:0}
     .bap-filters { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin:0 0 16px; }
     .bap-filters label { flex:1 1 140px; min-width:0; display:grid; gap:4px; font-size:13px; color:var(--text-secondary); }
     .bap-filters select, .bap-filters button { box-sizing:border-box; width:100%; min-width:0; min-height:44px; padding:8px 10px; border:1px solid var(--border); border-radius:9px; color:var(--text-primary); background:var(--surface); font:inherit; font-size:15px; }
@@ -1312,6 +1316,18 @@
         <label for="baptismGroupFilter">小組<select id="baptismGroupFilter" onchange="changeBaptismFilters(false)"><option value="">全部小組</option></select></label>
         <button type="button" id="baptismFilterReset" onclick="resetBaptismFilters()">清除篩選</button>
         <span class="bap-filter-status" id="baptismFilterStatus" role="status" aria-live="polite"></span>
+      </div>
+      <div class="private-tools" id="rosterCompareTools" hidden>
+        <button type="button" onclick="toggleRosterCompare()">比對紙本名單</button>
+      </div>
+      <div id="rosterCompareBox" class="roster-compare-box" hidden>
+        <label for="rosterCompareInput">貼上紙本名單，每行一位，按照最新施洗順序</label>
+        <textarea id="rosterCompareInput" rows="6" placeholder="姓名（每行一位）"></textarea>
+        <div class="private-tools">
+          <button type="button" onclick="compareRosterDraft()">比對</button>
+          <button type="button" id="rosterCompareApply" onclick="applyRosterComparison()" disabled>套用順序至編輯草稿</button>
+        </div>
+        <div id="rosterCompareResult" role="status" aria-live="polite"></div>
       </div>
       <div id="baptism-list"></div>
     </section>
@@ -2385,6 +2401,8 @@
       const show=!!(isBaptismAdmin&&!viewerMode&&privateRecord), kind=privateEdit?.kind;
       updateWorkerEditTools();
       document.getElementById("namesTools").hidden=!show;
+      document.getElementById("rosterCompareTools").hidden=!show||!!kind&&kind!=="names";
+      if(!show||kind!=="names"){document.getElementById("rosterCompareBox").hidden=true;document.getElementById("rosterCompareInput").value="";document.getElementById("rosterCompareResult").textContent="";document.getElementById("rosterCompareApply").disabled=true;rosterComparison=null;}
       document.getElementById("baptismFilters").hidden=!show||!!kind;
       document.getElementById("notesTools").hidden=!show;
       document.getElementById("editNamesBtn").hidden=kind==="names"||kind==="reps";
@@ -2410,6 +2428,61 @@
       document.getElementById("baptism-list").classList.toggle("private-editor",kind==="names");
     }
     function privateStatus(text,kind=privateEdit?.kind){document.getElementById(kind==="notes"?"notesEditStatus":"namesEditStatus").textContent=text;}
+    let rosterComparison=null;
+    function toggleRosterCompare(){
+      if(!isBaptismAdmin||viewerMode||writing||!privateRecord||privateEdit&&privateEdit.kind!=="names")return;
+      if(!privateEdit)beginPrivateEdit("names");
+      if(privateEdit?.kind!=="names")return;
+      const box=document.getElementById("rosterCompareBox");
+      box.hidden=!box.hidden;
+      if(!box.hidden)document.getElementById("rosterCompareInput").focus();
+    }
+    function buildRosterComparison(rows,text){
+      const names=String(text).split(/\r?\n/).map(line=>line.trim().replace(/^\d+\s*[.、．)\t ]+\s*/,"")).filter(Boolean);
+      if(!names.length||names.length>200)throw Error("請貼上 1–200 位姓名");
+      if(names.some(n=>n.length>100||/[<>&"\\｜|/]/.test(n)))throw Error("請每行只填寫一位姓名");
+      const repeated=names.filter((n,i)=>names.indexOf(n)!==i);
+      if(repeated.length)throw Error("紙本有重複姓名："+[...new Set(repeated)].join("、"));
+      const byName=new Map();
+      for(let i=0;i<rows.length;i++){const n=rows[i].name.trim();if(byName.has(n))throw Error("線上有同名或空白資料，請先人工確認");byName.set(n,i);}
+      const newNames=names.filter(n=>!byName.has(n));
+      const missing=rows.map(r=>r.name.trim()).filter(n=>!names.includes(n));
+      const matched=names.filter(n=>byName.has(n));
+      const onlineOrder=rows.map(r=>r.name.trim()).filter(n=>names.includes(n));
+      const sameOrder=matched.every((n,i)=>n===onlineOrder[i]);
+      const changes=matched.filter((n,i)=>n!==onlineOrder[i]).map(n=>n+"："+(byName.get(n)+1)+" → "+(names.indexOf(n)+1));
+      return {names,newNames,missing,sameOrder,changes,byName};
+    }
+    function compareRosterDraft(){
+      if(privateEdit?.kind!=="names"||!isBaptismAdmin||viewerMode||writing)return;
+      const output=document.getElementById("rosterCompareResult"),apply=document.getElementById("rosterCompareApply");
+      rosterComparison=null;apply.disabled=true;
+      try{
+        const text=document.getElementById("rosterCompareInput").value;
+        const result=buildRosterComparison(privateEdit.rows,text);
+        rosterComparison={result,text,signature:JSON.stringify(privateEdit.rows)};
+        output.textContent="線上 "+privateEdit.rows.length+" 人；紙本 "+result.names.length+" 人\n"+
+          "紙本新增／姓名不符："+(result.newNames.join("、")||"無")+"\n"+
+          "只在線上（不會自動刪除）："+(result.missing.join("、")||"無")+"\n"+
+          "共同名單順序："+(result.sameOrder?"相同":"有差異\n"+result.changes.join("\n"));
+        if(result.missing.length)output.textContent+="\n請先確認只在線上的姓名，修正紙本文字或在線上草稿人工編輯後重比；不會自動刪除。";
+        apply.disabled=result.missing.length>0;
+      }catch(e){output.textContent=e.message;}
+    }
+    function applyRosterComparison(){
+      const edit=privateEdit,c=rosterComparison;
+      if(edit?.kind!=="names"||!isBaptismAdmin||viewerMode||writing||!c||c.signature!==JSON.stringify(edit.rows)||c.text!==document.getElementById("rosterCompareInput").value){compareRosterDraft();return;}
+      if(c.result.missing.length)return;
+      const {names,byName,newNames}=c.result;
+      const rows=[],ids=[];
+      for(const n of names){
+        if(byName.has(n)){const i=byName.get(n);rows.push(edit.rows[i]);ids.push(edit.ids[i]);}
+        else {rows.push({name:n,district:"",gender:"",section:"",pastor:"",paperNew:true});ids.push("r"+edit.nextId++);}
+      }
+      edit.rows=rows;edit.ids=ids;rosterComparison=null;document.getElementById("rosterCompareApply").disabled=true;
+      document.getElementById("rosterCompareBox").hidden=true;
+      renderPrivateEditor();privateStatus("已套用紙本順序至草稿。"+(newNames.length?"請補齊新增者的性別、施洗分段與施洗者。":"請確認需調整的施洗分段與施洗者。")+"確認儲存才寫入 Firebase。","names");
+    }
     function beginPrivateEdit(kind){
       if(!isBaptismAdmin||viewerMode||writing||privateEdit||!privateRecord||(!representativesReady&&kind!=="notes"))return;
       const expected=[...(privateRecord[kind==="notes"?"notes":"names"]||[])];
@@ -2538,6 +2611,7 @@
           if(current!==generation)return;
           baptismReps=[...baptismReps.filter(e=>!edit.before.includes(e)),...edit.selected];
         }else{
+          if(edit.kind==="names"&&edit.rows.some(r=>r.paperNew&&(!r.gender||!r.section?.trim()||!r.pastor?.trim())))throw Error("請先補齊紙本新增者的性別、施洗分段與施洗者");
           const values=edit.kind==="notes"?edit.rows.map(n=>n.trim()):edit.rows.map(BaptismData.formatEntry);
           if(edit.kind==="names"&&repEntries().some(e=>!values.includes(e)))throw Error("請先取消受洗代表，再修改或刪除該代表的資料");
           await BaptismData.savePrivateField(api,edit.kind,values,edit.expected);
@@ -3178,7 +3252,7 @@
       tools.hidden=!canEditWorkers()||!publicTab;
       btn.disabled=writing;
       btn.textContent=workerEditMode?"完成編輯":"✏️ 編輯同工姓名";
-      document.getElementById("workerEditStatus").textContent=workerEditMode?"點選姓名直接修改；同名的所有服事位置將同步。":"";
+      document.getElementById("workerEditStatus").textContent=workerEditMode?"點選姓名直接修改；同名服事位置同步，已點名者需重新點名。":"";
     }
     function toggleWorkerEdit(){
       if(!canEditWorkers()||writing)return;
@@ -3209,13 +3283,14 @@
         const latestPositions=workerNamePositions(u,from);
         if(JSON.stringify(latestPositions)!==JSON.stringify(positions))throw Error("其他裝置已調整同工，請重新編輯");
         if(workerNamePositions(u,to).length||newArrival.exists)throw Error("新姓名已存在，避免誤合併不同同工，請先確認");
-        if(oldArrival.exists)throw Error("原姓名已有點名紀錄；目前規則無法安全保留原抵達時間，暫不修改");
+        // A correction is allowed after check-in; the old name-keyed attendance is reset.
         const updates={};
         for(const {field,index} of latestPositions){
           if(!updates[field])updates[field]=[...u[field]];
           updates[field][index]=to;
         }
         tx.update(api.event,updates);tx.update(api.publicEvent,updates);
+        if(oldArrival.exists)tx.delete(api.arrivals.doc(from));
       });
     }
     function mountWorkerNameEditor(host,name){
