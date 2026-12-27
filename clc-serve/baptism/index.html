@@ -1133,7 +1133,7 @@
     <div class="quick-bar toolbar-search">
       <div class="search-box">
         <span class="search-icon">🔍</span>
-        <input type="search" id="searchInput" placeholder="搜尋姓名或位置（如：招待A、位置 1）" oninput="handleSearch(this.value)" />
+        <input type="search" id="searchInput" placeholder="模糊搜尋姓名、牧區、小組或服事" oninput="handleSearch(this.value)" />
         <button type="button" id="searchAssistant" class="search-assistant" hidden onclick="openCommandAssistant()">AI 助理</button>
       </div>
     </div>
@@ -3021,10 +3021,10 @@
       }
     }
 
-    // Use the same local matcher and public pinyin dictionary as the hymn system.
+    // Shared local matcher + same-origin dictionary vendored from YA lyrics-db/pinyin-map.json.
     let baptismSearchFuzzy=window.CLCFuzzy?.create();
     if(window.CLCFuzzy){
-      window.CLCFuzzy.load("../../ya/lyrics-db/pinyin-map.json").then(engine=>{
+      window.CLCFuzzy.load("../../shared/search/pinyin-map.v1.json").then(engine=>{
         baptismSearchFuzzy=engine;
         handleSearch(document.getElementById("searchInput").value);
       }).catch(()=>{});
