@@ -12,6 +12,17 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <link rel="stylesheet" href="../../shared/page-menu/page-menu.v1.css?v=20261226" />
   <style>
+
+    /* Pull-to-refresh for the DX iframe and installed PWA. */
+    html.baptism-ptr, html.baptism-ptr body { overscroll-behavior-y: contain; }
+    #baptism-ptr-indicator {
+      position:fixed; top:12px; left:50%; transform:translate(-50%, -150%);
+      z-index:10000; pointer-events:none; border-radius:999px;
+      padding:8px 16px; background:var(--surface); color:var(--text-primary);
+      border:1px solid var(--border); box-shadow:var(--shadow-md);
+      font-size:14px; white-space:nowrap;
+    }
+    @media print { #baptism-ptr-indicator { display:none!important; } }
     [hidden] { display:none !important; }
 
     :root {
@@ -3479,7 +3490,59 @@
       },()=>{const status=document.getElementById("eventStatus");status.hidden=false;status.textContent="暫時無法同步場次，請重新整理。";});
     }
 
+
+    function installBaptismPullRefresh(){
+      if(window.top===window.self && !window.matchMedia("(display-mode: standalone)").matches && !navigator.standalone)return;
+      document.documentElement.classList.add("baptism-ptr");
+      const indicator=document.createElement("div");
+      indicator.id="baptism-ptr-indicator";indicator.hidden=true;
+      indicator.setAttribute("role","status");document.body.append(indicator);
+      const blocked=()=>!!(privateEdit||workerEditMode||writing||document.querySelector(".modal-backdrop.open, #baptism-print-sheet, #pageMenuDropdown:not([hidden])"));
+      const atTop=()=> (document.scrollingElement?.scrollTop||0)<=2 && window.scrollY<=2;
+      const nestedScroller=target=>{
+        for(let node=target;node&&node!==document.body&&node!==document.documentElement;node=node.parentElement){
+          if(node.scrollHeight>node.clientHeight+2&&/auto|scroll/.test(getComputedStyle(node).overflowY))return true;
+        }
+        return false;
+      };
+      let start=null, distance=0, pulling=false, refreshing=false;
+      function reset(){start=null;distance=0;pulling=false;indicator.hidden=true;}
+      document.addEventListener("touchstart",event=>{
+        if(refreshing)return;
+        reset();
+        if(event.touches.length!==1||blocked()||!atTop())return;
+        const target=event.target;
+        if(target.closest?.("input, textarea, select, [contenteditable], .private-editor, .reorder-handle, .svg-frame")||nestedScroller(target))return;
+        start={x:event.touches[0].clientX,y:event.touches[0].clientY};
+      },{passive:true});
+      document.addEventListener("touchmove",event=>{
+        if(!start||refreshing)return;
+        if(event.touches.length!==1||blocked()||!atTop()){reset();return;}
+        const dx=event.touches[0].clientX-start.x,dy=event.touches[0].clientY-start.y;
+        if(!pulling){
+          if(Math.abs(dx)<9&&Math.abs(dy)<9)return;
+          if(dy<=0||dy<Math.abs(dx)*1.25){reset();return;}
+          pulling=true;
+        }
+        if(event.cancelable)event.preventDefault();
+        distance=Math.max(0,dy);
+        indicator.hidden=false;
+        indicator.textContent=distance>=80?"放開重新整理":"下拉重新整理";
+        indicator.style.transform="translate(-50%, "+Math.min(55,distance*0.65-42)+"px)";
+      },{passive:false});
+      document.addEventListener("touchend",()=>{
+        if(refreshing)return;
+        if(pulling&&distance>=80&&!blocked()&&atTop()){
+          refreshing=true;indicator.hidden=false;indicator.textContent="正在重新整理…";
+          indicator.style.transform="translate(-50%, 0)";
+          window.setTimeout(()=>{if(blocked()){refreshing=false;reset();return;}window.location.reload();},80);
+        }else reset();
+      },{passive:true});
+      document.addEventListener("touchcancel",()=>{if(!refreshing)reset();},{passive:true});
+    }
+
     initTheme();
+    installBaptismPullRefresh();
     try { initData(); loadEvent(); } catch(e) { document.getElementById("eventStatus").textContent="無法載入服務，請重新整理。"; }
     let initialTab; try{initialTab=localStorage.getItem("clc-baptism-tab");}catch(_){}
     if(["rollcall","program","reception","communion"].includes(initialTab))switchTab(initialTab);
