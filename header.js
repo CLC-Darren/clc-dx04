@@ -685,3 +685,53 @@ document.addEventListener('DOMContentLoaded', renderHeaderComponent);
   script.src = 'https://clc-dx04.pages.dev/shared/header/menu-dismiss.v1.js?v=1';
   (document.head || document.documentElement).appendChild(script);
 })();
+
+
+/* DX Header: pull down to refresh the active embedded App, never the covered desktop. */
+(function () {
+  if(window.__clcHeaderAppPull) return;
+  window.__clcHeaderAppPull=true;
+  const style=document.createElement('style');
+  style.textContent='body:has(#appFrame:not(.hidden)) #clc-header{touch-action:pan-x} #clc-header-app-ptr{position:fixed;left:50%;top:8px;margin-left:-18px;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#E6E7E9;color:#4E8B7E;box-shadow:0 2px 10px #0003;font:700 20px/1 sans-serif;z-index:2147483500;pointer-events:none;opacity:0;transform:translateY(-50px)}';
+  document.head.append(style);
+  const active=()=>{const f=document.getElementById('appFrame');return f&&f.dataset.src&&!f.classList.contains('hidden')&&f.isConnected?f:null;};
+  const canReload=frame=>{try{return frame.contentWindow.CLC_CAN_REFRESH?.()!==false;}catch(_){return true;}};
+  let gesture=null,indicator=null;
+  function reset(){
+    gesture=null;
+    if(indicator){indicator.style.opacity='0';indicator.style.transform='translateY(-50px)';}
+  }
+  document.addEventListener('touchstart',e=>{
+    reset();
+    const frame=active(),t=e.target;
+    if(!frame||e.touches.length!==1||!t.closest?.('#clc-header')||t.closest('input,textarea,select,[contenteditable],#siteSwitcher,#adminDropdown,#clcLoginPrompt,.clc-hmenu'))return;
+    gesture={frame,x:e.touches[0].clientX,y:e.touches[0].clientY,distance:0,pulling:false};
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(!gesture)return;
+    if(e.touches.length!==1||active()!==gesture.frame){reset();return;}
+    const dx=e.touches[0].clientX-gesture.x,dy=e.touches[0].clientY-gesture.y;
+    if(!gesture.pulling){
+      if(Math.abs(dx)<8&&Math.abs(dy)<8)return;
+      if(dy<=0||dy<Math.abs(dx)*1.25){reset();return;}
+      gesture.pulling=true;
+    }
+    e.stopImmediatePropagation();
+    if(e.cancelable)e.preventDefault();
+    gesture.distance=Math.max(0,dy);
+    if(!indicator){indicator=document.createElement('div');indicator.id='clc-header-app-ptr';indicator.textContent='↻';indicator.setAttribute('aria-hidden','true');document.body.append(indicator);}
+    const d=Math.min(110,gesture.distance*0.6);
+    indicator.style.opacity=String(Math.min(1,d/48));
+    indicator.style.transform='translateY('+(d-40)+'px) rotate('+(d*4)+'deg)';
+  },{passive:false});
+  document.addEventListener('touchend',e=>{
+    if(!gesture)return;
+    const {frame,distance,pulling}=gesture;
+    reset();
+    if(!pulling)return;
+    e.stopImmediatePropagation();
+    if(distance<80||active()!==frame||!canReload(frame))return;
+    try{frame.contentWindow.location.reload();}catch(_){try{frame.contentWindow.location.replace(frame.dataset.src);}catch(_){}}
+  },{passive:true});
+  document.addEventListener('touchcancel',reset,{passive:true});
+})();
