@@ -925,6 +925,12 @@
     }
 
     .worker-card { position: relative; }
+    .worker-name-edit { display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:4px 6px;border:1px dashed var(--accent);border-radius:7px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere }
+    .worker-inline-form { display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;min-width:0;padding:4px 0 }
+    .worker-inline-form input { flex:1 1 100px;min-width:0;width:100%;box-sizing:border-box;border:1px solid var(--accent);border-radius:7px;padding:8px;color:var(--text-primary);background:var(--surface);font:inherit;font-size:16px }
+    .worker-inline-form button { min-height:36px;border:1px solid var(--border);border-radius:7px;background:var(--surface);color:var(--text-primary);padding:5px 9px;font:inherit;font-size:14px;cursor:pointer }
+    .worker-inline-form button[type=submit] { background:#007e8a;color:white;border-color:#007e8a }
+    .worker-inline-error { flex-basis:100%;font-size:13px;color:var(--text-secondary);font-weight:normal;overflow-wrap:anywhere }
     .worker-card.arrived::after {
       content: "✓";
       position: absolute;
@@ -1178,6 +1184,10 @@
 
   <main>
     <p id="eventStatus" role="status">正在讀取 12 月 27 日場次資料…</p>
+    <div class="private-tools" id="workerEditTools" hidden>
+      <button type="button" id="workerEditToggle" onclick="toggleWorkerEdit()">✏️ 編輯同工姓名</button>
+      <span class="private-status" id="workerEditStatus" role="status"></span>
+    </div>
 
 
     <section id="panel-program" class="tab-panel" role="tabpanel" aria-labelledby="tab-program">
@@ -2228,12 +2238,12 @@
     // 5. UI RENDERING & INTERACTIONS
     // =========================================================================
     function createWorkerCard(worker, type) {
-      const card = document.createElement("button");
-      card.type = "button";
+      const card = document.createElement(workerEditMode?"div":"button");
+      if(!workerEditMode)card.type = "button";
       card.className = "worker-card";
       card.dataset.name = worker.name;
       card.setAttribute("data-search", `${worker.position} ${worker.name} ${worker.summary}`);
-      card.onclick = () => openWorkerModal(worker, type);
+      if(!workerEditMode)card.onclick = () => openWorkerModal(worker, type);
 
       const dual = findDualRole(worker.name, type);
       const dualBadge = dual
@@ -2250,15 +2260,18 @@
         </div>
         <div class="worker-preview">${worker.summary}</div>
       `;
+      if(workerEditMode)mountWorkerNameEditor(card.querySelector(".worker-name"),worker.name);
       return card;
     }
 
     function renderAll() {
       const communionGrid = document.getElementById("communion-grid");
+      communionGrid.replaceChildren();
       communionWorkers.forEach(w => communionGrid.appendChild(createWorkerCard(w, "communion")));
 
       const sisterGrid = document.getElementById("sister-grid");
       const brotherGrid = document.getElementById("brother-grid");
+      sisterGrid.replaceChildren();brotherGrid.replaceChildren();
       receptionWorkers.forEach(w => {
         if (w.category === "sister") {
           sisterGrid.appendChild(createWorkerCard(w, "reception"));
@@ -2267,6 +2280,7 @@
         }
       });
 
+      document.querySelectorAll("#communion-map-filter .map-chip").forEach((b,i)=>b.classList.toggle("active",i===0));
       document.getElementById("main-communion-svg-container").innerHTML = buildCommunionSVG('all', true);
       document.getElementById("main-sister-svg-container").innerHTML = buildSisterSVG(null, true);
       document.getElementById("main-brother-svg-container").innerHTML = buildBrotherSVG(null, true);
@@ -2276,6 +2290,7 @@
     function renderReceptionChips() {
       [["sister", "sister-map-filter"], ["brother", "brother-map-filter"]].forEach(([cat, id]) => {
         const box = document.getElementById(id);
+        box.replaceChildren();
         const allBtn = document.createElement("button");
         allBtn.className = "map-chip active";
         allBtn.textContent = "全部";
@@ -2316,6 +2331,8 @@
         tab.setAttribute("aria-selected", isActive ? "true" : "false");
         panel.classList.toggle("active", isActive);
       });
+      if(["baptism","baptizer"].includes(tabName)&&workerEditMode){workerEditMode=false;if(publicEventData)renderPublicEvent(publicEventData);}
+      updateWorkerEditTools();
       try { localStorage.setItem("clc-baptism-tab", tabName); } catch (e) {}
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
@@ -2366,6 +2383,7 @@
     }
     function updatePrivateControls(){
       const show=!!(isBaptismAdmin&&!viewerMode&&privateRecord), kind=privateEdit?.kind;
+      updateWorkerEditTools();
       document.getElementById("namesTools").hidden=!show;
       document.getElementById("baptismFilters").hidden=!show||!!kind;
       document.getElementById("notesTools").hidden=!show;
@@ -2892,8 +2910,8 @@
     }
 
     function createRollRow(worker) {
-      const row = document.createElement("button");
-      row.type = "button";
+      const row = document.createElement(workerEditMode?"div":"button");
+      if(!workerEditMode)row.type = "button";
       row.className = "roll-row";
       row.dataset.name = worker.name;
       const roles = getRolesForName(worker.name);
@@ -2909,12 +2927,14 @@
         </span>
         <span class="roll-time"></span>
       `;
-      row.onclick = () => toggleArrival(worker.name);
+      if(workerEditMode)mountWorkerNameEditor(row.querySelector(".roll-name"),worker.name);
+      else row.onclick = () => toggleArrival(worker.name);
       row.disabled = !canCheckIn();
       return row;
     }
 
     function renderRollCall() {
+      for(const id of ["roll-ceremony","roll-sister","roll-brother","roll-communion"])document.getElementById(id).replaceChildren();
       const ceremony = document.getElementById("roll-ceremony");
       ceremonyWorkers.filter(w => w.name).forEach(w => ceremony.appendChild(createRollRow(w)));
       const sister = document.getElementById("roll-sister");
@@ -2929,7 +2949,7 @@
 
     function updateRollUI() {
       document.getElementById("resetRollBtn").disabled=!canCheckIn();
-      document.getElementById("rollNote").textContent=viewerMode||!baptismAuth?.currentUser?.emailVerified?"目前為唯讀檢視；點名結果與其他裝置即時同步。":"點一下姓名即可勾選／取消。點名結果與其他裝置即時同步。";
+      document.getElementById("rollNote").textContent=workerEditMode?"編輯模式：點姓名修改，完成後可恢復點名。":viewerMode||!baptismAuth?.currentUser?.emailVerified?"目前為唯讀檢視；點名結果與其他裝置即時同步。":"點一下姓名即可勾選／取消。點名結果與其他裝置即時同步。";
       document.querySelectorAll(".roll-row").forEach(row => {
         const t = rollState[row.dataset.name];
         row.disabled = !canCheckIn();
@@ -3147,6 +3167,93 @@
       if (e.key === "Escape") closeModal();
     });
 
+    let workerEditMode=false,publicEventData=null;
+    const WORKER_PROGRAM_INDICES=[1,3,4,6,7];
+    function canEditWorkers(){
+      return isBaptismAdmin&&!viewerMode&&!!privateRecord&&!!publicEventData&&!privateEdit;
+    }
+    function updateWorkerEditTools(){
+      const tools=document.getElementById("workerEditTools"),btn=document.getElementById("workerEditToggle");
+      const publicTab=!!document.querySelector("#tab-rollcall.active,#tab-program.active,#tab-reception.active,#tab-communion.active");
+      tools.hidden=!canEditWorkers()||!publicTab;
+      btn.disabled=writing;
+      btn.textContent=workerEditMode?"完成編輯":"✏️ 編輯同工姓名";
+      document.getElementById("workerEditStatus").textContent=workerEditMode?"點選姓名直接修改；同名的所有服事位置將同步。":"";
+    }
+    function toggleWorkerEdit(){
+      if(!canEditWorkers()||writing)return;
+      workerEditMode=!workerEditMode;
+      closeModal();
+      renderPublicEvent(publicEventData);
+      updateWorkerEditTools();
+    }
+    function workerNamePositions(data,name){
+      const found=[];
+      for(const field of ["program","reception","communion"]){
+        const indices=field==="program"?WORKER_PROGRAM_INDICES:data[field].map((_,i)=>i);
+        for(const index of indices)if(data[field][index]===name)found.push({field,index});
+      }
+      return found;
+    }
+    async function renameWorkerEverywhere(api,from,to,expected){
+      if(typeof from!=="string"||!from||typeof to!=="string"||!to.trim()||to!==to.trim()||to.length>100||/[<>&"\\\/]/.test(to)||to===from)throw Error("請輸入有效的新姓名");
+      const positions=workerNamePositions(expected,from);
+      if(!positions.length)throw Error("找不到原姓名");
+      await api.db.runTransaction(async tx=>{
+        const [pr,pu,oldArrival,newArrival]=await Promise.all([tx.get(api.event),tx.get(api.publicEvent),tx.get(api.arrivals.doc(from)),tx.get(api.arrivals.doc(to))]);
+        if(!pr.exists||!pu.exists)throw Error("場次資料尚未初始化");
+        const p=pr.data(),u=pu.data();
+        for(const field of ["program","reception","communion"]){
+          if(!Array.isArray(p[field])||!Array.isArray(u[field])||p[field].length!==u[field].length||p[field].some((v,i)=>v!==u[field][i]))throw Error("公開與私有場次資料不一致");
+        }
+        const latestPositions=workerNamePositions(u,from);
+        if(JSON.stringify(latestPositions)!==JSON.stringify(positions))throw Error("其他裝置已調整同工，請重新編輯");
+        if(workerNamePositions(u,to).length||newArrival.exists)throw Error("新姓名已存在，避免誤合併不同同工，請先確認");
+        if(oldArrival.exists)throw Error("原姓名已有點名紀錄；目前規則無法安全保留原抵達時間，暫不修改");
+        const updates={};
+        for(const {field,index} of latestPositions){
+          if(!updates[field])updates[field]=[...u[field]];
+          updates[field][index]=to;
+        }
+        tx.update(api.event,updates);tx.update(api.publicEvent,updates);
+      });
+    }
+    function mountWorkerNameEditor(host,name){
+      if(!host||!name||!workerEditMode)return;
+      const edit=document.createElement("button");edit.type="button";edit.className="worker-name-edit";
+      edit.textContent=name+" ✎";edit.setAttribute("aria-label","編輯 "+name);
+      host.replaceChildren(edit);
+      edit.onclick=()=>{
+        if(!canEditWorkers()||writing||!workerEditMode)return;
+        // Keep at most one inline editor open; never change attendance on an edit click.
+        const previous=document.querySelector(".worker-inline-form");
+        if(previous)previous.dispatchEvent(new Event("cancel-edit"));
+        const form=document.createElement("form");form.className="worker-inline-form";
+        const input=document.createElement("input");input.type="text";input.value=name;input.required=true;input.maxLength=100;input.setAttribute("aria-label","新姓名");
+        const save=document.createElement("button");save.type="submit";save.textContent="儲存";
+        const cancel=document.createElement("button");cancel.type="button";cancel.textContent="取消";
+        const status=document.createElement("span");status.className="worker-inline-error";status.setAttribute("role","status");
+        form.append(input,save,cancel,status);host.replaceChildren(form);input.focus();input.select();
+        const dismiss=()=>{if(!writing)mountWorkerNameEditor(host,name);};
+        cancel.onclick=dismiss;form.addEventListener("cancel-edit",dismiss);
+        form.onsubmit=async e=>{
+          e.preventDefault();
+          if(!canEditWorkers()||writing||!workerEditMode)return;
+          const next=input.value.trim();if(next===name){dismiss();return;}
+          const expected=publicEventData,current=generation;
+          if(!next){status.textContent="請輸入姓名";return;}
+          writing=true;input.disabled=save.disabled=cancel.disabled=true;updateRollUI();updatePrivateControls();
+          try{
+            await renameWorkerEverywhere(api,name,next,expected);
+            if(current!==generation)return;
+            const snap=await api.publicEvent.get({source:"server"});
+            if(snap.exists&&current===generation)applyPublicEventSnapshot(snap.data());
+            showRollToast("姓名已同步更新");
+          }catch(err){if(current===generation)status.textContent=err.message||"儲存失敗，請重試";}
+          finally{writing=false;if(form.isConnected){input.disabled=save.disabled=cancel.disabled=false;}updateRollUI();updatePrivateControls();}
+        };
+      };
+    }
     let api, baptismAuth, isBaptismAdmin=false, arrivalsReady=false, representativesReady=false, writing=false;
     let generation=0, privateUnsub, repsUnsub;
     let viewerMode=false;
@@ -3154,13 +3261,15 @@
     const gearStatus=document.getElementById("gearStatus"), gearLoginBtn=document.getElementById("gearLoginBtn"),
       gearLogoutBtn=document.getElementById("gearLogoutBtn"), gearMenu=document.getElementById("pageMenuDropdown"),
       gearButton=document.getElementById("pageMenuGear");
-    function canCheckIn(){return !viewerMode && !!baptismAuth?.currentUser?.emailVerified && arrivalsReady && !writing;}
+    function canCheckIn(){return !viewerMode && !workerEditMode && !!baptismAuth?.currentUser?.emailVerified && arrivalsReady && !writing;}
     const pageMenu=CLCPageMenu.bind(gearButton,gearMenu);
     function setGearOpen(open){pageMenu.setOpen(open);}
     function togglePageGear(){pageMenu.toggle();}
     function clearPrivate(){
       closeBaptismPrint();
+      const wasWorkerEdit=workerEditMode;workerEditMode=false;
       isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];privateRecord=null;privateEdit=null;
+      if(wasWorkerEdit&&publicEventData)renderPublicEvent(publicEventData);
       refreshBaptismFilters();document.getElementById("baptismFilterStatus").textContent="";
       updatePrivateControls();privateStatus("","notes");privateStatus("","names");document.getElementById("notesCommand").value="";document.getElementById("namesCommand").value="";
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
@@ -3244,12 +3353,10 @@
       baptismAuth.onAuthStateChanged(syncIdentity);
     }
 
-    async function loadEvent() {
+    function renderPublicEvent(data) {
       const status = document.getElementById("eventStatus");
       try {
-        const snap = await api.publicEvent.get({source:"server"});
-        if(!snap.exists) throw Error("尚未完成場次移轉");
-        const {communion,reception,program}=snap.data();
+        const {communion,reception,program}=data;
         if(![communion,reception,program].every(Array.isArray)||[...communion,...reception,...program].some(v=>typeof v!=="string"||/[<>&"\\]/.test(v)))throw Error("場次格式不完整");
         const labels = BaptismData.PROGRAM_ITEMS.map(item=>item.label);
         if (communion.length !== communionWorkers.length || reception.length !== receptionWorkers.length ||
@@ -3263,23 +3370,38 @@
           if (chip) chip.textContent = [worker.num, worker.name].filter(Boolean).join(" ");
         });
         ceremonyWorkers = BaptismData.ceremonyWorkers(program);
-        const programRows = document.getElementById("programRows");
+        publicEventData=data;
+        const programRows = document.getElementById("programRows");programRows.replaceChildren();
         BaptismData.PROGRAM_ITEMS.forEach((item, index) => {
           const row = document.createElement("div"); row.className="program-row";
           const title = document.createElement("span"); title.className="program-role"; title.textContent=item.label;
           const value = document.createElement("span"); value.className="program-person"; value.textContent=program[index];
           row.append(title,value);
+          if(workerEditMode&&WORKER_PROGRAM_INDICES.includes(index))mountWorkerNameEditor(value,program[index]);
           if(item.detail){const detail = document.createElement("span"); detail.className="program-detail"; detail.textContent=item.detail; row.append(detail);}
           row.dataset.search=row.textContent; programRows.append(row);
         });
         renderAll();
         renderRollCall();
-        status.hidden = true;
+        status.hidden = true;updateWorkerEditTools();
         handleSearch(document.getElementById("searchInput").value);
       } catch (error) {
         console.error("Could not load baptism event", error);
-        status.textContent = "暫時無法讀取 12 月 27 日場次資料，請稍後重新整理。";
+        status.hidden=false;status.textContent = "暫時無法讀取 12 月 27 日場次資料，請稍後重新整理。";
       }
+    }
+
+    function applyPublicEventSnapshot(data){
+      if(publicEventData&&JSON.stringify(publicEventData)===JSON.stringify(data))return;
+      closeModal();
+      renderPublicEvent(data);
+    }
+    function loadEvent(){
+      api.publicEvent.onSnapshot({includeMetadataChanges:true},snap=>{
+        if(snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+        if(snap.exists)applyPublicEventSnapshot(snap.data());
+        else {const status=document.getElementById("eventStatus");status.hidden=false;status.textContent="尚未完成場次移轉";}
+      },()=>{const status=document.getElementById("eventStatus");status.hidden=false;status.textContent="暫時無法同步場次，請重新整理。";});
     }
 
     initTheme();
