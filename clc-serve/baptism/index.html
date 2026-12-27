@@ -1369,6 +1369,7 @@
   <script src="baptism-data.v1.js?v=4"></script>
   <script src="../../reorder.js?v=shared-todo-4"></script>
   <script src="baptism-commands.v1.js?v=2"></script>
+  <script src="../../shared/search/fuzzy-search.v1.js?v=2"></script>
   <script src="../../shared/search/voice-input.v1.js?v=20261226-command"></script>
   <script src="../../shared/page-menu/page-menu.v1.js?v=20261226"></script>
   <script>
@@ -2556,34 +2557,44 @@
     // Older or incomplete entries remain visible and can be filtered as 未填寫.
     function splitBaptismAffiliation(raw){
       const value=String(raw||"").trim();
-      const clean=v=>String(v||"").trim().replace(/^[\s:：,，、;；·・>＞→－—–-]+|[\s:：,，、;；·・>＞→－—–-]+$/g,"").trim();
-      const districtName=v=>clean(clean(v).replace(/^牧區\s*[:：]\s*/,""));
-      const groupName=v=>clean(clean(v).replace(/^小組\s*[:：]\s*/,""));
-      const isBranch=v=>/^(?:分堂(?:\s*[:：].*)?|.+(?:分堂|堂))$/.test(v);
-      const isDistrict=v=>/^牧區\s*[:：]|(?:牧區|區)$/.test(v);
-      const isGroup=v=>/^小組\s*[:：]|(?:小組|組)$/.test(v);
-      const pair=(d,g)=>({district:districtName(d),group:groupName(g)});
-      // Explicit field labels, including mixed separators or spaces.
+      const clean=v=>String(v||"").trim().replace(/^[\s:：,，、;；·・>＞→－—–\-/／|｜]+|[\s:：,，、;；·・>＞→－—–\-/／|｜]+$/g,"").trim();
+      const pair=(d,g)=>({district:clean(clean(d).replace(/^牧區\s*[:：]\s*/,"")),group:clean(clean(g).replace(/^小組\s*[:：]\s*/,""))});
+      const isBranch=v=>/^(?:分堂(?:\s*[:：].*)?|.+堂)$/.test(v);
+      const isDistrict=v=>/^牧區\s*[:：]|牧區$/.test(v);
+      const isGroup=v=>/^小組\s*[:：]|小組$/.test(v);
+      // Explicit labels win over the position in the original branch/district/group string.
       const labeled=value.match(/牧區\s*[:：]\s*(.*?)\s*小組\s*[:：]\s*(.*)$/);
-      if(labeled)return pair(labeled[1].replace(/[｜|／/]+$/,""),labeled[2]);
-      // Keep the original structured branch｜district/group format, also support
-      // separate pipes, arrows, repeated spaces and full-width separators.
-      const parts=value.split(/[｜|／/>＞→]/).map(clean);
+      if(labeled)return pair(labeled[1],labeled[2]);
+      let parts=value.split(/[｜|／/>＞→]/).map(clean).flatMap(part=>{
+        const compact=part.replace(/^(?:分堂\s*[:：]\s*)?[^｜|／/]+堂[\s、,，;；·・－—–-]+/,"");
+        // Also split combined strings such as 漢威牧區－甲小組.
+        const suffix=compact.match(/^(.+?牧區)(.*)$/)||compact.match(/^(.+?區)(.+(?:小組|組))$/);
+        return suffix&&clean(suffix[2])?[clean(suffix[1]),clean(suffix[2])]:[clean(compact)];
+      });
+      const districtIndex=parts.findIndex(isDistrict);
+      if(districtIndex!==-1){
+        const district=parts[districtIndex];
+        const explicitGroup=parts.find((p,i)=>i!==districtIndex&&isGroup(p)&&!isDistrict(p));
+        const nextGroup=parts.slice(districtIndex+1).find(p=>p&&!isBranch(p)&&!isDistrict(p));
+        return pair(district,explicitGroup||nextGroup||"");
+      }
+      // A labeled group must never become the district, including group-only entries.
+      const groupIndex=parts.findIndex(isGroup);
+      if(groupIndex!==-1){
+        const before=parts.slice(0,groupIndex).filter(p=>p&&!isBranch(p));
+        return pair(before[before.length-1]||"",parts[groupIndex]);
+      }
+      // Legacy unlabeled format: branch｜district/group (or district/group).
       if(parts.length>=3)return pair(parts[parts.length-2],parts[parts.length-1]);
       if(parts.length===2&&!isBranch(parts[0]))return pair(parts[0],parts[1]);
-      const compact=parts[parts.length-1].replace(/^(?:分堂\s*[:：]\s*)?[^｜|／/]+堂[\s、,，;；·・－—–-]+/,"");
-      // Human-entered affiliations may be written as "A牧區 B小組",
-      // "A牧區－B小組", or even without a separator.
-      const suffix=compact.match(/^(.+?牧區)(.*)$/)||compact.match(/^(.+?區)(.+(?:小組|組))$/);
-      if(suffix&&clean(suffix[2]))return pair(suffix[1],suffix[2]);
-      if(isDistrict(compact))return pair(compact,"");
-      if(isGroup(compact))return pair("",compact);
+      const compact=parts[parts.length-1]||"";
+      if(isBranch(compact))return pair("","");
+      if(/(?:區|組)$/.test(compact)&&!/\s/.test(compact))return /組$/.test(compact)?pair("",compact):pair(compact,"");
       const tokens=compact.split(/\s+|[、,，;；·・－—–-]+/).map(clean).filter(Boolean);
       if(tokens.length>=2){
         if(isBranch(tokens[0]))tokens.shift();
         if(tokens.length>=2)return pair(tokens.slice(0,-1).join(" "),tokens[tokens.length-1]);
       }
-      if(isBranch(compact))return pair("","");
       return pair(compact,"");
     }
     let baptismFilterRows=[];
@@ -3010,13 +3021,23 @@
       }
     }
 
+    // Use the same local matcher and public pinyin dictionary as the hymn system.
+    let baptismSearchFuzzy=window.CLCFuzzy?.create();
+    if(window.CLCFuzzy){
+      window.CLCFuzzy.load("../../ya/lyrics-db/pinyin-map.json").then(engine=>{
+        baptismSearchFuzzy=engine;
+        handleSearch(document.getElementById("searchInput").value);
+      }).catch(()=>{});
+    }
     function handleSearch(query) {
       const q = query.trim().toLowerCase();
       document.querySelectorAll(".worker-card, .roll-row, .bap-row, .program-row").forEach(card => {
         const raw=card.getAttribute("data-search");if(raw==null)return;
         const text = raw.toLowerCase();
-        card.style.display = text.includes(q) ? "" : "none";
+        const matches=text.includes(q)||!!(baptismSearchFuzzy&&[raw,...raw.split(/\s+/)].some(name=>baptismSearchFuzzy.score(q,name)>=150));
+        card.style.display = matches ? "" : "none";
       });
+      // Preserve original baptism sequence instead of sorting by search score.
       applyBaptismFilters();
     }
 
