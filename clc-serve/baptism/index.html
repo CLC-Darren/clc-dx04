@@ -969,6 +969,12 @@
     .note-body p { margin: 0; font-size: 16.5px; line-height: 1.6; color: var(--text-secondary); }
     .note-body .note-quote { color: var(--text-primary); font-weight: 700; }
 
+    .bap-filters { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin:0 0 16px; }
+    .bap-filters label { flex:1 1 140px; min-width:0; display:grid; gap:4px; font-size:13px; color:var(--text-secondary); }
+    .bap-filters select, .bap-filters button { box-sizing:border-box; width:100%; min-width:0; min-height:44px; padding:8px 10px; border:1px solid var(--border); border-radius:9px; color:var(--text-primary); background:var(--surface); font:inherit; font-size:15px; }
+    .bap-filters button { width:auto; cursor:pointer; }
+    .bap-filters button:disabled { opacity:.45; cursor:default; }
+    .bap-filter-status { flex:1 0 100%; font-size:14px; color:var(--text-secondary); }
     .bap-group { margin-bottom: 18px; }
     .bap-group-title {
       font-size: 16px;
@@ -1291,6 +1297,12 @@
       </div>
       <div class="private-tools" id="namesTools" hidden><button type="button" id="printNamesBtn" onclick="printBaptismNames()" aria-label="列印受洗名單">🖨 列印名單</button><button type="button" id="pdfNamesBtn" onclick="openBaptismPrintPdf()" aria-label="受洗名單 PDF 備用輸出">PDF</button><button type="button" id="editNamesBtn" onclick="beginPrivateEdit('names')">✏️ 編輯名單</button><button type="button" id="selectRepsBtn" onclick="beginPrivateEdit('reps')">⭐ 選受洗代表</button><span id="namesEditActions" class="private-tools" hidden><button type="button" id="addnamesBtn" onclick="addPrivateRow()">＋ 新增受洗者</button><button type="button" data-primary onclick="savePrivateEdit()">確認儲存</button><button type="button" onclick="cancelPrivateEdit()">取消</button></span><span class="private-status" id="namesEditStatus" role="status"></span></div>
       <form class="private-command" id="namesCommandBox" hidden onsubmit="event.preventDefault();applyPrivateCommand('names')"><input type="text" id="namesCommand" aria-label="AI 助理指令" placeholder="AI 助理：3號移到41號後面、3號改成點水禮" autocomplete="off" maxlength="120"><button type="button" class="command-mic" id="namesCommandMic" aria-label="AI 助理語音輸入" title="語音輸入（瀏覽器優先，AI 備援）" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg></button><button type="submit">套用指令</button><span id="namesVoiceStatus" class="voice-status" role="status" hidden></span></form>
+      <div class="bap-filters" id="baptismFilters" hidden>
+        <label for="baptismDistrictFilter">牧區<select id="baptismDistrictFilter" onchange="changeBaptismFilters(true)"><option value="">全部牧區</option></select></label>
+        <label for="baptismGroupFilter">小組<select id="baptismGroupFilter" onchange="changeBaptismFilters(false)"><option value="">全部小組</option></select></label>
+        <button type="button" id="baptismFilterReset" onclick="resetBaptismFilters()">清除篩選</button>
+        <span class="bap-filter-status" id="baptismFilterStatus" role="status" aria-live="polite"></span>
+      </div>
       <div id="baptism-list"></div>
     </section>
 
@@ -2318,7 +2330,7 @@
     function bapRowHtml(num, name, gender, note, extra, searchText, entry, district, summary=false) {
       const isRep=repEntries().includes(entry), selecting=privateEdit?.kind==="reps";
       const check=selecting&&!summary?`<input type="checkbox" class="bap-rep-check" aria-label="選擇第 ${num} 位受洗者為代表" data-entry-index="${Number(num)-1}" onchange="changeRepDraft(this)" ${privateEdit.selected.has(entry)?"checked":""}>`:"";
-      return `<div class="bap-row ${isRep?"is-rep":""}" data-search="${num} ${name} ${gender} ${district} ${searchText}">
+      return `<div class="bap-row ${isRep?"is-rep":""}" data-bap-index="${Number(num)-1}" data-search="${num} ${name} ${gender} ${district} ${searchText}">
         <span class="bap-num">${num}</span><span class="bap-main"><span class="bap-name">${name}</span><span class="bap-district">${district}${note?` · ${note}`:""}</span></span>
         ${extra}${gender?`<span class="pos-pill ${gender==="姊妹"?"pink":"blue"}">${gender}</span>`:""}${check||(!summary&&isRep?'<span class="bap-rep-label">★ 代表</span>':"")}
       </div>`;
@@ -2354,6 +2366,7 @@
     function updatePrivateControls(){
       const show=!!(isBaptismAdmin&&!viewerMode&&privateRecord), kind=privateEdit?.kind;
       document.getElementById("namesTools").hidden=!show;
+      document.getElementById("baptismFilters").hidden=!show||!!kind;
       document.getElementById("notesTools").hidden=!show;
       document.getElementById("editNamesBtn").hidden=kind==="names"||kind==="reps";
       document.getElementById("selectRepsBtn").hidden=kind==="names"||kind==="reps";
@@ -2537,6 +2550,69 @@
         group.people.push([String(index + 1), name, gender, "", entry, district]);
       });
       return groups.map(g => ({ ...g, title: `${g.section}（${g.people.length} 位）` }));
+    }
+
+    // The roster already stores branch｜district/group in its district field.
+    // Older or incomplete entries remain visible and can be filtered as 未填寫.
+    function splitBaptismAffiliation(raw){
+      const parts=String(raw||"").split(/[｜|]/).map(v=>v.trim());
+      const last=parts[parts.length-1]||"";
+      const slash=last.split(/[／/]/).map(v=>v.trim());
+      if(slash.length>1)return {district:slash[slash.length-2],group:slash[slash.length-1]};
+      if(parts.length>=3)return {district:parts[parts.length-2],group:last};
+      if(parts.length===2&&(parts[0].endsWith("牧區")||last.endsWith("小組")))return {district:parts[0],group:last};
+      if(last.endsWith("小組"))return {district:"",group:last};
+      return {district:last,group:""};
+    }
+    let baptismFilterRows=[];
+    const baptismFilterValue=value=>"v:"+value;
+    function setBaptismFilterOptions(select,values,allLabel,missingLabel){
+      const previous=select.value;
+      const entries=[...new Set(values)].sort((a,b)=>a?b?a.localeCompare(b,"zh-Hant"): -1:b?1:0);
+      const option=(value,label)=>{const o=document.createElement("option");o.value=value;o.textContent=label;return o;};
+      select.replaceChildren(option("",allLabel),...entries.map(v=>option(baptismFilterValue(v),v||missingLabel)));
+      select.value=Array.from(select.options).some(o=>o.value===previous)?previous:"";
+    }
+    function refreshBaptismGroupOptions(){
+      const district=document.getElementById("baptismDistrictFilter").value;
+      setBaptismFilterOptions(document.getElementById("baptismGroupFilter"),
+        baptismFilterRows.filter(p=>!district||baptismFilterValue(p.district)===district).map(p=>p.group),
+        "全部小組","未填寫小組");
+    }
+    function refreshBaptismFilters(){
+      baptismFilterRows=baptismGroups.flatMap(g=>g.people.map(p=>splitBaptismAffiliation(p[5])));
+      setBaptismFilterOptions(document.getElementById("baptismDistrictFilter"),baptismFilterRows.map(p=>p.district),"全部牧區","未填寫牧區");
+      refreshBaptismGroupOptions();
+    }
+    function changeBaptismFilters(districtChanged){
+      if(districtChanged){
+        document.getElementById("baptismGroupFilter").value="";
+        refreshBaptismGroupOptions();
+      }
+      handleSearch(document.getElementById("searchInput").value);
+    }
+    function resetBaptismFilters(){
+      document.getElementById("baptismDistrictFilter").value="";
+      document.getElementById("baptismGroupFilter").value="";
+      changeBaptismFilters(true);
+    }
+    function applyBaptismFilters(){
+      const districtSelect=document.getElementById("baptismDistrictFilter"),groupSelect=document.getElementById("baptismGroupFilter");
+      const enabled=isBaptismAdmin&&!viewerMode&&!!privateRecord&&!privateEdit;
+      const district=enabled?districtSelect.value:"",group=enabled?groupSelect.value:"";
+      let count=0;
+      for(const section of document.querySelectorAll("#baptism-list .bap-group")){
+        let visible=0;
+        for(const row of section.querySelectorAll(".bap-row[data-bap-index]")){
+          const item=baptismFilterRows[Number(row.dataset.bapIndex)];
+          row.hidden=!!((district||group)&&(!item||(district&&baptismFilterValue(item.district)!==district)||(group&&baptismFilterValue(item.group)!==group)));
+          if(!row.hidden&&row.style.display!=="none")visible++;
+        }
+        section.hidden=visible===0;
+        if(!section.classList.contains("bap-rep-card"))count+=visible;
+      }
+      document.getElementById("baptismFilterReset").disabled=!district&&!group;
+      document.getElementById("baptismFilterStatus").textContent=enabled?`顯示 ${count} / ${baptismFilterRows.length} 人`:"";
     }
 
     // One local A4 rendering for both native printing and the PWA PDF fallback.
@@ -2919,6 +2995,7 @@
         const text = raw.toLowerCase();
         card.style.display = text.includes(q) ? "" : "none";
       });
+      applyBaptismFilters();
     }
 
     function openWorkerModal(worker, type, showMap = true) {
@@ -3041,6 +3118,7 @@
     function clearPrivate(){
       closeBaptismPrint();
       isBaptismAdmin=false;representativesReady=false;baptismReps=[];privateEntries=[];baptismGroups=[];privateRecord=null;privateEdit=null;
+      refreshBaptismFilters();document.getElementById("baptismFilterStatus").textContent="";
       updatePrivateControls();privateStatus("","notes");privateStatus("","names");document.getElementById("notesCommand").value="";document.getElementById("namesCommand").value="";
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
       document.getElementById("baptism-list").replaceChildren();document.getElementById("privateNotes").replaceChildren();
@@ -3054,6 +3132,7 @@
       const safe=BaptismData.validate(data);privateEntries=safe.names;privateRecord=data;
       Object.keys(baptismDistricts).forEach(k=>delete baptismDistricts[k]);
       baptismGroups=parseBaptismNames(safe.names);
+      refreshBaptismFilters();
       document.getElementById("baptismSequenceCount").textContent="施洗順序 共 "+safe.names.length+" 人";
       document.getElementById("baptismProgramHost").textContent="司會："+safe.program[1];
       renderNotes();
