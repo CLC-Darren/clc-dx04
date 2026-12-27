@@ -3,6 +3,27 @@
   const root=document.getElementById("app"), api=BaptismData.connect();
   let ui, epoch=0, sessionRole={};
   const create=(tag,cls,txt)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt)el.textContent=txt;return el;};
+  // Narrow correction import: preserve all existing event fields and arrival records.
+  async function saveWorkerNamePatch(doc){
+    const fields=["reception","communion"];
+    const {event,field,index,from,to}=doc;
+    if(doc.type!=="baptism-worker-name-patch.v1"||event!==BaptismData.date||!fields.includes(field)||
+      !Number.isInteger(index)||index<0||index>=(field==="reception"?12:8)||
+      [from,to].some(v=>typeof v!=="string"||!v.trim()||v!==v.trim()||v.length>100||/[<>&"\\\/]/.test(v))||from===to||
+      Object.keys(doc).some(k=>!["type","event","field","index","from","to"].includes(k)))throw Error("姓名修正 JSON 格式有誤");
+    await api.db.runTransaction(async tx=>{
+      const [priv,pub,arrival]=await Promise.all([tx.get(api.event),tx.get(api.publicEvent),tx.get(api.arrivals.doc(from))]);
+      if(!priv.exists||!pub.exists)throw Error("場次尚未初始化");
+      const p=priv.data()[field],u=pub.data()[field];
+      if(!Array.isArray(p)||!Array.isArray(u)||p.length!==u.length||p.some((v,i)=>v!==u[i]))throw Error("公開與私有服事資料不一致，請先確認");
+      if(p[index]===to)return; // Re-uploading the same correction is safe.
+      if(p[index]!==from)throw Error("原姓名不符，資料可能已變更");
+      if(arrival.exists)throw Error("原姓名已有點名紀錄，請先由管理員確認點名遷移，避免遺失");
+      const next=[...p];next[index]=to;
+      tx.update(api.event,{[field]:next});
+      tx.update(api.publicEvent,{[field]:next});
+    });
+  }
   const categories=[{id:"event",title:"場次資料",icon:"📋",desc:"2026-12-27 受洗禮拜",type:"custom",
     load:async()=>{
       const snap=await api.event.get({source:"server"});
@@ -13,7 +34,7 @@
       const {data,migrated}=loaded, currentEpoch=epoch;
       const card=create("div","lfa-card"), box=create("div","migration-content");
       const heading=create("p","lfa-label",migrated?"場次 JSON 匯入":"首次移轉：匯入場次資料");
-      const info=create("p","lfa-hint","選擇既有 Firestore JSON 更新場次。受洗名單與施洗須知可在正式頁面直接編輯；本處只保留 JSON 匯入，既有施洗須知不會被覆寫。");
+      const info=create("p","lfa-hint","可匯入完整場次 JSON 或單筆服事姓名修正 JSON。單筆修正只更新指定同工，不覆蓋受洗名單、須知或其他服事資料。");
       const input=create("input");input.type="file";input.accept=".json,application/json";
       const button=create("button","lfa-btn lfa-btn-primary",migrated?"匯入場次 JSON":"初始化公開資料並儲存");button.type="button";button.disabled=true;
       input.onchange=()=>{button.disabled=!input.files[0];};
@@ -23,9 +44,14 @@
         try{
           if(currentEpoch!==epoch||!sessionRole.admin)throw Error("登入已變更");
           if(file&&file.size>256000)throw Error("檔案須小於 256 KB");
-          const values=BaptismData.parseImport(JSON.parse(await file.text()));
-          const entries=Array.isArray(data?.notes)?data.notes:[];
-          await BaptismData.saveEvent(api,values,entries,data);
+          const doc=JSON.parse(await file.text());
+          if(currentEpoch!==epoch||!sessionRole.admin)throw Error("登入已變更");
+          if(doc?.type==="baptism-worker-name-patch.v1")await saveWorkerNamePatch(doc);
+          else {
+            const values=BaptismData.parseImport(doc);
+            const entries=Array.isArray(data?.notes)?data.notes:[];
+            await BaptismData.saveEvent(api,values,entries,data);
+          }
           status.textContent="已儲存；公開資料與私有資料同步完成。";ui.toast("已儲存");button.textContent="已儲存，請重新整理後再編輯";
         }catch(e){status.textContent=e.message;ui.toast("未儲存",true);button.disabled=false;}
       };
