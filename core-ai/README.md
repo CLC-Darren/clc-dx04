@@ -1,5 +1,5 @@
 # core-ai｜本 repo 連到 Second Brain（Core AI）的部分
-代碼：**DX**｜規格：[core-AI/RECALL-SYSTEM.md](https://github.com/DX04L/core-AI/blob/main/RECALL-SYSTEM.md)（私人 repo）
+代碼：**DX**｜規格：[core-AI/development/CORE.STD.DECISION-RECALL.000019.md](https://github.com/DX04L/core-AI/blob/main/development/CORE.STD.DECISION-RECALL.000019.md)（私人 repo）
 這個資料夾放「改過又被改回來、或同一種錯一再重犯」的大事，以及 Darren 親自交代的特別提醒。一筆一個檔，在 `records/`。
 **提醒上限（暫定）：特別提醒（reminder）最多 5 筆、觸發表 active 最多 12 筆。** 超過時開工前先告訴 Darren「提醒有點多」，由他決定哪些退場（標 retired／superseded，不刪檔）。
 
