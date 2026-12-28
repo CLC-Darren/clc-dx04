@@ -78,7 +78,8 @@
     header.append(title);
     menu.append(header);
     const rows = [...actions];
-    const href = windowTargets.get(icon.closest('a'));
+    const target = windowTargets.get(icon.closest('a'));
+    const href = target && (window.CLCShareURL ? window.CLCShareURL.resolve(target) : target);
     if (href) rows.unshift({ label: '在新視窗開啟', run: () => {
       window.open(href, '_blank', 'popup,noopener,noreferrer');
     } });
@@ -434,11 +435,13 @@
     link.addEventListener('click',link.clcEmbedListener);
   }
 
-  function mount(link, rows, appName, allowNewWindow = false) {
-    // Capture the resolved primary link before a multi-entry tile becomes a chooser.
-    if (allowNewWindow && link.getAttribute('href')?.trim() && link.getAttribute('href') !== '#' &&
-        /^https?:$/.test(link.protocol) && !link.username && !link.password) {
-      windowTargets.set(link, link.href);
+  function mount(link, rows, appName, standaloneHref) {
+    if (standaloneHref && standaloneHref !== '#') {
+      // The tile href may point to a launcher shell. Keep the App's own URL for the popup.
+      try {
+        const url = new URL(standaloneHref, location.href);
+        if (/^https?:$/.test(url.protocol) && !url.username && !url.password) windowTargets.set(link, url.href);
+      } catch (_) {}
     }
     if (rows.length < 2) return link;
     const button = link;
