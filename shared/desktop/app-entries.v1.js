@@ -224,12 +224,14 @@
     const base = mounted || dx ? location.origin + (CP.mount || '') + '/hymn' : 'https://hymn-system.pages.dev';
     return base + path + url.search + url.hash;
   }
+  const SMALL_GROUP_ORIGIN = 'https://clc-smallgroup-dx.pages.dev';
   function resolveLink(entry, href, fallback, inside) {
     const url = webURL(href);
     if (!url) return fallback;
     const hymn = hymnDestination(url);
     if (hymn) return { href:hymn,newTab:false,embed:true };
     if (entry.openMode === 'external') return { href:url.href,newTab:true };
+    if (url.origin === SMALL_GROUP_ORIGIN && dxRouteHost()) return { href:url.href,newTab:false,embed:true };
     if (entry.openMode !== 'inside') return fallback;
     if (inside) return inside(url.href);
     // 同網域但屬於別站、沒有本站 Header 的頁面（例如 DX 網域下的 /lf/QT/、/lf/sg-discussion/）也開在 Header 底下。
@@ -320,7 +322,7 @@
     let closeButton;
     // 同網域的 LF 頁面（QT、小組教材）不放「在瀏覽器另開／關閉」那一條：它們有自己的上方列，用返回鍵關（2026-11-30 Henry 回報多一條）
     // 自家站台（Hymn System 等）：和同網域一樣不放那一條，登入與 Header 照常（2026-12-07 Henry：不要再出現「在瀏覽器另開」）
-    const FIRST_PARTY = ['https://hymn-system.pages.dev', 'https://clc-ya-portal.pages.dev', 'https://clc-sr-portal.pages.dev', 'https://linfamily.pages.dev', 'https://clc-dx04.pages.dev'];
+    const FIRST_PARTY = ['https://hymn-system.pages.dev', 'https://clc-ya-portal.pages.dev', 'https://clc-sr-portal.pages.dev', 'https://linfamily.pages.dev', 'https://clc-dx04.pages.dev', SMALL_GROUP_ORIGIN];
     const destOrigin = new URL(destination.href).origin;
     const sameSite = destOrigin === location.origin || FIRST_PARTY.includes(destOrigin);
     if (!useHeaderMenu && !sameSite) {
