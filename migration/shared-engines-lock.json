@@ -42,8 +42,8 @@
     },
     {
       "path": "shared/desktop/app-entries.v1.js",
-      "version": "16-direct-window",
-      "sha": "306e66ff578cf018fb057e3030f394a90c4fdfbb"
+      "version": "17-small-group-in-dx",
+      "sha": "5c5219b4209e6d3bc92585245854ab705998f017"
     },
     {
       "path": "shared/page-menu/page-menu.v1.css",
