@@ -6,6 +6,7 @@
   ];
   const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   let active, management;
+  const windowTargets = new WeakMap();
   function pulse(icon, repeat = false) {
     if (!icon || reducedMotion()) return;
     return icon.animate([
@@ -77,6 +78,10 @@
     header.append(title);
     menu.append(header);
     const rows = [...actions];
+    const href = windowTargets.get(icon.closest('a'));
+    if (href) rows.unshift({ label: '在新視窗開啟', run: () => {
+      window.open(href, '_blank', 'popup,noopener,noreferrer');
+    } });
     if (remove) rows.push({ label: '刪除', danger: true, run: () => {
       const dialog = document.createElement('dialog');
       dialog.className = 'dk-confirm';
@@ -429,7 +434,12 @@
     link.addEventListener('click',link.clcEmbedListener);
   }
 
-  function mount(link, rows, appName) {
+  function mount(link, rows, appName, allowNewWindow = false) {
+    // Capture the resolved primary link before a multi-entry tile becomes a chooser.
+    if (allowNewWindow && link.getAttribute('href')?.trim() && link.getAttribute('href') !== '#' &&
+        /^https?:$/.test(link.protocol) && !link.username && !link.password) {
+      windowTargets.set(link, link.href);
+    }
     if (rows.length < 2) return link;
     const button = link;
     if (button.clcEmbedListener) {
