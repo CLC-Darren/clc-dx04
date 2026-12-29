@@ -394,3 +394,16 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 #recordDeleteStatus:empty{display:none}
 #recordDeleteStatus{font-size:14px;color:#9e4836}
 @media(max-width:640px){.reminders-form{padding:15px}.reminders-actions span{font-size:12px}.mobile-nav a{font-size:12px;white-space:nowrap}}
+
+/* Latest activity is a native disclosure, closed by default. */
+#activity:has(.activity-disclosure:not([open])){padding-block:24px}
+.activity-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;list-style:none}
+.activity-toggle::-webkit-details-marker{display:none}
+.activity-toggle::marker{content:''}
+.activity-toggle h2{font-weight:750;font-size:clamp(27px,3.4vw,41px);line-height:1.45;letter-spacing:-.03em;margin:0}
+.activity-toggle h2 .kicker{display:block;margin-bottom:10px;letter-spacing:.12em;line-height:1.6}
+.activity-toggle::after{content:'';width:11px;height:11px;border-right:2px solid var(--forest);border-bottom:2px solid var(--forest);transform:rotate(45deg);flex:none;margin-right:6px}
+.activity-disclosure[open]>.activity-toggle::after{transform:rotate(225deg)}
+.activity-toggle:focus-visible{outline:3px solid var(--gold);outline-offset:5px}
+.activity-help{font-size:14px;color:var(--muted);margin:12px 0 25px}
+@media(max-width:640px){.activity-toggle h2{font-size:28px}}

@@ -10,7 +10,7 @@
   <link rel="icon" href="assets/favicon-32.png?v=20261111" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261229-reminders">
+  <link rel="stylesheet" href="styles.css?v=20261229-activity-collapse">
 </head>
 <body>
   <a class="skip-link" href="#overview">跳至主要內容</a>
@@ -158,8 +158,11 @@
       </section>
     </section>
     <section id="activity" class="container section-pad" data-admin-activity hidden>
-      <div class="section-heading"><div><span class="kicker">LATEST UPDATES</span><h2>最新填報與提交紀錄</h2></div><p>管理者可刪除錯誤資料。</p></div>
-      <div class="activity-grid"><div><h3 class="small-title">各工作項目最新填報</h3><div id="pendingList" class="activity-list"></div></div><div><h3 class="small-title">最近提交紀錄</h3><div id="logList" class="activity-list"></div></div></div>
+      <details class="activity-disclosure">
+        <summary class="activity-toggle"><h2><span class="kicker">LATEST UPDATES</span>最新填報與提交紀錄</h2></summary>
+        <p class="activity-help">管理者可刪除錯誤資料。</p>
+        <div class="activity-grid"><div><h3 class="small-title">各工作項目最新填報</h3><div id="pendingList" class="activity-list"></div></div><div><h3 class="small-title">最近提交紀錄</h3><div id="logList" class="activity-list"></div></div></div>
+      </details>
     </section>
     <section id="reminders" class="container section-pad" data-admin-activity hidden aria-labelledby="remindersTitle">
       <div class="section-heading"><h2 id="remindersTitle">提醒備註</h2></div>
