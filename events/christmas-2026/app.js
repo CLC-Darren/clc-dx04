@@ -2,6 +2,7 @@
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
 import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229-branch';
+import {accessState,canViewEvent,canSubmitEvent,onAccessChange,startEventAccess,setEventAccess} from './event-access.js?v=20261229';
 import {countReportBranches,countServicesByBranch,missingCountServices,schedule} from './count-services.js';
 const configured=!Object.values(firebaseConfig).some(v=>!v||String(v).includes('PASTE_'));
 const [appSDK,authSDK,dbSDK]=configured?await Promise.all([
@@ -51,8 +52,8 @@ function card(item){let content='';if(item.type==='session')content=`<p>主責�
   else content=`<p>禮物：${esc(item.giftStatus||'待確認')} · 點心／飲料：${esc(item.refreshmentStatus||'待確認')}</p><p class="smallmeta">${esc(item.description)}</p>`;
   if(item.notes)content+=`<p class="smallmeta">備註：${esc(item.notes)}</p>`;
   const when=item.lastUpdateId?prettyTime(state.updates.get(item.lastUpdateId)?.submittedAt):'';
-  const centralLocked=item.type==='central'&&!admin();
-  return `<article class="item-card"><div class="item-top"><span class="kicker">${item.type==='session'?'SESSION':'SUPPORT'}</span><span class="status ${item.hasContent?'confirmed':'draft'}">${item.hasContent?'已公開':'待補資料'}</span></div><h4>${esc(item.title)}</h4>${content}<div class="item-bottom"><small class="smallmeta">${centralLocked?'僅管理者可更新':when?'最近更新 '+esc(when):'開放免登入填寫'}</small>${centralLocked?'':`<button class="card-button" type="button" data-edit="${esc(item.id)}">填寫／更新</button>`}</div>${admin()&&(item.lastUpdateId||state.sections.has(item.id))?`<div class="admin-actions"><button type="button" class="admin-remove" data-remove-section="${esc(item.id)}">管理者刪除${item.lastUpdateId?'最新填報':'舊資料'}</button></div>`:''}</article>`;
+  const centralLocked=(item.type==='central'&&!admin())||!canSubmitEvent(admin());
+  return `<article class="item-card"><div class="item-top"><span class="kicker">${item.type==='session'?'SESSION':'SUPPORT'}</span><span class="status ${item.hasContent?'confirmed':'draft'}">${item.hasContent?'已公開':'待補資料'}</span></div><h4>${esc(item.title)}</h4>${content}<div class="item-bottom"><small class="smallmeta">${centralLocked?(!canSubmitEvent(admin())?'填報已關閉':'僅管理者可更新'):when?'最近更新 '+esc(when):'開放免登入填寫'}</small>${centralLocked?'':`<button class="card-button" type="button" data-edit="${esc(item.id)}">填寫／更新</button>`}</div>${admin()&&(item.lastUpdateId||state.sections.has(item.id))?`<div class="admin-actions"><button type="button" class="admin-remove" data-remove-section="${esc(item.id)}">管理者刪除${item.lastUpdateId?'最新填報':'舊資料'}</button></div>`:''}</article>`;
 }
 function renderSections(){for(const id of ['centralCards','honghuiCards'])$(id).innerHTML='';for(const s of seed){const item=getSection(s.id);$(s.type==='central'?'centralCards':'honghuiCards').insertAdjacentHTML('beforeend',card(item))}document.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openEditor(b.dataset.edit)));document.querySelectorAll('[data-remove-section]').forEach(b=>b.addEventListener('click',()=>removeSection(b.dataset.removeSection)));renderRecent()}
 function renderCountReminders(){
@@ -102,22 +103,24 @@ function renderAccountButton(){
   button.textContent=!configured?'待設定 Firebase':authenticatedAdmin?'管理者登出':'管理者登入';
   previewButton.hidden=!authenticatedAdmin;
   previewButton.disabled=state.authBusy;
+  const exportButton=$('exportAllButton');
+  exportButton.hidden=!admin();exportButton.disabled=!!state.exportBusy||state.authBusy;
   previewButton.textContent=preview?'返回管理員模式':'檢視模式（訪客）';
   previewButton.setAttribute('aria-pressed',String(preview));
   summary.setAttribute('aria-label',preview?'帳號選單（訪客檢視中）':'帳號選單');
   summary.title=preview?'訪客檢視中 · 開啟選單返回管理員':'帳號選單';
   $('accountMenu').classList.toggle('visitor-preview',preview);
 }
-function renderLogin(){renderAccountButton();$('countSubmit').disabled=!configured;$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('所有填報免登入，送出後立即公開；只有兩位管理者可修改中央提供或刪除資料。');renderSections();renderCounts();renderCentralAssets()}
+function renderLogin(){renderAccountButton();renderAccessUI();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('所有填報免登入，送出後立即公開；只有兩位管理者可修改中央提供或刪除資料。');renderSections();renderCounts();renderCentralAssets()}
 function formField([name,label,type,options],value){const v=esc(value??'');if(type==='select')return `<label>${esc(label)}<select name="${name}">${options.map(s=>`<option ${s===String(value)?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;if(type==='textarea')return `<label class="full">${esc(label)}<textarea name="${name}" maxlength="1200">${v}</textarea></label>`;return `<label>${esc(label)}<input name="${name}" type="${type}" ${type==='number'?'min="0" max="5000" step="1"':'maxlength="250"'} value="${v}"></label>`}
 function readEditor(){const s=baseFor(state.current);if(!s)return null;const form=new FormData($('editForm'));const obj={};for(const [name] of fields[s.type])obj[name]=String(form.get(name)||'').trim();return obj}
 function saveLocal(){if(!state.current)return;try{localStorage.setItem(localPrefix+state.current,JSON.stringify({fields:readEditor(),reporter:$('editReporter').value.trim()}))}catch{}}
-function openEditor(id){if(id==='central'&&!admin())return toast('中央提供只允許管理者登入後更新。');const item=getSection(id);if(!item)return;state.current=id;$('editTitle').textContent=item.title;$('editKicker').textContent=item.type==='session'?'HONGHUI SESSION':'PROJECT UPDATE';let cached=null;try{cached=JSON.parse(localStorage.getItem(localPrefix+id)||'null')}catch{}
+function openEditor(id){if(!canSubmitEvent(admin()))return toast('填報已關閉');if(id==='central'&&!admin())return toast('中央提供只允許管理者登入後更新。');const item=getSection(id);if(!item)return;state.current=id;$('editTitle').textContent=item.title;$('editKicker').textContent=item.type==='session'?'HONGHUI SESSION':'PROJECT UPDATE';let cached=null;try{cached=JSON.parse(localStorage.getItem(localPrefix+id)||'null')}catch{}
   const actual={...item,...(cached?.fields||{})};$('editFields').innerHTML=`<div class="read-only" style="grid-column:1/-1">${esc(item.description)}<br>負責／窗口：${esc(item.owner)}</div>`+fields[item.type].map(f=>formField(f,actual[f[0]])).join('');$('editReporter').value=cached?.reporter||'';
   $('editFields').querySelectorAll('input,textarea,select').forEach(el=>{el.disabled=false;el.addEventListener('input',saveLocal);el.addEventListener('change',saveLocal)});$('editReporter').oninput=saveLocal;$('submitReview').disabled=!configured;$('saveInfo').textContent='免登入填寫。尚未送出的內容會保存在此瀏覽器；按「送出並公開」後立即顯示。';$('editDialog').showModal()}
-async function submitSection(){if(!state.db||!state.current||state.sending)return;if(state.current==='central'&&!admin())return toast('中央提供必須由管理者登入後提交。');const id=state.current,entry=readEditor(),reporter=$('editReporter').value.trim();if(reporter.length>50){toast('填報人最多 50 字');return}state.sending=true;$('submitReview').disabled=true;
+async function submitSection(){if(!canSubmitEvent(admin()))return toast('填報已關閉');if(!state.db||!state.current||state.sending)return;if(state.current==='central'&&!admin())return toast('中央提供必須由管理者登入後提交。');const id=state.current,entry=readEditor(),reporter=$('editReporter').value.trim();if(reporter.length>50){toast('填報人最多 50 字');return}state.sending=true;$('submitReview').disabled=true;
   try{const ref=await addDoc(collectionRef('publicUpdates'),{sectionId:id,fields:entry,reporter,submittedAt:serverTimestamp()});localStorage.removeItem(localPrefix+id);$('editDialog').close();toast('已送出！資訊已公開。');try{const result=await getDocFromServer(ref);if(result.exists()){state.updates.set(ref.id,result.data());renderSections()}}catch(e){console.warn('published but readback failed',e);toast('已儲存 Firebase，但讀取同步稍慢，請稍後重新整理；不要重複送出。')}}catch(e){toast('送出失敗：'+safeMsg(e))}finally{state.sending=false;$('submitReview').disabled=false}}
-async function submitCount(e){e.preventDefault();if(!state.db)return toast('Firebase 尚未設定');const f=new FormData(e.currentTarget),date=String(f.get('date')||''),branch=String(f.get('branch')||''),service=String(f.get('service')||''),reporter=String(f.get('reporter')||'').trim(),note=String(f.get('note')||'').trim(),count=Number(f.get('count'));
+async function submitCount(e){e.preventDefault();if(!canSubmitEvent(admin()))return toast('填報已關閉');if(!state.db)return toast('Firebase 尚未設定');const f=new FormData(e.currentTarget),date=String(f.get('date')||''),branch=String(f.get('branch')||''),service=String(f.get('service')||''),reporter=String(f.get('reporter')||'').trim(),note=String(f.get('note')||'').trim(),count=Number(f.get('count'));
   if(!schedule.some(d=>d[0]===date)||!branch||!service||!reporter||reporter.length>50||!Number.isInteger(count)||count<0||count>5000)return toast('請填寫完整且有效的人數資料');
   if(['2026-12-19','2026-12-20'].includes(date)!==(branch==='宏匯聖誕'))return toast('宏匯聖誕僅適用 12/19–12/20，其他日期請選分堂');
   const allowedServices=branch==='宏匯聖誕'?(countHonghuiServices[date]||[]):(countServicesByBranch[branch]||[]);
@@ -442,34 +445,40 @@ checklist.addEventListener('click',async event=>{
 const remindersEditor=$('remindersEditor'),remindersSave=$('remindersSave'),remindersStatus=$('remindersStatus'),remindersRetry=$('remindersRetry');
 let stopReminders=null,remindersSession=0,remindersReady=false,remindersBusy=false,remindersBaseline='';
 const remindersRef=()=>docRef('adminNotes','reminders');
-function renderRemindersControls(){remindersEditor.disabled=!admin()||!remindersReady||remindersBusy;remindersSave.disabled=remindersEditor.disabled||remindersEditor.value===remindersBaseline}
+function renderRemindersControls(){
+  $('remindersForm').hidden=!admin();
+  $('remindersReadOnly').hidden=admin();
+  remindersEditor.disabled=!admin()||!remindersReady||remindersBusy;
+  remindersSave.disabled=remindersEditor.disabled||remindersEditor.value===remindersBaseline;
+}
 async function loadReminders(){
   const session=++remindersSession;
   stopReminders?.();stopReminders=null;
-  remindersReady=false;remindersBusy=false;remindersBaseline='';remindersEditor.value='';
+  remindersReady=false;remindersBusy=false;remindersBaseline='';remindersEditor.value='';$('remindersReadOnly').textContent='讀取中…';
   remindersRetry.hidden=true;
   renderRemindersControls();
-  if(!admin()||!state.db){remindersStatus.textContent='';return}
+  if(!canViewEvent(admin())||!state.db){remindersStatus.textContent='';$('remindersReadOnly').textContent='';return}
   remindersStatus.textContent='讀取中…';
   function acceptSnapshot(snap){
-    if(session!==remindersSession||!admin())return;
+    if(session!==remindersSession||!canViewEvent(admin()))return;
     const next=snap.data()?.text??'';
+    $('remindersReadOnly').textContent=next||'目前沒有提醒備註。';
     if(!remindersReady||remindersEditor.value===remindersBaseline){remindersBaseline=next;remindersEditor.value=next;remindersStatus.textContent='已同步'}
     else if(next!==remindersBaseline&&!remindersBusy){remindersStatus.textContent='其他管理員已更新，為避免覆寫，請先保留編輯內容再重新整理。'}
     remindersReady=true;renderRemindersControls();
   }
   try{
     const snap=await getDocFromServer(remindersRef());
-    if(session!==remindersSession||!admin())return;
+    if(session!==remindersSession||!canViewEvent(admin()))return;
     acceptSnapshot(snap);
     stopReminders=onSnapshot(remindersRef(),acceptSnapshot,error=>{
-      if(session!==remindersSession||!admin())return;
+      if(session!==remindersSession||!canViewEvent(admin()))return;
       remindersStatus.textContent='即時同步中斷，儲存時將重新檢查資料。';
       console.warn('Reminder listener',error.code);
     });
   }catch(error){
-    if(session!==remindersSession||!admin())return;
-    remindersReady=false;renderRemindersControls();remindersRetry.hidden=false;
+    if(session!==remindersSession||!canViewEvent(admin()))return;
+    remindersReady=false;renderRemindersControls();remindersRetry.hidden=!admin();$('remindersReadOnly').textContent='暫時無法讀取提醒備註。';
     remindersStatus.textContent=error.code==='permission-denied'
       ?'讀取權限不足（permission-denied）：請發布 DX04 最新 Firestore Rules，再按重新讀取。'
       :'讀取失敗：'+safeMsg(error);
@@ -499,7 +508,52 @@ $('remindersForm').addEventListener('submit',async event=>{
   }finally{if(session===remindersSession){remindersBusy=false;renderRemindersControls();if(admin())remindersEditor.focus()}}
 });
 
+const siteSwitch=$('siteOpenSwitch'),fillSwitch=$('submissionsOpenSwitch'),eventAccessStatus=$('eventAccessStatus');
+let accessSaving=false;
+function renderAccessUI(){
+  const current=accessState(),isAdmin=admin(),visible=canViewEvent(isAdmin),fillable=canSubmitEvent(isAdmin);
+  document.documentElement.toggleAttribute('data-event-pending',!current.ready&&!isAdmin);
+  document.documentElement.toggleAttribute('data-event-closed',current.ready&&!visible);
+  document.documentElement.toggleAttribute('data-fill-closed',!fillable);
+  $('closedMessage').hidden=!(current.ready&&!visible);
+  $('openCountFromHero').disabled=!fillable;
+  $('openCountFromHero').textContent=fillable?'＋ 回報新人人數 ↗':'填報已關閉';
+  $('publicFillNotice').hidden=fillable||!visible;
+  $('eventAccessSettings').hidden=!isAdmin;
+  siteSwitch.checked=current.siteOpen;fillSwitch.checked=current.submissionsOpen;
+  siteSwitch.disabled=fillSwitch.disabled=!isAdmin||!current.available||accessSaving;
+  eventAccessStatus.textContent=accessSaving?'儲存中…':current.error?'請發布新版 Firestore Rules 後重新整理。':'';
+  if(!visible){for(const dialog of document.querySelectorAll('dialog[open]'))dialog.close()}
+  else if(!fillable){for(const id of ['countDialog','editDialog']){const dialog=$(id);if(dialog.open)dialog.close()}}
+}
+async function changeAccess(field,value){
+  if(!admin()||accessSaving)return;
+  const current=accessState(),next={siteOpen:current.siteOpen,submissionsOpen:current.submissionsOpen,[field]:value};
+  accessSaving=true;renderAccessUI();
+  try{await setEventAccess(state.db,dbSDK,next);toast('站台設定已更新。')}
+  catch(error){toast('設定失敗：'+safeMsg(error))}
+  finally{accessSaving=false;renderAccessUI()}
+}
+siteSwitch.addEventListener('change',()=>changeAccess('siteOpen',siteSwitch.checked));
+fillSwitch.addEventListener('change',()=>changeAccess('submissionsOpen',fillSwitch.checked));
+onAccessChange((current,previous)=>{
+  if(!admin()&&previous.ready&&!previous.siteOpen&&current.siteOpen){location.reload();return}
+  renderLogin();
+  if(current.siteOpen!==previous.siteOpen||current.ready!==previous.ready)loadReminders();
+});
+
 const accountMenu=$('accountMenu');
+$('exportAllButton').addEventListener('click',async()=>{
+  if(!admin()||!state.db||state.exportBusy)return;
+  state.exportBusy=true;renderAccountButton();accountMenu.open=false;
+  toast('正在準備完整匯出…');
+  try{
+    const {exportChristmasZip}=await import('./christmas-export.js?v=20261229');
+    await exportChristmasZip({db:state.db,sdk:dbSDK,isAuthorized:admin,seed,voucherNoteDefault,onProgress:toast});
+    toast('完整資料 ZIP 已準備下載。');
+  }catch(error){console.error('Christmas export',error);toast('匯出失敗：'+safeMsg(error))}
+  finally{state.exportBusy=false;renderAccountButton()}
+});
 $('visitorPreviewButton').addEventListener('click',()=>{
   if(!isAdminUser(state.user)||state.authBusy)return;
   const preview=!isVisitorPreview();
@@ -566,7 +620,7 @@ voucherNoteForm.addEventListener('submit',async event=>{
 });
 
 setupForm();renderLogin();
-if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);state.auth=getAuth(app);renderLogin();
+if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);state.auth=getAuth(app);startEventAccess(state.db,dbSDK);renderLogin();
   // 所在站台（DX／LF 入口）有登入就自動取回登入，不用再按；站台登出時一起清掉（2026-12-02）
   import('/shared/auth/app-auth.v1.js?v=1').then(m=>m.adoptSiteLogin(appSDK,authSDK,state.auth)).catch(()=>{});
   const authStatus=$('accountAuthStatus');

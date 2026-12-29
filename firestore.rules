@@ -116,6 +116,29 @@ service cloud.firestore {
       allow read, write: if isAdmin() && request.time < timestamp.date(2026, 12, 4);
     }
 
+    // Public availability defaults to open until a manager saves settings.
+    function christmasAccessPath() {
+      return /databases/$(database)/documents/christmas2026/main/eventSettings/access;
+    }
+    function christmasSiteOpen() {
+      return !exists(christmasAccessPath()) || get(christmasAccessPath()).data.get('siteOpen', true) == true;
+    }
+    function christmasCanRead() {
+      return christmasSiteOpen() || isAdmin();
+    }
+    function christmasCanSubmit() {
+      return isAdmin() || (christmasSiteOpen() &&
+        (!exists(christmasAccessPath()) || get(christmasAccessPath()).data.get('submissionsOpen', true) == true));
+    }
+    match /christmas2026/main/eventSettings/{settingId} {
+      allow get: if settingId == 'access';
+      allow create, update: if isAdmin() && settingId == 'access'
+        && request.resource.data.keys().hasOnly(['siteOpen','submissionsOpen','updatedAt'])
+        && request.resource.data.siteOpen is bool
+        && request.resource.data.submissionsOpen is bool
+        && request.resource.data.updatedAt == request.time;
+    }
+
     function shortString(value, maxLength) {
       return value is string && value.size() <= maxLength;
     }
@@ -147,20 +170,20 @@ service cloud.firestore {
 
     // Existing project sections are readable, but new submissions are append-only.
     match /christmas2026/main/sections/{sectionId} {
-      allow get, list: if true;
+      allow get, list: if christmasCanRead();
       allow create, update: if false;
       allow delete: if isAdmin();
     }
 
     match /christmas2026/main/publicUpdates/{updateId} {
-      allow get, list: if true;
-      allow create: if validWorkUpdate() && (request.resource.data.sectionId != 'central' || isAdmin());
+      allow get, list: if christmasCanRead();
+      allow create: if christmasCanSubmit() && validWorkUpdate() && (request.resource.data.sectionId != 'central' || isAdmin());
       allow update: if false;
       allow delete: if isAdmin();
     }
 
     match /christmas2026/main/counts/{countId} {
-      allow get, list: if true;
+      allow get, list: if christmasCanRead();
       function validCount() {
         return request.resource.data.keys().hasAll([
           'date', 'branch', 'service', 'reporter', 'note', 'count', 'createdAt'
@@ -182,7 +205,7 @@ service cloud.firestore {
         && request.resource.data.count <= 5000
         && request.resource.data.createdAt is timestamp;
       }
-      allow create: if validCount() && request.resource.data.createdAt == request.time;
+      allow create: if christmasCanSubmit() && validCount() && request.resource.data.createdAt == request.time;
       allow update: if isAdmin() && validCount()
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin();
@@ -196,7 +219,7 @@ service cloud.firestore {
     }
 
     match /christmas2026/main/publicMeals/{mealId} {
-      allow get, list: if true;
+      allow get, list: if christmasCanRead();
       // 舊 collection 僅保留公開讀取和管理員刪除，避免再新增重複的場次。
       allow create: if false;
       allow update: if false;
@@ -223,8 +246,8 @@ service cloud.firestore {
     }
 
     match /christmas2026/main/publicMeals/{mealId}/photos/{photoId} {
-      allow get, list: if true;
-      allow create: if validNewMealPhoto(mealId);
+      allow get, list: if christmasCanRead();
+      allow create: if christmasCanSubmit() && validNewMealPhoto(mealId);
       allow update: if false;
       allow delete: if isAdmin();
     }
@@ -232,7 +255,7 @@ service cloud.firestore {
     // Only verified superusers may upload/replace/delete the two central-supplies images.
     // Anyone can view these two images without signing in.
     match /christmas2026/main/centralAssets/{assetId} {
-      allow get, list: if true;
+      allow get, list: if christmasCanRead();
       allow create, update: if isAdmin()
         && (assetId == 'sticker' || assetId == 'voucher')
         && request.resource.data.keys().hasAll(['imageData', 'updatedAt', 'updatedBy'])
@@ -249,7 +272,7 @@ service cloud.firestore {
     // Album photos: each image has a separate document, so albums can grow without
     // hitting Firestore's 1 MiB per-document limit. Public read, admins write only.
     match /christmas2026/main/centralAssets/{assetId}/photos/{photoId} {
-      allow get, list: if true;
+      allow get, list: if christmasCanRead();
       allow create: if isAdmin()
         && (assetId == 'sticker' || assetId == 'voucher')
         && request.resource.data.keys().hasAll(['imageData', 'createdAt', 'createdBy'])
@@ -309,19 +332,19 @@ service cloud.firestore {
       return exists(settings) && get(settings).data.autoApprove == true;
     }
     match /christmas2026/main/mealSettings/review {
-      allow get: if true;
+      allow get: if christmasCanRead();
       allow create, update: if isAdmin() && validMealReviewSettings();
     }
     match /christmas2026/main/mealSlots/{slotId} {
-      allow get,list: if true;
-      allow create: if validMealSlotId(slotId) && validMealSlot(slotId) && (
+      allow get, list: if christmasCanRead();
+      allow create: if christmasCanSubmit() && validMealSlotId(slotId) && validMealSlot(slotId) && (
         isAdmin() || (
           request.resource.data.createdAt == request.time
           && request.resource.data.updatedAt == request.time
           && !request.resource.data.keys().hasAny(['lastApprovedBy'])
         )
       );
-      allow update: if validMealSlot(slotId) && (
+      allow update: if christmasCanSubmit() && validMealSlot(slotId) && (
         isAdmin() || (
           validMealSlotId(slotId)
           && request.resource.data.createdAt == resource.data.createdAt
@@ -343,7 +366,7 @@ service cloud.firestore {
     }
     // Shared Christmas admin reminders: private text, separate from public updates.
     match /christmas2026/main/adminNotes/{noteId} {
-      allow read: if isAdmin() && noteId == 'reminders';
+      allow read: if christmasCanRead() && noteId == 'reminders';
       allow create, update: if isAdmin() && noteId == 'reminders'
         && request.resource.data.keys().hasOnly(['text', 'updatedAt'])
         && shortString(request.resource.data.text, 30000)
@@ -385,17 +408,17 @@ service cloud.firestore {
         return vote.keys().hasOnly(['kind'])
           && vote.kind in ['like','love','care','laugh','wow','sad','angry'];
       }
-      allow get, list: if validPhotoId();
-      allow create, update: if validPhotoId() && ownsVote() && validVote();
-      allow delete: if validPhotoId() && ownsVote();
+      allow get, list: if christmasCanRead() && validPhotoId();
+      allow create, update: if christmasCanSubmit() && validPhotoId() && ownsVote() && validVote();
+      allow delete: if christmasCanSubmit() && validPhotoId() && ownsVote();
     }
 
     match /christmas2026/main/mealChangeRequests/{changeId} {
       // 只有持有單筆亂數 ID 者能查看單筆修改；管理者才可列出全部。
       // 此單筆讀取也供 Cloudflare Pages Function 寄送摘要時查證真實資料。
-      allow get: if true;
+      allow get: if christmasCanRead();
       allow list: if isAdmin();
-      allow create: if validMealChange();
+      allow create: if christmasCanSubmit() && validMealChange();
       allow update: if isAdmin()
         && resource.data.status == 'pending'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])

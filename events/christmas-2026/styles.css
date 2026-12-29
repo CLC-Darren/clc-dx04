@@ -407,3 +407,19 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 .activity-toggle:focus-visible{outline:3px solid var(--gold);outline-offset:5px}
 .activity-help{font-size:14px;color:var(--muted);margin:12px 0 25px}
 @media(max-width:640px){.activity-toggle h2{font-size:28px}}
+
+/* Public availability: don't reveal statistics while the setting is loading or closed. */
+html[data-event-pending] main>section:not(.hero),html[data-event-closed] main>section:not(.hero),
+html[data-event-pending] .hero-live-panel,html[data-event-closed] .hero-live-panel,
+html[data-event-pending] .hero-bottom,html[data-event-closed] .hero-bottom,
+html[data-event-pending] .mainnav,html[data-event-closed] .mainnav,
+html[data-event-pending] .mobile-nav,html[data-event-closed] .mobile-nav,
+html[data-event-pending] .footer,html[data-event-closed] .footer,
+html[data-event-pending] #installAppButton,html[data-event-closed] #installAppButton{display:none!important}
+html[data-event-closed] .hero{min-height:calc(100vh - 75px)}
+.hero-closed-message{font-size:clamp(24px,5vw,48px);font-weight:700;margin:38px 0;color:#fff}
+.hero-closed-message[hidden],#publicFillNotice[hidden],#remindersReadOnly[hidden],#remindersForm[hidden],#eventAccessSettings[hidden]{display:none!important}
+.reminders-readonly{white-space:pre-wrap;overflow-wrap:anywhere;min-height:120px}
+html[data-fill-closed] photo-reactions-bar{display:none!important}
+#openCountFromHero:disabled{opacity:.65;cursor:default}
+@media(max-width:640px){.mobile-nav{grid-template-columns:repeat(4,1fr)}.mobile-nav:has([data-admin-activity]:not([hidden])){grid-template-columns:repeat(5,1fr)}html[data-event-closed] body{padding-bottom:0}}

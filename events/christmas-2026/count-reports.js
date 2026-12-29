@@ -1,5 +1,6 @@
 import { firebaseConfig, firebaseAppName, superusers } from './firebase-config.js';
 import { isVisitorPreview } from './visitor-preview.js?v=20261229-branch';
+import {accessState,canViewEvent,onAccessChange,startEventAccess} from './event-access.js?v=20261229';
 import { countReportBranches, countServicesByBranch, schedule, expectedCountSlots, missingCountSlots } from './count-services.js?v=20261229-slots';
 
 const $ = id => document.getElementById(id);
@@ -244,9 +245,17 @@ async function start() {
   const app = appSDK.getApps().find(a=>a.name===firebaseAppName)||appSDK.initializeApp(firebaseConfig,firebaseAppName);
   db = dbSDK.getFirestore(app);
   const auth=authSDK.getAuth(app);
+  let authResolved=false,loaded=false;
+  function updateReportAccess(){
+    if(!authResolved||!accessState().ready&&!canEdit()){$('reportContent').hidden=true;return}
+    if(!canViewEvent(canEdit())){$('reportContent').hidden=true;location.replace('./');return}
+    $('reportContent').hidden=!loaded;
+    if(loaded)status.textContent='';
+  }
+  onAccessChange(updateReportAccess);startEventAccess(db,dbSDK);
   import('/shared/auth/app-auth.v1.js?v=1').then(module=>module.adoptSiteLogin(appSDK,authSDK,auth)).catch(()=>{});
   authSDK.onAuthStateChanged(auth,user=>{
-    admin=!!(user?.emailVerified&&superusers.includes((user.email||'').toLowerCase()));
+    admin=!!(user?.emailVerified&&superusers.includes((user.email||'').toLowerCase()));authResolved=true;updateReportAccess();
     if(!canEdit()&&editing)endEdit();
     if(!$('reportContent').hidden)renderReports();
   });
@@ -266,10 +275,9 @@ async function start() {
     setOptions(dateSelect, [...dates].sort(([a], [b]) => a.localeCompare(b)));
     setOptions(serviceSelect, [['sunday', '主日（全部堂次）'], ...[...services].map(name => [name, name])]);
     if(!editing)renderReports();
-    $('reportContent').hidden = false;
-    status.textContent = '';
+    loaded=true;updateReportAccess();
   }, error => {
-    $('reportContent').hidden = true;
+    loaded=false;$('reportContent').hidden = true;updateReportAccess();
     status.textContent = '回報紀錄讀取失敗，請重新整理（' + (error.code || '未知錯誤') + '）。';
   });
   setInterval(()=>{if(!$('reportContent').hidden&&!editing)renderReports()},60000);

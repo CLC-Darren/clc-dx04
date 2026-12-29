@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" data-event-pending>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -10,7 +10,7 @@
   <link rel="icon" href="assets/favicon-32.png?v=20261111" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261229-activity-collapse">
+  <link rel="stylesheet" href="styles.css?v=20261229-event-access">
 </head>
 <body>
   <a class="skip-link" href="#overview">跳至主要內容</a>
@@ -21,7 +21,7 @@
       <a href="#workstreams">工作進度</a>
       <a href="#attendees">新人人數</a>
       <a href="#activity" data-admin-activity hidden>修改紀錄</a>
-      <a href="#reminders" data-admin-activity hidden>提醒備註</a>
+      <a href="#reminders">提醒備註</a>
     </nav>
     <div class="header-actions">
       <button id="installAppButton" class="install-app-button" type="button" aria-label="建立桌面捷徑">＋ 建立桌面捷徑</button>
@@ -29,8 +29,14 @@
         <summary aria-label="帳號選單"><span aria-hidden="true"></span></summary>
         <div class="account-menu-panel">
           <button id="visitorPreviewButton" type="button" aria-pressed="false" hidden>檢視模式（訪客）</button>
+          <button id="exportAllButton" type="button" hidden>一鍵匯出所有資料（ZIP）</button>
           <button id="authButton" type="button" aria-describedby="accountAuthStatus" disabled>管理者登入</button>
           <p id="accountAuthStatus" class="account-menu-status" role="status">正在載入登入功能…</p>
+          <div id="eventAccessSettings" hidden>
+            <label class="account-switch">開放填報所有資料<input id="submissionsOpenSwitch" type="checkbox" role="switch" disabled></label>
+            <label class="account-switch">開放站台<input id="siteOpenSwitch" type="checkbox" role="switch" disabled></label>
+            <p id="eventAccessStatus" class="account-menu-status" role="status"></p>
+          </div>
           <div id="mealReviewSettings" hidden>
             <label class="account-switch">自動審核餐點與布置照片修改
               <input id="mealAutoApprove" type="checkbox" role="switch" aria-describedby="mealAutoApproveStatus" disabled>
@@ -47,6 +53,7 @@
       <div class="container hero-content">
         <div class="eyebrow"><span class="eyebrow-rule"></span> 2026 CLC SPECIAL CHRISTMAS</div>
         <h1>THE WAY<span class="hero-subtitle">CLC 特別聖誕季 新人接待</span></h1>
+        <p id="closedMessage" class="hero-closed-message" hidden>我們明年見喔！</p>
         <div id="attendees" class="hero-live-panel" aria-label="聖誕季即時新人回報">
           <div class="hero-live-figure">
             <div class="hero-live-label"><span class="hero-live-dot" aria-hidden="true"></span> NEW FRIENDS · 即時統計</div>
@@ -74,6 +81,7 @@
         <div class="stat stat-people"><strong id="totalPeople">—</strong><span>已回報新人人數 · 即時</span></div>
       </div>
       <div id="connectionNotice" class="notice" role="status">網站正在載入...</div>
+      <div id="publicFillNotice" class="notice warn" hidden>本活動已停止填報，目前開放查閱。</div>
     </section>
     <section id="meals-showcase" class="container meals-showcase" aria-label="餐點與整體氛圍布置">
       <div class="section-heading"><div><span class="kicker">CHRISTMAS HOSPITALITY</span><h2>各分堂餐點提案</h2><p class="showcase-count">請點選自己的分堂與聚會卡片填寫或提出修改</p></div></div>
@@ -164,15 +172,16 @@
         <div class="activity-grid"><div><h3 class="small-title">各工作項目最新填報</h3><div id="pendingList" class="activity-list"></div></div><div><h3 class="small-title">最近提交紀錄</h3><div id="logList" class="activity-list"></div></div></div>
       </details>
     </section>
-    <section id="reminders" class="container section-pad" data-admin-activity hidden aria-labelledby="remindersTitle">
+    <section id="reminders" class="container section-pad" aria-labelledby="remindersTitle">
       <div class="section-heading"><h2 id="remindersTitle">提醒備註</h2></div>
-      <form id="remindersForm" class="reminders-form">
+      <div id="remindersReadOnly" class="reminders-form reminders-readonly" role="status">讀取中…</div>
+      <form id="remindersForm" class="reminders-form" hidden>
         <textarea id="remindersEditor" aria-label="提醒備註" placeholder="在這裡輸入提醒與備註…" maxlength="30000" rows="12" disabled></textarea>
         <div class="reminders-actions"><small id="remindersStatus" role="status">讀取中…</small><button id="remindersRetry" class="secondary-btn" type="button" hidden>重新讀取</button><span>Enter 儲存 · Shift+Enter 換行</span><button id="remindersSave" class="primary-btn" type="submit" disabled>儲存</button></div>
       </form>
     </section>
   </main>
-  <nav class="mobile-nav" aria-label="手機快速導覽"><a href="#timeline">四週行程</a><a href="#workstreams">工作進度</a><a href="#attendees">新人回報</a><a href="#activity" data-admin-activity hidden>修改紀錄</a><a href="#reminders" data-admin-activity hidden>提醒備註</a></nav>
+  <nav class="mobile-nav" aria-label="手機快速導覽"><a href="#timeline">四週行程</a><a href="#workstreams">工作進度</a><a href="#attendees">新人回報</a><a href="#activity" data-admin-activity hidden>修改紀錄</a><a href="#reminders">提醒備註</a></nav>
   <footer class="footer"><div class="container footer-inner"><div class="footer-name">THE WAY <span>2026 CHRISTMAS</span></div><div>CHANGE LIFE CHURCH · CLC PROJECT CENTER</div><a href="#overview">回到最上方 ↑</a></div></footer>
   <dialog id="recordDeleteDialog" class="submission-dialog record-delete-dialog" aria-labelledby="recordDeleteTitle">
     <div class="submission-dialog-head"><div><h2 id="recordDeleteTitle">確認刪除</h2><p id="recordDeleteMessage"></p></div></div>
@@ -278,8 +287,8 @@
   </dialog>
   <dialog id="installHelpDialog" class="install-help-dialog" aria-labelledby="installHelpTitle"><div class="install-help-header"><h2 id="installHelpTitle">建立桌面捷徑</h2><button id="installHelpClose" type="button" aria-label="關閉說明">×</button></div><p id="installHelpText"></p><button type="button" id="installHelpDone" class="primary-btn">知道了</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261229-reminders-retry"></script>
-  <script type="module" src="meal-public.js?v=20261229-branch"></script>
+  <script type="module" src="app.js?v=20261229-event-access"></script>
+  <script type="module" src="meal-public.js?v=20261229-event-access"></script>
   <script defer src="modal-ui.js?v=20261201-count-halo"></script>
   <script defer src="pwa.js?v=20261111-shortcut-v2"></script>
 </body>

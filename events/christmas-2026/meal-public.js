@@ -2,6 +2,7 @@
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
 import {isVisitorPreview,onVisitorPreviewChange} from './visitor-preview.js?v=20261229-branch';
+import {canSubmitEvent,onAccessChange} from './event-access.js?v=20261229';
 import {getApps,initializeApp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {getFirestore,collection,doc,onSnapshot,getDocs,getDocsFromServer,setDoc,addDoc,writeBatch,runTransaction,serverTimestamp,deleteDoc} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
@@ -94,7 +95,7 @@ function renderGrid(root,entries){root.innerHTML=entries.map(groupHTML).join('')
   }
  }
  root.querySelectorAll('[data-select-slot]').forEach(b=>b.addEventListener('click',()=>{state.activeTabs.set(b.dataset.group,b.dataset.selectSlot);renderCards()}));
- root.querySelectorAll('[data-edit-slot]').forEach(b=>b.addEventListener('click',()=>openEditor(b.dataset.editSlot)));
+ root.querySelectorAll('[data-edit-slot]').forEach(b=>{b.disabled=!canSubmitEvent(state.admin);b.addEventListener('click',()=>openEditor(b.dataset.editSlot))});
  root.querySelectorAll('[data-slide]').forEach(b=>b.addEventListener('click',()=>slide(b.dataset.slide,Number(b.dataset.step))));
  root.querySelectorAll('[data-open-gallery]').forEach(b=>{
   let start=null;
@@ -204,7 +205,7 @@ function renderEditorMode(){
  $('mealReporterWrap').hidden=!manual||isDecor(state.currentSlot);
  $('submitPublicMeals').textContent=manual?'送出修改申請':'送出並公開';
 }
-async function openEditor(slot){if(!slotMeta[slot]||state.busy||state.processing)return;state.currentSlot=slot;const existing=effective(slot);state.editing=!!existing;
+async function openEditor(slot){if(!canSubmitEvent(state.admin)){showToast('填報已關閉。');return}if(!slotMeta[slot]||state.busy||state.processing)return;state.currentSlot=slot;const existing=effective(slot);state.editing=!!existing;
  const decor=isDecor(slot);
  $('mealNameField').hidden=decor;
  $('mealPriceFields').hidden=decor;
@@ -273,7 +274,7 @@ async function submitRevision(slot,data){
   return null;
  });
 }
-form.addEventListener('submit',async e=>{e.preventDefault();if(state.busy||state.processing||!state.db)return;let record;try{record=readForm()}catch(err){shortStatus(err.message,true);return}
+form.addEventListener('submit',async e=>{e.preventDefault();if(!canSubmitEvent(state.admin)){shortStatus('填報已關閉。',true);return}if(state.busy||state.processing||!state.db)return;let record;try{record=readForm()}catch(err){shortStatus(err.message,true);return}
  const slot=state.currentSlot,existing=effective(slot);state.busy=true;$('submitPublicMeals').disabled=true;
  try{shortStatus('正在壓縮照片並送出…');const images=await prepareImageList();const data={...record,imageData:images[0],images};
  if(!existing){try{await setDoc(slotRef(slot),{...data,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});showToast(isDecor(slot)?'布置照片已公開。':'首次餐點已直接公開！');clearDraft(slot);dialog.close();renderCards()}
@@ -363,6 +364,7 @@ autoApproveSwitch.addEventListener('change',async()=>{
   renderReviewSettings();
  }
 });
+onAccessChange(()=>{if(!canSubmitEvent(state.admin)&&dialog.open)dialog.close();renderCards()});
 const configured=!Object.values(firebaseConfig).some(x=>!x||String(x).includes('PASTE_'));
 if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);
  onSnapshot(settingsRef(),snapshot=>{
