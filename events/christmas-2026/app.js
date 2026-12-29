@@ -439,29 +439,43 @@ checklist.addEventListener('click',async event=>{
 });
 
 // One shared, private reminder document for the Christmas event.
-const remindersEditor=$('remindersEditor'),remindersSave=$('remindersSave'),remindersStatus=$('remindersStatus');
+const remindersEditor=$('remindersEditor'),remindersSave=$('remindersSave'),remindersStatus=$('remindersStatus'),remindersRetry=$('remindersRetry');
 let stopReminders=null,remindersSession=0,remindersReady=false,remindersBusy=false,remindersBaseline='';
 const remindersRef=()=>docRef('adminNotes','reminders');
 function renderRemindersControls(){remindersEditor.disabled=!admin()||!remindersReady||remindersBusy;remindersSave.disabled=remindersEditor.disabled||remindersEditor.value===remindersBaseline}
-function loadReminders(){
+async function loadReminders(){
   const session=++remindersSession;
   stopReminders?.();stopReminders=null;
   remindersReady=false;remindersBusy=false;remindersBaseline='';remindersEditor.value='';
+  remindersRetry.hidden=true;
   renderRemindersControls();
   if(!admin()||!state.db){remindersStatus.textContent='';return}
   remindersStatus.textContent='讀取中…';
-  stopReminders=onSnapshot(remindersRef(),snap=>{
+  function acceptSnapshot(snap){
     if(session!==remindersSession||!admin())return;
     const next=snap.data()?.text??'';
     if(!remindersReady||remindersEditor.value===remindersBaseline){remindersBaseline=next;remindersEditor.value=next;remindersStatus.textContent='已同步'}
     else if(next!==remindersBaseline&&!remindersBusy){remindersStatus.textContent='其他管理員已更新，為避免覆寫，請先保留編輯內容再重新整理。'}
     remindersReady=true;renderRemindersControls();
-  },error=>{
-    if(session!==remindersSession)return;
-    remindersReady=false;renderRemindersControls();
-    remindersStatus.textContent=error.code==='permission-denied'?'無法讀取：請確認 Firestore 規則已發布。':'讀取失敗：'+safeMsg(error);
-  });
+  }
+  try{
+    const snap=await getDocFromServer(remindersRef());
+    if(session!==remindersSession||!admin())return;
+    acceptSnapshot(snap);
+    stopReminders=onSnapshot(remindersRef(),acceptSnapshot,error=>{
+      if(session!==remindersSession||!admin())return;
+      remindersStatus.textContent='即時同步中斷，儲存時將重新檢查資料。';
+      console.warn('Reminder listener',error.code);
+    });
+  }catch(error){
+    if(session!==remindersSession||!admin())return;
+    remindersReady=false;renderRemindersControls();remindersRetry.hidden=false;
+    remindersStatus.textContent=error.code==='permission-denied'
+      ?'讀取權限不足（permission-denied）：請發布 DX04 最新 Firestore Rules，再按重新讀取。'
+      :'讀取失敗：'+safeMsg(error);
+  }
 }
+remindersRetry.addEventListener('click',()=>{if(admin()&&!remindersBusy&&!remindersReady)loadReminders()});
 remindersEditor.addEventListener('input',()=>{renderRemindersControls();remindersStatus.textContent=remindersEditor.value===remindersBaseline?'已同步':'尚未儲存'});
 remindersEditor.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();if(!remindersSave.disabled)$('remindersForm').requestSubmit()}

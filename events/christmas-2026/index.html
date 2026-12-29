@@ -168,7 +168,7 @@
       <div class="section-heading"><h2 id="remindersTitle">提醒備註</h2></div>
       <form id="remindersForm" class="reminders-form">
         <textarea id="remindersEditor" aria-label="提醒備註" placeholder="在這裡輸入提醒與備註…" maxlength="30000" rows="12" disabled></textarea>
-        <div class="reminders-actions"><small id="remindersStatus" role="status">讀取中…</small><span>Enter 儲存 · Shift+Enter 換行</span><button id="remindersSave" class="primary-btn" type="submit" disabled>儲存</button></div>
+        <div class="reminders-actions"><small id="remindersStatus" role="status">讀取中…</small><button id="remindersRetry" class="secondary-btn" type="button" hidden>重新讀取</button><span>Enter 儲存 · Shift+Enter 換行</span><button id="remindersSave" class="primary-btn" type="submit" disabled>儲存</button></div>
       </form>
     </section>
   </main>
@@ -278,7 +278,7 @@
   </dialog>
   <dialog id="installHelpDialog" class="install-help-dialog" aria-labelledby="installHelpTitle"><div class="install-help-header"><h2 id="installHelpTitle">建立桌面捷徑</h2><button id="installHelpClose" type="button" aria-label="關閉說明">×</button></div><p id="installHelpText"></p><button type="button" id="installHelpDone" class="primary-btn">知道了</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261229-reminders"></script>
+  <script type="module" src="app.js?v=20261229-reminders-retry"></script>
   <script type="module" src="meal-public.js?v=20261229-branch"></script>
   <script defer src="modal-ui.js?v=20261201-count-halo"></script>
   <script defer src="pwa.js?v=20261111-shortcut-v2"></script>
