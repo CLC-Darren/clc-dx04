@@ -3,6 +3,7 @@ import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reacti
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
 import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229-branch';
 import {accessState,canViewEvent,canSubmitEvent,onAccessChange,startEventAccess,setEventAccess} from './event-access.js?v=20261229';
+import {createFeedbackController} from './feedback.js?v=20261230';
 import {countReportBranches,countServicesByBranch,missingCountServices,schedule} from './count-services.js';
 const configured=!Object.values(firebaseConfig).some(v=>!v||String(v).includes('PASTE_'));
 const [appSDK,authSDK,dbSDK]=configured?await Promise.all([
@@ -30,6 +31,7 @@ const fields={
   session:[['leader','現場 Leader／配搭窗口','text'],['team','接待人力分配','text'],['people','預計同工人數','number'],['notes','待確認事項／備註','textarea']]
 };
 const state={db:null,auth:null,authReady:false,authBusy:false,user:null,sections:new Map(),updates:new Map(),counts:new Map(),countsReady:false,centralAssets:new Map(),current:null,sending:false};
+let feedbackController=null;
 const isAdminUser=user=>!!user?.emailVerified&&superusers.includes((user.email||'').toLowerCase());
 const admin=()=>isAdminUser(state.user)&&!isVisitorPreview();
 const collectionRef=name=>collection(state.db,'christmas2026','main',name);
@@ -111,7 +113,7 @@ function renderAccountButton(){
   summary.title=preview?'訪客檢視中 · 開啟選單返回管理員':'帳號選單';
   $('accountMenu').classList.toggle('visitor-preview',preview);
 }
-function renderLogin(){renderAccountButton();renderAccessUI();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('所有填報免登入，送出後立即公開；只有兩位管理者可修改中央提供或刪除資料。');renderSections();renderCounts();renderCentralAssets()}
+function renderLogin(){renderAccountButton();renderAccessUI();$('feedbackSummary').hidden=!admin();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('一般填報免登入，送出後立即公開；活動回饋需經管理員審核。');renderSections();renderCounts();renderCentralAssets();feedbackController?.sync()}
 function formField([name,label,type,options],value){const v=esc(value??'');if(type==='select')return `<label>${esc(label)}<select name="${name}">${options.map(s=>`<option ${s===String(value)?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;if(type==='textarea')return `<label class="full">${esc(label)}<textarea name="${name}" maxlength="1200">${v}</textarea></label>`;return `<label>${esc(label)}<input name="${name}" type="${type}" ${type==='number'?'min="0" max="5000" step="1"':'maxlength="250"'} value="${v}"></label>`}
 function readEditor(){const s=baseFor(state.current);if(!s)return null;const form=new FormData($('editForm'));const obj={};for(const [name] of fields[s.type])obj[name]=String(form.get(name)||'').trim();return obj}
 function saveLocal(){if(!state.current)return;try{localStorage.setItem(localPrefix+state.current,JSON.stringify({fields:readEditor(),reporter:$('editReporter').value.trim()}))}catch{}}
@@ -543,12 +545,34 @@ onAccessChange((current,previous)=>{
 });
 
 const accountMenu=$('accountMenu');
+$('feedbackSummary').addEventListener('click',async()=>{
+  if(!admin()||!state.db)return;
+  const button=$('feedbackSummary');button.disabled=true;
+  try{
+    const snap=await dbSDK.getDocsFromServer(collectionRef('counts'));
+    if(!admin())return;
+    const total=snap.docs.reduce((n,r)=>n+Math.max(0,Number(r.data().count)||0),0);
+    const url=new URL(location.pathname,location.origin);url.hash='feedback';
+    const message=[
+      '🎄 2026 聖誕季｜接待服事總結',
+      '',
+      '感謝神，也謝謝每一位投入聖誕季接待與各項服事的同工！本次聖誕季依目前回報，累計接待 '+total.toLocaleString('zh-TW')+' 人次新朋友。',
+      '願每一位新朋友都能持續感受到神的愛，也謝謝大家一起付出、彼此配搭。',
+      '',
+      '歡迎大家分享這次服事的亮點、遇到的問題與改進建議，讓明年的聖誕季做得更好！',
+      '回饋表單：'+url.href
+    ].join('\n');
+    try{await navigator.clipboard.writeText(message);toast('已複製 LINE 總結。')}
+    catch{window.prompt('請複製以下 LINE 總結：',message)}
+  }catch(error){toast('無法取得最新新人數字：'+safeMsg(error))}
+  finally{button.disabled=false}
+});
 $('exportAllButton').addEventListener('click',async()=>{
   if(!admin()||!state.db||state.exportBusy)return;
   state.exportBusy=true;renderAccountButton();accountMenu.open=false;
   toast('正在準備完整匯出…');
   try{
-    const {exportChristmasZip}=await import('./christmas-export.js?v=20261229');
+    const {exportChristmasZip}=await import('./christmas-export.js?v=20261230');
     await exportChristmasZip({db:state.db,sdk:dbSDK,isAuthorized:admin,seed,voucherNoteDefault,onProgress:toast});
     toast('完整資料 ZIP 已準備下載。');
   }catch(error){console.error('Christmas export',error);toast('匯出失敗：'+safeMsg(error))}
@@ -620,7 +644,7 @@ voucherNoteForm.addEventListener('submit',async event=>{
 });
 
 setupForm();renderLogin();
-if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);state.auth=getAuth(app);startEventAccess(state.db,dbSDK);renderLogin();
+if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);state.auth=getAuth(app);feedbackController=createFeedbackController({db:state.db,sdk:dbSDK,isAdmin:admin,toast});startEventAccess(state.db,dbSDK);renderLogin();
   // 所在站台（DX／LF 入口）有登入就自動取回登入，不用再按；站台登出時一起清掉（2026-12-02）
   import('/shared/auth/app-auth.v1.js?v=1').then(m=>m.adoptSiteLogin(appSDK,authSDK,state.auth)).catch(()=>{});
   const authStatus=$('accountAuthStatus');

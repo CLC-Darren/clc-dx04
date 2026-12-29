@@ -423,3 +423,21 @@ html[data-event-closed] .hero{min-height:calc(100vh - 75px)}
 html[data-fill-closed] photo-reactions-bar{display:none!important}
 #openCountFromHero:disabled{opacity:.65;cursor:default}
 @media(max-width:640px){.mobile-nav{grid-template-columns:repeat(4,1fr)}.mobile-nav:has([data-admin-activity]:not([hidden])){grid-template-columns:repeat(5,1fr)}html[data-event-closed] body{padding-bottom:0}}
+
+/* Feedback: inline with the existing reminders section. */
+.feedback-panel{margin-top:30px;scroll-margin-top:100px}
+.feedback-panel h3{margin:0 0 14px;font-size:1.24rem}
+.feedback-panel h4{margin:22px 0 10px;font-size:1rem}
+.feedback-form{margin:12px 0}
+.feedback-form label{display:block;margin-bottom:10px;font-weight:600;line-height:1.5}
+.feedback-form textarea{min-height:120px}
+.feedback-list{display:grid;gap:8px}
+.feedback-item{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--paper)}
+.feedback-item p{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;flex:1;margin:0;line-height:1.65}
+.feedback-item button{flex-shrink:0}
+.feedback-review{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#feedbackStatus,#feedbackEditStatus{color:var(--muted);font-size:13px}
+#feedbackRejectedWrap{margin-top:18px}
+#feedbackRejectedWrap summary{cursor:pointer;margin-bottom:10px;color:var(--muted)}
+
+.feedback-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.feedback-head h3{margin:0}.feedback-panel [hidden]{display:none!important}

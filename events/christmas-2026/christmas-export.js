@@ -8,7 +8,7 @@ const SLOT_NAMES={
   'linkou-sunday':'林口／主日','linkou-youth':'林口／青崇',
   'decor-jiangcui':'江翠／布置','decor-xinzhuang':'新莊／布置','decor-linkou':'林口／布置'
 };
-const COLLECTIONS=['counts','sections','publicUpdates','mealSlots','publicMeals','mealChangeRequests','centralAssets','photos','logs','receptionChecklist'];
+const COLLECTIONS=['counts','sections','publicUpdates','mealSlots','publicMeals','mealChangeRequests','centralAssets','photos','logs','receptionChecklist','feedback'];
 const ROOT=['christmas2026','main'];
 const stampFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const text=value=>String(value??'');
@@ -192,6 +192,10 @@ export function wordBlocks(data){
   const table=rows=>b.push({type:'table',rows});
   p('2026 聖誕季｜工作備註與紀錄',1);p('匯出時間（台北）：'+data.exportedAt);
   p('管理員提醒備註',2);p(data.reminders?.text||'目前沒有備註。');
+  p('聖誕季回饋與審核紀錄',2);
+  const feedback=(data.feedback||[]).slice().sort((a,b)=>time(b.createdAt).localeCompare(time(a.createdAt)));
+  if(!feedback.length)p('目前沒有回饋。');
+  for(const row of feedback){p(({pending:'待審核',approved:'已核准',rejected:'未公開'}[row.status]||row.status)+'｜'+time(row.createdAt),3);p(row.text+'\n最後更新：'+time(row.updatedAt));}
   const voucher=data.publicUpdates.filter(r=>r.id.startsWith('voucher-note-')&&r.sectionId==='central').sort((a,b)=>time(b.submittedAt).localeCompare(time(a.submittedAt)))[0];
   p('餐點兌換券提醒',2);p(voucher?.fields?.notes??data.voucherNoteDefault??'');
   p('接待準備檢查清單',2);const items=data.receptionChecklist.filter(r=>r.id!=='initialized');
