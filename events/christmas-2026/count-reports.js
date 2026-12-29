@@ -64,7 +64,7 @@ function renderReports() {
   });
   $('serviceSummary').replaceChildren(...summaries);
 
-  const submitted=displayed.filter(row=>!row.missing),unfilled=displayed.filter(row=>row.missing);
+  const submitted=displayed.filter(row=>!row.missing&&!row.newRecord),unfilled=displayed.filter(row=>row.missing);
   $('reportTotal').textContent=displayed.length
     ? '共 '+numberFormat.format(submitted.length)+' 筆已回報 · '+numberFormat.format(submitted.reduce((sum,row)=>sum+count(row),0))+' 人'+(unfilled.length?' · '+unfilled.length+' 場未回報':'')
     : '目前沒有符合條件的場次。';
@@ -92,13 +92,14 @@ function renderReports() {
 }
 
 const reportFilters=[dateSelect,serviceSelect,$('reportSearch')];
-const editButton=$('reportEditButton'),cancelButton=$('reportCancelButton');
+const editButton=$('reportEditButton'),cancelButton=$('reportCancelButton'),addButton=$('reportAddButton');
 function renderEditControls(){
   const active=!!editing&&canEdit();
   editButton.hidden=!canEdit();editButton.disabled=saving;
   editButton.textContent=saving?'儲存中…':active?'確認儲存':'編輯';
   cancelButton.hidden=!active;cancelButton.disabled=saving;
-  $('reportBranchColumn').hidden=!active;$('reportNoteColumn').hidden=!active;
+  addButton.hidden=!active;addButton.disabled=saving;
+  $('reportBranchColumn').hidden=!active;$('reportNoteColumn').hidden=!active;$('reportActionColumn').hidden=!active;
   reportFilters.forEach(control=>{control.disabled=active});
 }
 function draftFor(row){return {date:row.date,branch:row.branch??branch,service:row.service,count:row.missing?'':String(row.count??''),reporter:row.reporter??'',note:row.note??''}}
@@ -109,7 +110,7 @@ function beginEdit(){
     String(b.date).localeCompare(String(a.date)) ||
     (b.createdAt?.toMillis?.()??0)-(a.createdAt?.toMillis?.()??0) ||
     countServicesByBranch[branch].indexOf(a.service)-countServicesByBranch[branch].indexOf(b.service));
-  editing={rows,drafts:new Map(rows.map(row=>[rowKey(row),draftFor(row)])),filters:reportFilters.map(control=>control.value)};
+  editing={rows,drafts:new Map(rows.map(row=>[rowKey(row),draftFor(row)])),deleted:new Set(),nextNewId:0,filters:reportFilters.map(control=>control.value)};
   reportFilters.forEach(control=>{control.value=''});
   $('reportEditStatus').textContent='';
   renderReports();
@@ -121,6 +122,22 @@ function endEdit(){
 }
 editButton.addEventListener('click',()=>editing?saveEdit():beginEdit());
 cancelButton.addEventListener('click',()=>{if(!saving){$('reportEditStatus').textContent='';endEdit()}});
+addButton.addEventListener('click',()=>{
+  if(!canEdit()||!editing||saving)return;
+  const slot=expectedCountSlots(branch).slice().sort((a,b)=>b.date.localeCompare(a.date))[0];
+  if(!slot)return;
+  const row={id:'new:'+ ++editing.nextNewId,newRecord:true,branch,date:slot.date,service:slot.service};
+  editing.rows.unshift(row);editing.drafts.set(rowKey(row),draftFor(row));renderReports();
+  $('reportRows').querySelector('tr input[type="number"]')?.focus();
+});
+function toggleDelete(row){
+  if(!canEdit()||!editing||saving||row.missing)return;
+  const key=rowKey(row);
+  if(row.newRecord){editing.rows=editing.rows.filter(item=>rowKey(item)!==key);editing.drafts.delete(key)}
+  else if(editing.deleted.has(key))editing.deleted.delete(key);
+  else editing.deleted.add(key);
+  renderReports();
+}
 function editorSelect(label,options,value,onChange){
   const input=document.createElement('select');input.setAttribute('aria-label',label);
   input.replaceChildren(...options.map(([v,l])=>new Option(l,v)));
@@ -134,7 +151,8 @@ function editorInput(label,value,onChange,type='text',maxLength=50){
 }
 function editingRow(row){
   const d=editing.drafts.get(rowKey(row)),tr=document.createElement('tr');
-  tr.className='report-editing'+(row.missing&&row.overdue?' report-overdue':'');
+  const deleted=editing.deleted.has(rowKey(row));
+  tr.className='report-editing'+(row.missing&&row.overdue?' report-overdue':'')+(deleted?' report-delete-pending':'')+(row.newRecord?' report-new-record':'');
   const dates=[...normalDates];if(!dates.some(([date])=>date===d.date))dates.push([d.date,d.date]);
   const options=(countServicesByBranch[d.branch]??[]).map(x=>[x,x]);
   if(!options.some(([value])=>value===d.service))options.push([d.service,d.service]);
@@ -149,18 +167,28 @@ function editingRow(row){
     serviceInput.replaceChildren(...countServicesByBranch[v].map(x=>new Option(x,x)));serviceInput.value=d.service;
   }));
   tr.insertCell().append(editorInput('備註',d.note,v=>{d.note=v},'text',500));
+  const actions=tr.insertCell();
+  if(!row.missing){
+    const button=document.createElement('button');button.type='button';button.className='report-delete-button';button.disabled=saving;
+    button.textContent=deleted?'復原':row.newRecord?'移除':'刪除';
+    button.setAttribute('aria-label',button.textContent+' '+d.date+' '+d.service+' '+(d.reporter||''));
+    button.addEventListener('click',()=>toggleDelete(row));actions.append(button);
+  }else actions.textContent='—';
+  if(deleted){tr.querySelectorAll('input,select').forEach(el=>{el.disabled=true});
+    tr.cells[4].textContent='待刪除'}
   return tr;
 }
 function collectChanges(session){
   const changes=[];
   for(const row of session.rows){
+    if(session.deleted.has(rowKey(row))){changes.push({row,action:'delete'});continue}
     const d=session.drafts.get(rowKey(row)),initial=draftFor(row);
-    if(Object.keys(initial).every(key=>d[key]===initial[key]))continue;
+    if(!row.newRecord&&Object.keys(initial).every(key=>d[key]===initial[key]))continue;
     const n=Number(d.count),reporter=d.reporter.trim();
     if(!expectedCountSlots(d.branch).some(slot=>slot.date===d.date&&slot.service===d.service)||!d.count.trim()||!Number.isInteger(n)||n<0||n>5000||!reporter||reporter.length>50||d.note.length>500){
       throw new Error(d.date+' '+d.service+'：請確認日期、場次、人數（0–5000 整數）及填報人。');
     }
-    changes.push({row,value:{date:d.date,branch:d.branch,service:d.service,count:n,reporter,note:d.note}});
+    changes.push({row,action:row.missing||row.newRecord?'create':'update',value:{date:d.date,branch:d.branch,service:d.service,count:n,reporter,note:d.note}});
   }
   return changes;
 }
@@ -172,22 +200,24 @@ async function saveEdit(){
   if(changes.some(({row,value})=>row.missing&&reports.some(r=>r.branch===value.branch&&r.date===value.date&&r.service===value.service))){
     $('reportEditStatus').textContent='有待補填場次已收到新回報，請保留修改內容並重新整理後再編輯。';return
   }
-  saving=true;$('reportEditStatus').textContent='正在儲存 '+changes.length+' 筆變更…';renderEditControls();$('reportRows').querySelectorAll('input,select').forEach(el=>{el.disabled=true});
+  saving=true;$('reportEditStatus').textContent='正在儲存 '+changes.length+' 筆變更…';renderEditControls();$('reportRows').querySelectorAll('input,select,button').forEach(el=>{el.disabled=true});
   try{
     const {collection,doc,runTransaction,serverTimestamp}=dbSDK;
     const col=collection(db,'christmas2026','main','counts');
-    const operations=changes.map(({row,value})=>({row,value,ref:row.missing?doc(col):doc(col,row.id)}));
+    const operations=changes.map(change=>({...change,ref:change.action==='create'?doc(col):doc(col,change.row.id)}));
     await runTransaction(db,async tx=>{
       // Read all original records before any write so the entire save succeeds or fails together.
-      for(const {row,value,ref} of operations){
-        if(row.missing)continue;
+      for(const {row,action,ref} of operations){
+        if(action==='create')continue;
         const snap=await tx.get(ref);
         if(!snap.exists())throw new Error('紀錄已被刪除，請重新整理。');
         const latest=snap.data();
-        if(Object.keys(value).some(key=>String(latest[key]??'')!==String(row[key]??'')))throw new Error('有紀錄被其他管理員修改，請重新整理後再編輯。');
+        const keys=['date','branch','service','count','reporter','note'];
+        if(keys.some(key=>String(latest[key]??'')!==String(row[key]??''))||latest.createdAt?.toMillis?.()!==row.createdAt?.toMillis?.())throw new Error('有紀錄被其他管理員修改，請重新整理後再編輯。');
       }
-      for(const {row,value,ref} of operations){
-        if(row.missing)tx.set(ref,{...value,createdAt:serverTimestamp()});
+      for(const {action,value,ref} of operations){
+        if(action==='create')tx.set(ref,{...value,createdAt:serverTimestamp()});
+        else if(action==='delete')tx.delete(ref);
         else tx.update(ref,value);
       }
     });

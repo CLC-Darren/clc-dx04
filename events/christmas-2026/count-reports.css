@@ -35,7 +35,7 @@
 #missingSummaryList li{display:flex;gap:.8rem;flex-wrap:wrap;background:#fff0d9;border:1px solid #efcf9e;border-radius:.5rem;padding:.6rem .8rem;color:#8a421c}
 #missingSummaryList strong{white-space:nowrap}
 
-#reportBranchColumn[hidden],#reportNoteColumn[hidden],.report-edit-actions button[hidden]{display:none}
+#reportBranchColumn[hidden],#reportNoteColumn[hidden],#reportActionColumn[hidden],.report-edit-actions button[hidden]{display:none}
 #reportEditStatus:empty{display:none}
 #reportEditStatus{color:#805020;font-size:.9rem}
 .report-editing td{background:#edf5ed;vertical-align:top}
@@ -45,5 +45,11 @@
 .report-edit-actions{display:flex;gap:.5rem}
 .report-main .report-edit-button{background:#203d32;color:#fff;border-color:#203d32}
 .report-editing input,.report-editing select{box-sizing:border-box}
-.report-editing td:last-child input{min-width:12rem}
+.report-editing td:nth-child(7) input{min-width:12rem}
 .report-main button:disabled{opacity:.55;cursor:default}
+
+.report-edit-actions{flex-wrap:wrap}
+.report-main .report-delete-button{color:#a24638;border-color:#ddaaa1;background:#fff6f3;white-space:nowrap}
+.report-table-wrap tr.report-delete-pending td{background:#fbe5e4;color:#963b31}
+.report-delete-pending input,.report-delete-pending select{opacity:.65}
+.report-table-wrap tr.report-new-record td{background:#dceee4}
