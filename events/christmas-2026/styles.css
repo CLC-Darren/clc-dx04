@@ -294,6 +294,8 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 .account-menu-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(275px,calc(100vw - 32px));background:var(--paper);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden}
 .account-menu-panel button{display:block;width:100%;background:none;color:inherit;border:0;padding:12px 15px;text-align:left}
 .account-menu-panel button:hover{background:#edf2eb}
+.account-menu-panel button[hidden]{display:none}
+.account-menu.visitor-preview summary{outline:2px solid var(--forest);outline-offset:2px}
 .account-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-top:1px solid var(--line)}
 .account-switch input{appearance:none;display:grid;align-items:center;width:42px;height:24px;flex:none;border:0;border-radius:99px;background:#777f76;padding:3px;margin:0;cursor:pointer;box-shadow:inset 0 0 0 1px #0002}
 .account-switch input::before{content:"";width:18px;height:18px;border-radius:50%;background:white}

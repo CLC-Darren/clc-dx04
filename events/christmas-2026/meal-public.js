@@ -1,6 +1,7 @@
 // 2026 CLC Christmas — 分堂餐點：六張分類卡片／七個場次；首次公開，後續修改依設定審核。
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
+import {isVisitorPreview,onVisitorPreviewChange} from './visitor-preview.js?v=20261229';
 import {getApps,initializeApp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js';
 import {getAuth,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {getFirestore,collection,doc,onSnapshot,getDocs,getDocsFromServer,setDoc,addDoc,writeBatch,runTransaction,serverTimestamp,deleteDoc} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
@@ -388,12 +389,26 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
    if(!fresh.has(slot)||((next.createdAt?.seconds||0)>(fresh.get(slot).createdAt?.seconds||0)))fresh.set(slot,next)}
   state.legacy=fresh;state.legacyAll=all;for(const item of fresh.values())maybeLoadLegacy(item);renderCards()
  },e=>console.error('legacy publicMeals',e));
- onAuthStateChanged(getAuth(app),user=>{state.user=user;state.admin=!!(user?.emailVerified&&superusers.some(s=>s===user.email?.toLowerCase()));
-  state.pendingUnsub?.();state.pendingUnsub=null;state.requests.clear();if(!state.admin&&reviewDialog.open)reviewDialog.close();renderReviewSettings();renderCards();
+ const auth=getAuth(app);
+ let adminSession=0;
+ function syncAdmin(user){
+  const session=++adminSession;
+  state.user=user;
+  state.admin=!!(user?.emailVerified&&superusers.some(s=>s===user.email?.toLowerCase()))&&!isVisitorPreview();
+  state.pendingUnsub?.();state.pendingUnsub=null;state.requests.clear();
+  if(!state.admin){
+   if(reviewDialog.open)reviewDialog.close();
+   state.reviewSlot=null;
+   $('mealReviewList').replaceChildren();
+  }
+  renderReviewSettings();renderCards();
   if(state.admin){state.pendingUnsub=onSnapshot(collection(state.db,'christmas2026','main','mealChangeRequests'),snap=>{
+   if(session!==adminSession||!state.admin)return;
    state.requests=new Map(snap.docs.map(d=>[d.id,{...d.data(),id:d.id}]));renderCards();if(reviewDialog.open)drawReview();autoOpenMailReview()
   },e=>console.error('mealChangeRequests read',e))}
-  else if(new URLSearchParams(location.search).has('review')){showToast('請在右上角選單登入管理者帳號後審核。')}
- });
+  else if(!isVisitorPreview()&&new URLSearchParams(location.search).has('review')){showToast('請在右上角選單登入管理者帳號後審核。')}
+ }
+ onAuthStateChanged(auth,syncAdmin);
+ onVisitorPreviewChange(()=>syncAdmin(auth.currentUser));
 }else{$('featuredMeals').innerHTML='<p class="meal-empty">Firebase 尚未設定，請確認 firebase-config.js。</p>'}
 renderCards();

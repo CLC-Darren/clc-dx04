@@ -1,6 +1,7 @@
 // 2026 CLC Christmas：所有表單免登入，新增即公開；只有兩位 Superuser 可刪除。
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
+import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229';
 import {countReportBranches,countServicesByBranch,missingCountServices,schedule} from './count-services.js';
 const configured=!Object.values(firebaseConfig).some(v=>!v||String(v).includes('PASTE_'));
 const [appSDK,authSDK,dbSDK]=configured?await Promise.all([
@@ -29,7 +30,7 @@ const fields={
 };
 const state={db:null,auth:null,authReady:false,authBusy:false,user:null,sections:new Map(),updates:new Map(),counts:new Map(),countsReady:false,centralAssets:new Map(),current:null,sending:false};
 const isAdminUser=user=>!!user?.emailVerified&&superusers.includes((user.email||'').toLowerCase());
-const admin=()=>isAdminUser(state.user);
+const admin=()=>isAdminUser(state.user)&&!isVisitorPreview();
 const collectionRef=name=>collection(state.db,'christmas2026','main',name);
 const docRef=(name,id)=>doc(state.db,'christmas2026','main',name,id);
 const sortTime=r=>r?.submittedAt?.seconds??r?.createdAt?.seconds??0;
@@ -94,8 +95,18 @@ function renderRecent(){
 }
 function renderAccountButton(){
   const button=$('authButton');
+  const authenticatedAdmin=isAdminUser(state.user),preview=authenticatedAdmin&&isVisitorPreview();
+  const previewButton=$('visitorPreviewButton'),summary=$('accountMenu').querySelector('summary');
   button.disabled=!configured||!state.authReady||state.authBusy;
-  button.textContent=!configured?'待設定 Firebase':admin()?'管理者登出':'管理者登入';
+  button.hidden=preview;
+  button.textContent=!configured?'待設定 Firebase':authenticatedAdmin?'管理者登出':'管理者登入';
+  previewButton.hidden=!authenticatedAdmin;
+  previewButton.disabled=state.authBusy;
+  previewButton.textContent=preview?'返回管理員模式':'檢視模式（訪客）';
+  previewButton.setAttribute('aria-pressed',String(preview));
+  summary.setAttribute('aria-label',preview?'帳號選單（訪客檢視中）':'帳號選單');
+  summary.title=preview?'訪客檢視中 · 開啟選單返回管理員':'帳號選單';
+  $('accountMenu').classList.toggle('visitor-preview',preview);
 }
 function renderLogin(){renderAccountButton();$('countSubmit').disabled=!configured;$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('所有填報免登入，送出後立即公開；只有兩位管理者可修改中央提供或刪除資料。');renderSections();renderCounts();renderCentralAssets()}
 function formField([name,label,type,options],value){const v=esc(value??'');if(type==='select')return `<label>${esc(label)}<select name="${name}">${options.map(s=>`<option ${s===String(value)?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;if(type==='textarea')return `<label class="full">${esc(label)}<textarea name="${name}" maxlength="1200">${v}</textarea></label>`;return `<label>${esc(label)}<input name="${name}" type="${type}" ${type==='number'?'min="0" max="5000" step="1"':'maxlength="250"'} value="${v}"></label>`}
@@ -398,6 +409,18 @@ checklist.addEventListener('click',async event=>{
 });
 
 const accountMenu=$('accountMenu');
+$('visitorPreviewButton').addEventListener('click',()=>{
+  if(!isAdminUser(state.user)||state.authBusy)return;
+  const preview=!isVisitorPreview();
+  setVisitorPreview(preview);
+  if(preview&&state.current==='central'&&$('editDialog').open)$('editDialog').close();
+  renderLogin();
+  loadChecklist();
+  renderVoucherNote();
+  accountMenu.open=false;
+  accountMenu.querySelector('summary').focus();
+  toast(preview?'已切換至訪客檢視模式':'已返回管理員模式');
+});
 document.addEventListener('click',event=>{if(!accountMenu.contains(event.target))accountMenu.open=false});
 accountMenu.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!accountMenu.open)return;
@@ -457,7 +480,8 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
   const authStatus=$('accountAuthStatus');
   $('authButton').addEventListener('click',async()=>{
     if(!state.authReady||state.authBusy)return;
-    const signingOut=admin();
+    if(isVisitorPreview())return;
+    const signingOut=isAdminUser(state.user);
     state.authBusy=true;
     renderAccountButton();
     authStatus.textContent=signingOut?'正在登出…':'請在 Google 視窗選擇管理者帳號。';
@@ -497,6 +521,7 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
     if(!state.authReady)authStatus.textContent='';
     state.authReady=true;
     state.user=user;
+    if(!isAdminUser(user))setVisitorPreview(false);
     renderLogin();
     loadChecklist();
     renderVoucherNote();
