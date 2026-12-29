@@ -24,3 +24,22 @@
 .report-table-wrap th { white-space: nowrap; background: #e5ede6; }
 .report-table-wrap td:first-child, .report-table-wrap td:last-child { white-space: nowrap; }
 .report-table-wrap tbody tr:last-child td { border-bottom: 0; }
+
+/* Missing slots keep their date and service visible even before a submission exists. */
+.report-table-wrap tr.report-overdue td{background:#fff0d9;color:#8a421c;border-bottom-color:#efcf9e}
+.report-table-wrap tr.report-overdue td:nth-child(3){font-weight:750}
+.report-table-wrap tr.report-pending td{background:#f8faf6;color:#708075}
+.missing-summary{margin-top:2rem;border-top:1px solid #d1dcd5;padding-top:1rem}
+.missing-summary h2{margin-top:0}
+#missingSummaryList{list-style:none;padding:0;display:grid;gap:.5rem}
+#missingSummaryList li{display:flex;gap:.8rem;flex-wrap:wrap;background:#fff0d9;border:1px solid #efcf9e;border-radius:.5rem;padding:.6rem .8rem;color:#8a421c}
+#missingSummaryList strong{white-space:nowrap}
+
+#reportEditColumn[hidden]{display:none}
+#reportEditStatus:empty{display:none}
+#reportEditStatus{color:#805020;font-size:.9rem}
+.report-editing td{background:#edf5ed;vertical-align:top}
+.report-editing input,.report-editing select{width:100%;min-width:6rem}
+.report-editing td:last-child button{margin:.1rem .15rem;white-space:nowrap}
+.report-editing td[colspan] label{display:inline-flex;align-items:center;gap:.4rem;margin:.3rem .7rem .3rem 0}
+.report-editing td[colspan] label:last-child{min-width:min(24rem,100%);flex:1}

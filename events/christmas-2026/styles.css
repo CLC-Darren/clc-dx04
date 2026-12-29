@@ -341,7 +341,7 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 [data-admin-activity][hidden] { display: none; }
 @media (max-width: 640px) {
   .mobile-nav { grid-template-columns: repeat(3, 1fr); }
-  .mobile-nav:has([data-admin-activity]:not([hidden])) { grid-template-columns: repeat(4, 1fr); }
+  .mobile-nav:has([data-admin-activity]:not([hidden])) { grid-template-columns: repeat(5, 1fr); }
 }
 
 #openCountFromHero {
@@ -382,3 +382,15 @@ button.meals-cta{border:0;cursor:pointer;font-family:inherit}
 @media (prefers-reduced-motion: reduce) {
   .hero-live-branches .count-overdue::after { animation: none; }
 }
+
+/* Admin reminders and in-page record deletion. */
+#reminders{padding-top:20px}
+.reminders-form{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px}
+.reminders-form textarea{display:block;width:100%;min-height:280px;resize:vertical;border:1px solid #d9ddd5;border-radius:9px;padding:14px 16px;background:white;color:var(--ink);line-height:1.7;font:inherit}
+.reminders-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;color:var(--muted);font-size:13px}
+.reminders-actions small{flex:1;min-width:100px;font:inherit}
+.record-delete-dialog{max-width:min(460px,calc(100vw - 28px))}
+.record-delete-actions{display:flex;justify-content:flex-end;gap:12px}
+#recordDeleteStatus:empty{display:none}
+#recordDeleteStatus{font-size:14px;color:#9e4836}
+@media(max-width:640px){.reminders-form{padding:15px}.reminders-actions span{font-size:12px}.mobile-nav a{font-size:12px;white-space:nowrap}}

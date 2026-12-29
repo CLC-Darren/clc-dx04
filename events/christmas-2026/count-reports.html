@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#203d32">
   <title>新人人數回報紀錄｜CLC Christmas 2026</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="count-reports.css">
+  <link rel="stylesheet" href="count-reports.css?v=20261229-slots">
 </head>
 <body class="count-report-page">
   <header class="report-header">
@@ -30,15 +30,21 @@
       <section aria-labelledby="reportListTitle">
         <h2 id="reportListTitle">逐筆回報紀錄</h2>
         <p id="reportTotal" role="status"></p>
+        <p id="reportEditStatus" role="status"></p>
         <div class="report-table-wrap" role="region" aria-label="逐筆回報表格" tabindex="0">
           <table>
-            <thead><tr><th scope="col">活動日期</th><th scope="col">聚會場次</th><th scope="col">新朋友人數</th><th scope="col">填報人</th><th scope="col">登記時間（台北）</th></tr></thead>
+            <thead><tr><th scope="col">活動日期</th><th scope="col">聚會場次</th><th scope="col">新朋友人數</th><th scope="col">填報人</th><th scope="col">登記時間（台北）</th><th id="reportEditColumn" scope="col" hidden>編輯</th></tr></thead>
             <tbody id="reportRows"></tbody>
           </table>
         </div>
       </section>
+      <section class="missing-summary" aria-labelledby="missingSummaryTitle">
+        <h2 id="missingSummaryTitle">待補填週次</h2>
+        <p id="missingSummaryStatus" role="status"></p>
+        <ul id="missingSummaryList"></ul>
+      </section>
     </div>
   </main>
-  <script type="module" src="count-reports.js?v=20261206-public"></script>
+  <script type="module" src="count-reports.js?v=20261229-slots"></script>
 </body>
 </html>

@@ -26,3 +26,20 @@ export function missingCountServices(reports, now = Date.now()) {
     return [branch, services.filter(service => !reported.has(service))];
   }));
 }
+
+// Fixed weekend slots; the Honghui joint celebration is not a branch-reporting week.
+const DAY_MS=86400000;
+export function expectedCountSlots(branch){
+  const services=countServicesByBranch[branch]??[];
+  return schedule.flatMap(([date,label],index)=>{
+    if(label.includes('宏匯'))return [];
+    const week=Math.floor(index/2)+1,isSunday=index%2===1;
+    // Only a calendar date is recorded, so allow 24 hours after the end of that local date.
+    const overdueAt=Date.parse(date+'T00:00:00+08:00')+2*DAY_MS;
+    return services.filter(service=>service.startsWith('主日')===isSunday).map(service=>({week,date,service,overdueAt}));
+  });
+}
+export function missingCountSlots(branch,reports,now=Date.now()){
+  const reported=new Set(reports.filter(row=>row.branch===branch).map(row=>row.date+'|'+row.service));
+  return expectedCountSlots(branch).filter(slot=>!reported.has(slot.date+'|'+slot.service)).map(slot=>({...slot,overdue:now>=slot.overdueAt}));
+}

@@ -1,7 +1,7 @@
 // 2026 CLC Christmas：所有表單免登入，新增即公開；只有兩位 Superuser 可刪除。
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
-import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229';
+import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229-branch';
 import {countReportBranches,countServicesByBranch,missingCountServices,schedule} from './count-services.js';
 const configured=!Object.values(firebaseConfig).some(v=>!v||String(v).includes('PASTE_'));
 const [appSDK,authSDK,dbSDK]=configured?await Promise.all([
@@ -123,9 +123,39 @@ async function submitCount(e){e.preventDefault();if(!state.db)return toast('Fire
   const allowedServices=branch==='宏匯聖誕'?(countHonghuiServices[date]||[]):(countServicesByBranch[branch]||[]);
   if(!allowedServices.includes(service))return toast('所選場次與分堂不符，請重新選擇');
   const button=$('countSubmit');button.disabled=true;try{const ref=await addDoc(collectionRef('counts'),{date,branch,service,reporter,note,count,createdAt:serverTimestamp()});$('countForm').reset();refreshCountBranch();document.getElementById('countDialog')?.close();toast('人數回報已儲存，正在同步首頁總數…');try{const result=await getDocFromServer(ref);if(result.exists()){state.counts.set(ref.id,result.data());renderCounts();toast('人數回報完成！首頁新朋友總數已更新。');$('heroPeople').scrollIntoView({behavior:'smooth',block:'center'})}}catch(err){console.warn('count readback',err);toast('已儲存 Firebase，但讀取同步稍慢；請勿重複送出。')}}catch(err){toast('回報失敗：'+safeMsg(err))}finally{button.disabled=false}}
-async function removeUpdate(id){if(!admin()||!state.updates.has(id)||!confirm('管理者確定刪除此筆工作填報？刪除後無法復原。'))return;try{await deleteDoc(docRef('publicUpdates',id));toast('已刪除這筆填報')}catch(e){toast('刪除失敗：'+safeMsg(e))}}
-async function removeSection(sectionId){const latest=latestFor(sectionId);if(latest)return removeUpdate(latest.id);if(!admin()||!state.sections.has(sectionId)||!confirm('確定刪除此項原有資料？'))return;try{await deleteDoc(docRef('sections',sectionId));toast('已刪除原有資料')}catch(e){toast('刪除失敗：'+safeMsg(e))}}
-async function removeCount(id){if(!admin()||!state.counts.has(id)||!confirm('管理者確定刪除此筆人數回報？刪除後總數會同步更新。'))return;try{await deleteDoc(docRef('counts',id));toast('已刪除這筆人數回報')}catch(e){toast('刪除失敗：'+safeMsg(e))}}
+// In-page confirmation works even when native window.confirm is blocked in an embedded app.
+const recordDeleteDialog=$('recordDeleteDialog'),recordDeleteConfirm=$('recordDeleteConfirm'),recordDeleteCancel=$('recordDeleteCancel'),recordDeleteStatus=$('recordDeleteStatus');
+let deleteTarget=null,deleteBusy=false;
+const deleteSources={counts:()=>state.counts,publicUpdates:()=>state.updates,sections:()=>state.sections};
+function requestRecordDelete(source,id,message){
+  if(!admin()){toast('僅管理員可刪除資料');return}
+  if(!state.db||!deleteSources[source]?.().has(id)){toast('找不到此筆紀錄，請重新整理後再試。');return}
+  if(deleteBusy)return;
+  deleteTarget={source,id};
+  $('recordDeleteMessage').textContent=message;
+  recordDeleteStatus.textContent='';
+  if(!recordDeleteDialog.open)recordDeleteDialog.showModal();
+}
+recordDeleteCancel.addEventListener('click',()=>{if(!deleteBusy)recordDeleteDialog.close()});
+recordDeleteDialog.addEventListener('cancel',event=>{if(deleteBusy)event.preventDefault()});
+recordDeleteDialog.addEventListener('close',()=>{deleteTarget=null;recordDeleteStatus.textContent=''});
+recordDeleteConfirm.addEventListener('click',async()=>{
+  if(deleteBusy||!deleteTarget||!admin())return;
+  const {source,id}=deleteTarget;
+  deleteBusy=true;recordDeleteConfirm.disabled=true;recordDeleteCancel.disabled=true;
+  recordDeleteStatus.textContent='正在刪除…';
+  try{
+    await deleteDoc(docRef(source,id));
+    deleteSources[source]().delete(id);
+    if(source==='counts')renderCounts();else{renderSections();renderVoucherNote()}
+    recordDeleteDialog.close();toast('已刪除此筆紀錄');
+  }catch(error){
+    recordDeleteStatus.textContent='刪除失敗：'+(error.code==='permission-denied'?'Firebase 權限不足，請確認管理員登入及線上規則。':safeMsg(error));
+  }finally{deleteBusy=false;recordDeleteConfirm.disabled=false;recordDeleteCancel.disabled=false}
+});
+function removeUpdate(id){requestRecordDelete('publicUpdates',id,'確定刪除此筆工作填報？刪除後無法復原。')}
+function removeSection(sectionId){const latest=latestFor(sectionId);if(latest)return removeUpdate(latest.id);requestRecordDelete('sections',sectionId,'確定刪除此項原有資料？刪除後無法復原。')}
+function removeCount(id){requestRecordDelete('counts',id,'確定刪除此筆人數回報？刪除後總數會同步更新，且無法復原。')}
 // 新人人數回報：場次依分堂切換；宏匯聖誕保留原本的四場安排。
 const countHonghuiServices={
   '2026-12-19':['週六下午（學青）','週六晚上（社青）'],
@@ -408,6 +438,53 @@ checklist.addEventListener('click',async event=>{
   finally{button.disabled=false}
 });
 
+// One shared, private reminder document for the Christmas event.
+const remindersEditor=$('remindersEditor'),remindersSave=$('remindersSave'),remindersStatus=$('remindersStatus');
+let stopReminders=null,remindersSession=0,remindersReady=false,remindersBusy=false,remindersBaseline='';
+const remindersRef=()=>docRef('adminNotes','reminders');
+function renderRemindersControls(){remindersEditor.disabled=!admin()||!remindersReady||remindersBusy;remindersSave.disabled=remindersEditor.disabled||remindersEditor.value===remindersBaseline}
+function loadReminders(){
+  const session=++remindersSession;
+  stopReminders?.();stopReminders=null;
+  remindersReady=false;remindersBusy=false;remindersBaseline='';remindersEditor.value='';
+  renderRemindersControls();
+  if(!admin()||!state.db){remindersStatus.textContent='';return}
+  remindersStatus.textContent='讀取中…';
+  stopReminders=onSnapshot(remindersRef(),snap=>{
+    if(session!==remindersSession||!admin())return;
+    const next=snap.data()?.text??'';
+    if(!remindersReady||remindersEditor.value===remindersBaseline){remindersBaseline=next;remindersEditor.value=next;remindersStatus.textContent='已同步'}
+    else if(next!==remindersBaseline&&!remindersBusy){remindersStatus.textContent='其他管理員已更新，為避免覆寫，請先保留編輯內容再重新整理。'}
+    remindersReady=true;renderRemindersControls();
+  },error=>{
+    if(session!==remindersSession)return;
+    remindersReady=false;renderRemindersControls();
+    remindersStatus.textContent=error.code==='permission-denied'?'無法讀取：請確認 Firestore 規則已發布。':'讀取失敗：'+safeMsg(error);
+  });
+}
+remindersEditor.addEventListener('input',()=>{renderRemindersControls();remindersStatus.textContent=remindersEditor.value===remindersBaseline?'已同步':'尚未儲存'});
+remindersEditor.addEventListener('keydown',event=>{
+  if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing&&event.keyCode!==229){event.preventDefault();if(!remindersSave.disabled)$('remindersForm').requestSubmit()}
+});
+$('remindersForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!admin()||!remindersReady||remindersBusy||remindersEditor.value===remindersBaseline)return;
+  const session=remindersSession,value=remindersEditor.value,baseline=remindersBaseline;
+  remindersBusy=true;renderRemindersControls();remindersStatus.textContent='儲存中…';
+  try{
+    await runTransaction(state.db,async transaction=>{
+      const ref=remindersRef(),snap=await transaction.get(ref);
+      if((snap.data()?.text??'')!==baseline)throw new Error('備註已由其他管理員更新。請先保留目前文字，再重新整理。');
+      transaction.set(ref,{text:value,updatedAt:serverTimestamp()});
+    });
+    if(session!==remindersSession)return;
+    remindersBaseline=value;remindersStatus.textContent='已儲存';
+  }catch(error){
+    if(session!==remindersSession)return;
+    remindersStatus.textContent='儲存失敗：'+(error.code==='permission-denied'?'請確認 Firestore 規則已發布。':safeMsg(error));
+  }finally{if(session===remindersSession){remindersBusy=false;renderRemindersControls();if(admin())remindersEditor.focus()}}
+});
+
 const accountMenu=$('accountMenu');
 $('visitorPreviewButton').addEventListener('click',()=>{
   if(!isAdminUser(state.user)||state.authBusy)return;
@@ -416,6 +493,7 @@ $('visitorPreviewButton').addEventListener('click',()=>{
   if(preview&&state.current==='central'&&$('editDialog').open)$('editDialog').close();
   renderLogin();
   loadChecklist();
+  loadReminders();
   renderVoucherNote();
   accountMenu.open=false;
   accountMenu.querySelector('summary').focus();
@@ -524,6 +602,7 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
     if(!isAdminUser(user))setVisitorPreview(false);
     renderLogin();
     loadChecklist();
+    loadReminders();
     renderVoucherNote();
   });
   const sub=(name,handler)=>onSnapshot(collectionRef(name),snap=>handler(snap),error=>{console.error('Firestore listener',name,error);notice(`讀取 ${name} 失敗：${safeMsg(error)}。請核對 Firestore Database → Rules 已 Publish。`,true)});

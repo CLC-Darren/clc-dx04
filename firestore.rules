@@ -161,14 +161,300 @@ service cloud.firestore {
 
     match /christmas2026/main/counts/{countId} {
       allow get, list: if true;
-      allow create: if request.resource.data.keys().hasAll([
+      function validCount() {
+        return request.resource.data.keys().hasAll([
           'date', 'branch', 'service', 'reporter', 'note', 'count', 'createdAt'
         ])
         && request.resource.data.keys().hasOnly([
           'date', 'branch', 'service', 'reporter', 'note', 'count', 'createdAt'
         ])
         && request.resource.data.date is string
-        && request.resource.data.date.matches('^2026-12-(05|06|12|13|19|20|26|27)$')
+        && request.resource.data.date.matches('^2026-12-(05|06|12|13|19|20|26|27)    // Existing photos are kept for compatibility, but new meal photos go into publicMeals.
+    match /christmas2026/main/photos/{photoId} {
+      allow get, list: if isAdmin();
+      allow create, update: if false;
+      allow delete: if isAdmin();
+    }
+
+    match /christmas2026/main/publicMeals/{mealId} {
+      allow get, list: if true;
+      // 舊 collection 僅保留公開讀取和管理員刪除，避免再新增重複的場次。
+      allow create: if false;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // 餐點額外相片需與新餐點在同一個 batch 建立，避免匿名附加到既有餐點。
+    function validNewMealPhoto(mealId) {
+      let parent = getAfter(/databases/$(database)/documents/christmas2026/main/publicMeals/$(mealId)).data;
+      let d = request.resource.data;
+      return d.keys().hasAll(['imageData', 'position', 'createdAt'])
+        && d.keys().hasOnly(['imageData', 'position', 'createdAt'])
+        && d.imageData is string
+        && d.imageData.size() > 100
+        && d.imageData.size() <= 135000
+        && d.imageData.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+        && d.position is int
+        && d.position >= 1
+        && d.position < 20
+        && d.createdAt == request.time
+        && parent.createdAt == request.time
+        && parent.photoCount is int
+        && d.position < parent.photoCount;
+    }
+
+    match /christmas2026/main/publicMeals/{mealId}/photos/{photoId} {
+      allow get, list: if true;
+      allow create: if validNewMealPhoto(mealId);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // Only verified superusers may upload/replace/delete the two central-supplies images.
+    // Anyone can view these two images without signing in.
+    match /christmas2026/main/centralAssets/{assetId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin()
+        && (assetId == 'sticker' || assetId == 'voucher')
+        && request.resource.data.keys().hasAll(['imageData', 'updatedAt', 'updatedBy'])
+        && request.resource.data.keys().hasOnly(['imageData', 'updatedAt', 'updatedBy'])
+        && request.resource.data.imageData is string
+        && request.resource.data.imageData.size() > 100
+        && request.resource.data.imageData.size() <= 220000
+        && request.resource.data.imageData.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if isAdmin() && (assetId == 'sticker' || assetId == 'voucher');
+    }
+
+    // Album photos: each image has a separate document, so albums can grow without
+    // hitting Firestore's 1 MiB per-document limit. Public read, admins write only.
+    match /christmas2026/main/centralAssets/{assetId}/photos/{photoId} {
+      allow get, list: if true;
+      allow create: if isAdmin()
+        && (assetId == 'sticker' || assetId == 'voucher')
+        && request.resource.data.keys().hasAll(['imageData', 'createdAt', 'createdBy'])
+        && request.resource.data.keys().hasOnly(['imageData', 'createdAt', 'createdBy'])
+        && request.resource.data.imageData is string
+        && request.resource.data.imageData.size() > 100
+        && request.resource.data.imageData.size() <= 180000
+        && request.resource.data.imageData.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.token.email;
+      allow update: if false;
+      allow delete: if isAdmin() && (assetId == 'sticker' || assetId == 'voucher');
+    }
+
+    // Private legacy audit logs: new public submissions do not write to this collection.
+    match /christmas2026/main/logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+    // 七個固定場次，每個 slot 只可有一筆正式餐點。
+    // mealSettings/review contains the public autoApprove boolean (default off).
+    // Verified admins control this setting. Meal records retain their original createdAt.
+    function validDecorSlotId(slotId) {
+      return slotId in ['decor-jiangcui','decor-linkou','decor-xinzhuang'];
+    }
+    function validMealPhotos(d) {
+      return shortString(d.note,500)
+        && d.images is list && d.images.size() >= 1 && d.images.size() <= 20
+        && d.imageData is string && d.imageData.size() > 100 && d.imageData.size() <= 100000
+        && d.imageData.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+        && d.images[0] == d.imageData;
+    }
+    function validMealFields(d, baseFields, slotId) {
+      return validDecorSlotId(slotId)
+        ? d.keys().hasOnly(baseFields)
+        : d.keys().hasOnly(baseFields.concat(['mealName','unitPrice','totalBudget']))
+          && shortString(d.mealName,80) && d.mealName.size() > 0
+          && d.unitPrice is int && d.unitPrice >= 0 && d.unitPrice <= 100000
+          && d.totalBudget is int && d.totalBudget >= 0 && d.totalBudget <= 5000000;
+    }
+    function validMealSlot(slotId) {
+      let d = request.resource.data;
+      return validMealFields(d,['note','imageData','images','createdAt','updatedAt','lastApprovedBy'],slotId)
+        && validMealPhotos(d)
+        && d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+    function validMealSlotId(slotId) {
+      return validDecorSlotId(slotId)
+        || slotId.matches('^(jiangcui-sunday|jiangcui-youth|jiangcui-evening|xinzhuang-sunday|xinzhuang-youth|linkou-sunday|linkou-youth)$');
+    }
+    function validMealReviewSettings() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['autoApprove']) && d.autoApprove is bool;
+    }
+    function mealAutoApprovalEnabled() {
+      let settings = /databases/$(database)/documents/christmas2026/main/mealSettings/review;
+      return exists(settings) && get(settings).data.autoApprove == true;
+    }
+    match /christmas2026/main/mealSettings/review {
+      allow get: if true;
+      allow create, update: if isAdmin() && validMealReviewSettings();
+    }
+    match /christmas2026/main/mealSlots/{slotId} {
+      allow get,list: if true;
+      allow create: if validMealSlotId(slotId) && validMealSlot(slotId) && (
+        isAdmin() || (
+          request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time
+          && !request.resource.data.keys().hasAny(['lastApprovedBy'])
+        )
+      );
+      allow update: if validMealSlot(slotId) && (
+        isAdmin() || (
+          validMealSlotId(slotId)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && !request.resource.data.keys().hasAny(['lastApprovedBy'])
+          && mealAutoApprovalEnabled()
+        )
+      );
+      allow delete: if isAdmin();
+    }
+    // 手動審核模式使用待審核版本。
+    function validMealChange() {
+      let d = request.resource.data;
+      return validMealSlotId(d.slotId)
+        && validMealFields(d,['slotId','note','imageData','images','reporter','status','submittedAt'],d.slotId)
+        && validMealPhotos(d)
+        && shortString(d.reporter,50)
+        && d.status == 'pending' && d.submittedAt == request.time;
+    }
+    // Shared Christmas admin reminders: private text, separate from public updates.
+    match /christmas2026/main/adminNotes/{noteId} {
+      allow get: if isAdmin() && noteId == 'reminders';
+      allow create, update: if isAdmin() && noteId == 'reminders'
+        && request.resource.data.keys().hasOnly(['text', 'updatedAt'])
+        && shortString(request.resource.data.text, 30000)
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    // Admin-only checklist. The marker keeps deleted default items from being recreated.
+    match /christmas2026/main/receptionChecklist/{itemId} {
+      function validChecklistItem() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['title','done','createdAt'])
+          && shortString(d.title,160) && d.title.size() > 0
+          && d.done is bool && d.createdAt is timestamp;
+      }
+      allow read: if isAdmin();
+      allow create: if isAdmin() && (
+        (itemId == 'initialized' && request.resource.data.keys().hasOnly(['ready'])
+          && request.resource.data.ready == true)
+        || (itemId != 'initialized' && validChecklistItem()
+          && request.resource.data.createdAt == request.time)
+      );
+      allow update: if isAdmin() && itemId != 'initialized' && validChecklistItem()
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin() && itemId != 'initialized';
+    }
+
+    // Public reaction counts are derived from votes keyed by anonymous Firebase UID.
+    match /christmas2026/main/photoReactions/{photoId}/votes/{voterId} {
+      function validPhotoId() {
+        return photoId.matches('^(meal:(jiangcui-sunday|jiangcui-youth|jiangcui-evening|xinzhuang-sunday|xinzhuang-youth|linkou-sunday|linkou-youth|decor-jiangcui|decor-linkou|decor-xinzhuang)|supply:(sticker|voucher)):[0-9]{1,6}:[a-z0-9]{1,7}$');
+      }
+      function ownsVote() {
+        return request.auth != null
+          && request.auth.uid == voterId
+          && request.auth.token.firebase.sign_in_provider == 'anonymous';
+      }
+      function validVote() {
+        let vote = request.resource.data;
+        return vote.keys().hasOnly(['kind'])
+          && vote.kind in ['like','love','care','laugh','wow','sad','angry'];
+      }
+      allow get, list: if validPhotoId();
+      allow create, update: if validPhotoId() && ownsVote() && validVote();
+      allow delete: if validPhotoId() && ownsVote();
+    }
+
+    match /christmas2026/main/mealChangeRequests/{changeId} {
+      // 只有持有單筆亂數 ID 者能查看單筆修改；管理者才可列出全部。
+      // 此單筆讀取也供 Cloudflare Pages Function 寄送摘要時查證真實資料。
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if validMealChange();
+      allow update: if isAdmin()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reviewedAt','reviewedBy'])
+        && (request.resource.data.status == 'approved' || request.resource.data.status == 'rejected')
+        && request.resource.data.reviewedAt == request.time
+        && request.resource.data.reviewedBy == request.auth.token.email;
+      allow delete: if isAdmin();
+    }
+
+    // Baptism: distinct public and restricted documents. The legacy event is now private.
+    function baptismAdmin() {
+      return isAdmin() || (signedIn() && (
+        (exists(/databases/$(database)/documents/baptism_admins/$(myEmail()))
+          && get(/databases/$(database)/documents/baptism_admins/$(myEmail())).data.active == true)
+        || (myEmail() == 'andy.chuang@twclc.org'
+          && !exists(/databases/$(database)/documents/baptism_admins/$(myEmail())))));
+    }
+    function baptismPublicFields(d) {
+      return d.program is list && d.program.size() == 10
+        && d.communion is list && d.communion.size() == 8
+        && d.reception is list && d.reception.size() == 12;
+    }
+    match /baptism_admins/{email} {
+      allow get: if signedIn() && (myEmail() == email || bootstrapAdmin());
+      allow list: if bootstrapAdmin();
+      allow create, update: if bootstrapAdmin() && email == email.lower()
+        && request.resource.data.keys().hasOnly(['active', 'name'])
+        && request.resource.data.active is bool
+        && request.resource.data.get('name', '') is string
+        && request.resource.data.get('name', '').size() <= 100;
+      // Disabled records persist so the initial Andy grant can be revoked.
+      allow delete: if false;
+    }
+    match /baptism_events/{eventId} {
+      allow get: if eventId == '2026-12-27' && baptismAdmin();
+      allow create, update: if eventId == '2026-12-27' && baptismAdmin()
+        && request.resource.data.keys().hasOnly(['program', 'communion', 'reception', 'names', 'notes'])
+        && baptismPublicFields(request.resource.data)
+        && request.resource.data.names is list && request.resource.data.names.size() > 0
+        && request.resource.data.names.size() <= 200
+        && request.resource.data.notes is list && request.resource.data.notes.size() <= 30;
+      match /representatives/{entry} {
+        allow get, list: if eventId == '2026-12-27' && baptismAdmin();
+        allow create, update: if eventId == '2026-12-27' && baptismAdmin()
+          && request.resource.data.entry in get(/databases/$(database)/documents/baptism_events/$(eventId)).data.names
+          && request.resource.data.keys().hasOnly(['selected', 'entry'])
+          && request.resource.data.selected == true;
+        allow delete: if eventId == '2026-12-27' && baptismAdmin();
+      }
+    }
+    // Ceremony check-in: exact same indices as the app's CEREMONY_ROLES.
+    function baptismWorker(eventId, worker) {
+      let d = get(/databases/$(database)/documents/baptism_public/$(eventId)).data;
+      return worker in d.reception || worker in d.communion
+        || (d.program.size() == 10 && worker in [d.program[6], d.program[1], d.program[4], d.program[3], d.program[7]]);
+    }
+    match /baptism_public/{eventId} {
+      allow get: if eventId == '2026-12-27';
+      allow create, update: if eventId == '2026-12-27' && baptismAdmin()
+        && request.resource.data.keys().hasOnly(['program', 'communion', 'reception'])
+        && baptismPublicFields(request.resource.data);
+      match /arrivals/{worker} {
+        allow get, list: if eventId == '2026-12-27';
+        allow create, update: if eventId == '2026-12-27' && signedIn()
+          && baptismWorker(eventId, worker)
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time;
+        allow delete: if eventId == '2026-12-27' && signedIn();
+      }
+    }
+
+    // 其他集合一律關閉，之後有新功能再個別開放。
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+)
         && shortString(request.resource.data.branch, 30)
         && request.resource.data.branch.size() > 0
         && shortString(request.resource.data['service'], 70)
@@ -179,8 +465,11 @@ service cloud.firestore {
         && request.resource.data.count is int
         && request.resource.data.count >= 0
         && request.resource.data.count <= 5000
-        && request.resource.data.createdAt == request.time;
-      allow update: if false;
+        && request.resource.data.createdAt is timestamp;
+      }
+      allow create: if validCount() && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin() && validCount()
+        && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isAdmin();
     }
 
@@ -337,6 +626,15 @@ service cloud.firestore {
         && shortString(d.reporter,50)
         && d.status == 'pending' && d.submittedAt == request.time;
     }
+    // Shared Christmas admin reminders: private text, separate from public updates.
+    match /christmas2026/main/adminNotes/{noteId} {
+      allow get: if isAdmin() && noteId == 'reminders';
+      allow create, update: if isAdmin() && noteId == 'reminders'
+        && request.resource.data.keys().hasOnly(['text', 'updatedAt'])
+        && shortString(request.resource.data.text, 30000)
+        && request.resource.data.updatedAt == request.time;
+    }
+
     // Admin-only checklist. The marker keeps deleted default items from being recreated.
     match /christmas2026/main/receptionChecklist/{itemId} {
       function validChecklistItem() {
