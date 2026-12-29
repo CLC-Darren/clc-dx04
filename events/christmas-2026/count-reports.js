@@ -44,7 +44,7 @@ function renderReports() {
     String(b.date).localeCompare(String(a.date)) ||
     (b.createdAt?.toMillis?.() ?? 0)-(a.createdAt?.toMillis?.() ?? 0) ||
     countServicesByBranch[branch].indexOf(a.service)-countServicesByBranch[branch].indexOf(b.service));
-  const displayed = allRows.filter(row => !date || row.date === date).filter(row => {
+  const displayed = editing ? editing.rows : allRows.filter(row => !date || row.date === date).filter(row => {
     const match = service === 'sunday' ? row.service?.startsWith('主日') : !service || row.service === service;
     const searchable = normalize([row.reporter, row.service, row.date].join(' '));
     return match && terms.every(term => searchable.includes(term));
@@ -68,20 +68,15 @@ function renderReports() {
   $('reportTotal').textContent=displayed.length
     ? '共 '+numberFormat.format(submitted.length)+' 筆已回報 · '+numberFormat.format(submitted.reduce((sum,row)=>sum+count(row),0))+' 人'+(unfilled.length?' · '+unfilled.length+' 場未回報':'')
     : '目前沒有符合條件的場次。';
-  $('reportEditColumn').hidden=!canEdit();
+  renderEditControls();
   $('reportRows').replaceChildren(...displayed.flatMap(row => {
-    if(canEdit()&&editing?.key===rowKey(row))return editingRows(row);
+    if(canEdit()&&editing)return [editingRow(row)];
     const tr = document.createElement('tr');
     if(row.missing)tr.classList.add(row.overdue?'report-overdue':'report-pending');
     const values = row.missing
       ? [row.date,row.service,row.overdue?'逾期未回報':'尚未回報','—','—']
       : [row.date,row.service,numberFormat.format(count(row))+' 人',row.reporter,row.createdAt?.toDate?timeFormat.format(row.createdAt.toDate()):'無登記時間'];
     for (const value of values) tr.insertCell().textContent = value || '—';
-    if(canEdit()){
-      const cell=tr.insertCell(),button=document.createElement('button');
-      button.type='button';button.textContent=row.missing?'補填':'編輯';button.disabled=saving;
-      button.addEventListener('click',()=>beginEdit(row));cell.append(button);
-    }
     return [tr];
   }));
   const overdue=missing.filter(slot=>slot.overdue);
@@ -96,15 +91,36 @@ function renderReports() {
   }));
 }
 
-function beginEdit(row){
-  if(!canEdit()||saving)return;
-  if(editing){$('reportEditStatus').textContent='請先儲存或取消目前編輯。';return}
-  editing={key:rowKey(row),id:row.missing?null:row.id,original:row.missing?null:row,
-    draft:{date:row.date,branch,service:row.service,count:row.missing?'':String(row.count??''),reporter:row.reporter??'',note:row.note??''}};
+const reportFilters=[dateSelect,serviceSelect,$('reportSearch')];
+const editButton=$('reportEditButton'),cancelButton=$('reportCancelButton');
+function renderEditControls(){
+  const active=!!editing&&canEdit();
+  editButton.hidden=!canEdit();editButton.disabled=saving;
+  editButton.textContent=saving?'儲存中…':active?'確認儲存':'編輯';
+  cancelButton.hidden=!active;cancelButton.disabled=saving;
+  $('reportBranchColumn').hidden=!active;$('reportNoteColumn').hidden=!active;
+  reportFilters.forEach(control=>{control.disabled=active});
+}
+function draftFor(row){return {date:row.date,branch:row.branch??branch,service:row.service,count:row.missing?'':String(row.count??''),reporter:row.reporter??'',note:row.note??''}}
+function beginEdit(){
+  if(!canEdit()||saving||editing)return;
+  const missing=missingCountSlots(branch,reports);
+  const rows=[...reports,...missing.map(slot=>({...slot,missing:true}))].sort((a,b)=>
+    String(b.date).localeCompare(String(a.date)) ||
+    (b.createdAt?.toMillis?.()??0)-(a.createdAt?.toMillis?.()??0) ||
+    countServicesByBranch[branch].indexOf(a.service)-countServicesByBranch[branch].indexOf(b.service));
+  editing={rows,drafts:new Map(rows.map(row=>[rowKey(row),draftFor(row)])),filters:reportFilters.map(control=>control.value)};
+  reportFilters.forEach(control=>{control.value=''});
   $('reportEditStatus').textContent='';
   renderReports();
-  document.getElementById('editCount')?.focus();
 }
+function endEdit(){
+  const filters=editing?.filters;editing=null;
+  if(filters)reportFilters.forEach((control,index)=>{control.value=filters[index]});
+  renderReports();
+}
+editButton.addEventListener('click',()=>editing?saveEdit():beginEdit());
+cancelButton.addEventListener('click',()=>{if(!saving){$('reportEditStatus').textContent='';endEdit()}});
 function editorSelect(label,options,value,onChange){
   const input=document.createElement('select');input.setAttribute('aria-label',label);
   input.replaceChildren(...options.map(([v,l])=>new Option(l,v)));
@@ -113,52 +129,69 @@ function editorSelect(label,options,value,onChange){
 function editorInput(label,value,onChange,type='text',maxLength=50){
   const input=document.createElement('input');input.setAttribute('aria-label',label);
   input.type=type;input.value=value;input.disabled=saving;
-  if(type==='number'){input.min='0';input.max='5000';input.step='1';input.id='editCount'}else input.maxLength=maxLength;
+  if(type==='number'){input.min='0';input.max='5000';input.step='1'}else input.maxLength=maxLength;
   input.addEventListener('input',()=>onChange(input.value));return input;
 }
-function editingRows(row){
-  const d=editing.draft,tr=document.createElement('tr'),extra=document.createElement('tr');
-  tr.className=extra.className='report-editing';
+function editingRow(row){
+  const d=editing.drafts.get(rowKey(row)),tr=document.createElement('tr');
+  tr.className='report-editing'+(row.missing&&row.overdue?' report-overdue':'');
   const dates=[...normalDates];if(!dates.some(([date])=>date===d.date))dates.push([d.date,d.date]);
+  const options=(countServicesByBranch[d.branch]??[]).map(x=>[x,x]);
+  if(!options.some(([value])=>value===d.service))options.push([d.service,d.service]);
   tr.insertCell().append(editorSelect('活動日期',dates,d.date,v=>{d.date=v}));
-  tr.insertCell().append(editorSelect('聚會場次',(countServicesByBranch[d.branch]??[]).map(x=>[x,x]),d.service,v=>{d.service=v}));
+  const serviceInput=editorSelect('聚會場次',options,d.service,v=>{d.service=v});
+  tr.insertCell().append(serviceInput);
   tr.insertCell().append(editorInput('新朋友人數',d.count,v=>{d.count=v},'number'));
   tr.insertCell().append(editorInput('填報人',d.reporter,v=>{d.reporter=v}));
   tr.insertCell().textContent=row.createdAt?.toDate?timeFormat.format(row.createdAt.toDate()):'儲存時登記';
-  const actions=tr.insertCell(),save=document.createElement('button'),cancel=document.createElement('button');
-  save.type=cancel.type='button';save.textContent=saving?'儲存中…':'儲存';cancel.textContent='取消';save.disabled=cancel.disabled=saving;
-  save.addEventListener('click',saveEdit);cancel.addEventListener('click',()=>{editing=null;$('reportEditStatus').textContent='';renderReports()});
-  actions.append(save,cancel);
-  const details=extra.insertCell();details.colSpan=6;
-  const branchLabel=document.createElement('label'),noteLabel=document.createElement('label');
-  branchLabel.textContent='分堂 ';branchLabel.append(editorSelect('分堂',Object.values(countReportBranches).map(x=>[x,x]),d.branch,v=>{
-    d.branch=v;if(!countServicesByBranch[v].includes(d.service))d.service=countServicesByBranch[v][0];renderReports();
+  tr.insertCell().append(editorSelect('分堂',Object.values(countReportBranches).map(x=>[x,x]),d.branch,v=>{
+    d.branch=v;if(!countServicesByBranch[v].includes(d.service))d.service=countServicesByBranch[v][0];
+    serviceInput.replaceChildren(...countServicesByBranch[v].map(x=>new Option(x,x)));serviceInput.value=d.service;
   }));
-  noteLabel.textContent='備註 ';noteLabel.append(editorInput('備註',d.note,v=>{d.note=v},'text',500));details.append(branchLabel,noteLabel);
-  return [tr,extra];
+  tr.insertCell().append(editorInput('備註',d.note,v=>{d.note=v},'text',500));
+  return tr;
+}
+function collectChanges(session){
+  const changes=[];
+  for(const row of session.rows){
+    const d=session.drafts.get(rowKey(row)),initial=draftFor(row);
+    if(Object.keys(initial).every(key=>d[key]===initial[key]))continue;
+    const n=Number(d.count),reporter=d.reporter.trim();
+    if(!expectedCountSlots(d.branch).some(slot=>slot.date===d.date&&slot.service===d.service)||!d.count.trim()||!Number.isInteger(n)||n<0||n>5000||!reporter||reporter.length>50||d.note.length>500){
+      throw new Error(d.date+' '+d.service+'：請確認日期、場次、人數（0–5000 整數）及填報人。');
+    }
+    changes.push({row,value:{date:d.date,branch:d.branch,service:d.service,count:n,reporter,note:d.note}});
+  }
+  return changes;
 }
 async function saveEdit(){
   if(!canEdit()||!db||!editing||saving)return;
-  const current=editing,d=current.draft,n=Number(d.count),reporter=d.reporter.trim();
-  if(!expectedCountSlots(d.branch).some(slot=>slot.date===d.date&&slot.service===d.service)||!d.count.trim()||!Number.isInteger(n)||n<0||n>5000||!reporter||reporter.length>50||d.note.length>500){
-    $('reportEditStatus').textContent='請確認活動日期、分堂、場次、0–5000 的整數人數及填報人。';return
+  let changes;
+  try{changes=collectChanges(editing)}catch(error){$('reportEditStatus').textContent=error.message;return}
+  if(!changes.length){$('reportEditStatus').textContent='沒有任何變更。';endEdit();return}
+  if(changes.some(({row,value})=>row.missing&&reports.some(r=>r.branch===value.branch&&r.date===value.date&&r.service===value.service))){
+    $('reportEditStatus').textContent='有待補填場次已收到新回報，請保留修改內容並重新整理後再編輯。';return
   }
-  const value={date:d.date,branch:d.branch,service:d.service,count:n,reporter,note:d.note};
-  saving=true;$('reportEditStatus').textContent='正在儲存…';renderReports();
+  saving=true;$('reportEditStatus').textContent='正在儲存 '+changes.length+' 筆變更…';renderEditControls();$('reportRows').querySelectorAll('input,select').forEach(el=>{el.disabled=true});
   try{
-    const {collection,doc,runTransaction,addDoc,serverTimestamp}=dbSDK;
-    if(current.id){
-      await runTransaction(db,async tx=>{
-        const ref=doc(db,'christmas2026','main','counts',current.id),snap=await tx.get(ref);
+    const {collection,doc,runTransaction,serverTimestamp}=dbSDK;
+    const col=collection(db,'christmas2026','main','counts');
+    const operations=changes.map(({row,value})=>({row,value,ref:row.missing?doc(col):doc(col,row.id)}));
+    await runTransaction(db,async tx=>{
+      // Read all original records before any write so the entire save succeeds or fails together.
+      for(const {row,value,ref} of operations){
+        if(row.missing)continue;
+        const snap=await tx.get(ref);
         if(!snap.exists())throw new Error('紀錄已被刪除，請重新整理。');
         const latest=snap.data();
-        if(Object.keys(value).some(key=>String(latest[key]??'')!==String(current.original[key]??'')))throw new Error('紀錄已被其他管理員修改，請重新整理後再編輯。');
-        tx.update(ref,value);
-      });
-    }else{
-      await addDoc(collection(db,'christmas2026','main','counts'),{...value,createdAt:serverTimestamp()});
-    }
-    editing=null;$('reportEditStatus').textContent='已儲存，統計已同步。';
+        if(Object.keys(value).some(key=>String(latest[key]??'')!==String(row[key]??'')))throw new Error('有紀錄被其他管理員修改，請重新整理後再編輯。');
+      }
+      for(const {row,value,ref} of operations){
+        if(row.missing)tx.set(ref,{...value,createdAt:serverTimestamp()});
+        else tx.update(ref,value);
+      }
+    });
+    $('reportEditStatus').textContent='已儲存 '+changes.length+' 筆變更。';endEdit();
   }catch(error){$('reportEditStatus').textContent='儲存失敗：'+(error.code==='permission-denied'?'請確認管理員權限及新版 Firestore 規則已發布。':error.message||error.code||'未知錯誤');}
   finally{saving=false;renderReports()}
 }
@@ -184,7 +217,7 @@ async function start() {
   import('/shared/auth/app-auth.v1.js?v=1').then(module=>module.adoptSiteLogin(appSDK,authSDK,auth)).catch(()=>{});
   authSDK.onAuthStateChanged(auth,user=>{
     admin=!!(user?.emailVerified&&superusers.includes((user.email||'').toLowerCase()));
-    if(!canEdit())editing=null;
+    if(!canEdit()&&editing)endEdit();
     if(!$('reportContent').hidden)renderReports();
   });
   for (const control of [dateSelect, serviceSelect, $('reportSearch')]) {
@@ -202,7 +235,7 @@ async function start() {
     const services = new Set([...countServicesByBranch[branch], ...reports.map(row => row.service).filter(Boolean)]);
     setOptions(dateSelect, [...dates].sort(([a], [b]) => a.localeCompare(b)));
     setOptions(serviceSelect, [['sunday', '主日（全部堂次）'], ...[...services].map(name => [name, name])]);
-    renderReports();
+    if(!editing)renderReports();
     $('reportContent').hidden = false;
     status.textContent = '';
   }, error => {

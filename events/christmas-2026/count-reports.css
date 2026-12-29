@@ -35,11 +35,15 @@
 #missingSummaryList li{display:flex;gap:.8rem;flex-wrap:wrap;background:#fff0d9;border:1px solid #efcf9e;border-radius:.5rem;padding:.6rem .8rem;color:#8a421c}
 #missingSummaryList strong{white-space:nowrap}
 
-#reportEditColumn[hidden]{display:none}
+#reportBranchColumn[hidden],#reportNoteColumn[hidden],.report-edit-actions button[hidden]{display:none}
 #reportEditStatus:empty{display:none}
 #reportEditStatus{color:#805020;font-size:.9rem}
 .report-editing td{background:#edf5ed;vertical-align:top}
 .report-editing input,.report-editing select{width:100%;min-width:6rem}
-.report-editing td:last-child button{margin:.1rem .15rem;white-space:nowrap}
-.report-editing td[colspan] label{display:inline-flex;align-items:center;gap:.4rem;margin:.3rem .7rem .3rem 0}
-.report-editing td[colspan] label:last-child{min-width:min(24rem,100%);flex:1}
+.report-list-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.report-list-heading h2{margin:1.5rem 0 .5rem}
+.report-edit-actions{display:flex;gap:.5rem}
+.report-main .report-edit-button{background:#203d32;color:#fff;border-color:#203d32}
+.report-editing input,.report-editing select{box-sizing:border-box}
+.report-editing td:last-child input{min-width:12rem}
+.report-main button:disabled{opacity:.55;cursor:default}

@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#203d32">
   <title>新人人數回報紀錄｜CLC Christmas 2026</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="count-reports.css?v=20261229-slots">
+  <link rel="stylesheet" href="count-reports.css?v=20261229-batch">
 </head>
 <body class="count-report-page">
   <header class="report-header">
@@ -28,12 +28,18 @@
         <ul id="serviceSummary" class="service-summary"></ul>
       </section>
       <section aria-labelledby="reportListTitle">
-        <h2 id="reportListTitle">逐筆回報紀錄</h2>
+        <div class="report-list-heading">
+          <h2 id="reportListTitle">逐筆回報紀錄</h2>
+          <div class="report-edit-actions">
+            <button id="reportCancelButton" type="button" hidden>取消</button>
+            <button id="reportEditButton" class="report-edit-button" type="button" hidden>編輯</button>
+          </div>
+        </div>
         <p id="reportTotal" role="status"></p>
         <p id="reportEditStatus" role="status"></p>
         <div class="report-table-wrap" role="region" aria-label="逐筆回報表格" tabindex="0">
           <table>
-            <thead><tr><th scope="col">活動日期</th><th scope="col">聚會場次</th><th scope="col">新朋友人數</th><th scope="col">填報人</th><th scope="col">登記時間（台北）</th><th id="reportEditColumn" scope="col" hidden>編輯</th></tr></thead>
+            <thead><tr><th scope="col">活動日期</th><th scope="col">聚會場次</th><th scope="col">新朋友人數</th><th scope="col">填報人</th><th scope="col">登記時間（台北）</th><th id="reportBranchColumn" scope="col" hidden>分堂</th><th id="reportNoteColumn" scope="col" hidden>備註</th></tr></thead>
             <tbody id="reportRows"></tbody>
           </table>
         </div>
@@ -45,6 +51,6 @@
       </section>
     </div>
   </main>
-  <script type="module" src="count-reports.js?v=20261229-slots"></script>
+  <script type="module" src="count-reports.js?v=20261229-batch"></script>
 </body>
 </html>
