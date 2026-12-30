@@ -25,9 +25,9 @@ async function inheritDxLogin(){
 const $=id=>document.getElementById(id),clone=v=>JSON.parse(JSON.stringify(v)),cash=n=>'NT$'+Math.round(n).toLocaleString('zh-TW'),money=n=>'$'+Math.round(n).toLocaleString('zh-TW'),shortDate=d=>String(d||'').replace(/^\d{4}\//,'').replace(/（/g,'(').replace(/）/g,')');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const details=[['title','活動名稱'],['date','活動日期'],['time','時間'],['place','地點'],['address','地址'],['contact','報名窗口'],['deadline','報名截止（暫訂）'],['fee','報名費／人','number'],['intro','邀請文字']];
-const budgets=[['tables10','10 人桌數','number'],['tables12','12 人桌數','number'],['price','10 人桌原價','number'],['service','服務費 %','number'],['redAmount','紅包單價','number'],['redCount','預計紅包份數','number']];
+const budgets=[['tables10','10 人桌數','number'],['tables12','12 人桌數','number'],['price','10 人桌原價','number'],['service','服務費 %','number'],['redAmount','紅包單價','number'],['redCount','預計紅包份數','number'],['expectedCount','預計報名人數','number'],['feePerPerson','每人收費','number']];
 const venues=[['phone','餐廳電話'],['tax','統編'],['payment','訂席付款備註'],['lunch','用餐場次']];
-const template={version:1,info:{title:'除夕圍爐慶團圓',date:'2027/2/5（五）',time:'中午 12:00',place:'板橋彭園（江子翠三號出口）',address:'新北市板橋區雙十路二段239號4樓',contact:'請洽 林漢威傳道',deadline:'1/15（五）',fee:1000,intro:'除夕，是團圓的日子。若今年您家人不在身邊，教會想邀請您一起圍爐過年！'},budget:{tables10:1,tables12:0,price:19800,service:10,redAmount:200,redCount:0},venue:{phone:'02-2250-7568',tax:'',payment:'',lunch:'中午'},menu:'桔祥如意賀新年\n迎春龍蝦美三拼（炙燒烏魚子、涼拌海蜇絲）\n元盅御膳排翅盅\n黃金萬兩玉米雞\n經典富貴烤雙方\n極品宮廷花雕大蝦\n北歐香草肋排佐野菜\n賀歲蒲燒鰻魚糯米飯\n鮮露清蒸龍虎斑\n黑蒜蛤蜊燉全雞\n羊羊得意蜜甜點\n十全十美蒟蒻醋',years:{2025:[],2026:[],2027:[]},notes:{letter:'',sms:'',line:'',restaurant:''},copies:{}};
+const template={version:1,info:{title:'除夕圍爐慶團圓',date:'2027/2/5（五）',time:'中午 12:00',place:'板橋彭園（江子翠三號出口）',address:'新北市板橋區雙十路二段239號4樓',contact:'請洽 林漢威傳道',deadline:'1/15（五）',fee:1000,intro:'除夕，是團圓的日子。若今年您家人不在身邊，教會想邀請您一起圍爐過年！'},budget:{tables10:1,tables12:0,price:19800,service:10,redAmount:200,redCount:0,expectedCount:0,feePerPerson:1000},venue:{phone:'02-2250-7568',tax:'',payment:'',lunch:'中午'},menu:'桔祥如意賀新年\n迎春龍蝦美三拼（炙燒烏魚子、涼拌海蜇絲）\n元盅御膳排翅盅\n黃金萬兩玉米雞\n經典富貴烤雙方\n極品宮廷花雕大蝦\n北歐香草肋排佐野菜\n賀歲蒲燒鰻魚糯米飯\n鮮露清蒸龍虎斑\n黑蒜蛤蜊燉全雞\n羊羊得意蜜甜點\n十全十美蒟蒻醋',years:{2025:[],2026:[],2027:[]},notes:{letter:'',sms:'',line:'',restaurant:''},copies:{}};
 let data=null,ref=null,user=null,revision=0,dirty=false,busy=false,epoch=0;const year=()=>$('year').value;
 function status(s){$('status').textContent=s}
 function changed(){dirty=true;$('save').disabled=busy;status('尚未儲存');}
@@ -41,10 +41,12 @@ function budget(){
   const serviceFee=mealBase*(b.service/100);
   const meal=mealBase+serviceFee;
   const gift=b.redAmount*b.redCount;
-  const expectedIncome=a.length*data.info.fee;
-  const actualPaidIncome=paid*data.info.fee;
+  const expectedCount=Number(b.expectedCount)||0;
+  const feePerPerson=b.feePerPerson!==undefined?Number(b.feePerPerson)||0:(Number(data.info.fee)||0);
+  const expectedIncome=expectedCount*feePerPerson;
+  const actualPaidIncome=paid*(Number(data.info.fee)||0);
   const subsidy=Math.max(0,meal+gift-expectedIncome);
-  return {a,paid,mealBase,serviceFee,meal,gift,grossTotal:meal+gift,totalTables:b.tables10+b.tables12,expectedIncome,actualPaidIncome,subsidy,total:meal+gift-expectedIncome};
+  return {a,paid,mealBase,serviceFee,meal,gift,grossTotal:meal+gift,totalTables:b.tables10+b.tables12,expectedCount,feePerPerson,expectedIncome,actualPaidIncome,subsidy,total:meal+gift-expectedIncome};
 }
 function metric(label,val){return '<div class="metric"><b>'+esc(val)+'</b><small>'+label+'</small></div>'}
 function renderStats(){
@@ -92,8 +94,8 @@ function buildLetterHTML(){
     '<p><b>預估費用：</b></p>',
     '<p>1. 餐廳：[每桌 <span data-sync="price">'+money(b.price)+'</span> + 服務費<span data-sync="service">'+esc(b.service)+'</span>%] x<span data-sync="totalTables">'+esc(c.totalTables)+'</span>桌 = <span data-sync="meal">'+money(c.meal)+'</span></p>',
     '<p>2. 紅包：每人 <span data-sync="redAmount">'+money(b.redAmount)+'</span>全聯禮券 x<span data-sync="redCount">'+esc(b.redCount)+'</span>包 = <span data-sync="gift">'+money(c.gift)+'</span></p>',
-    '<p>3. 報名費：每人 <span data-sync="fee">'+money(i.fee)+'</span> x<span data-sync="count">'+esc(c.a.length)+'</span>人 = <span data-sync="expectedIncome">'+money(c.expectedIncome)+'</span>元</p>',
-    '<p>(社區桌不收費、教會弟兄姊妹報名費<span data-sync="fee">'+money(i.fee)+'</span>)</p>',
+    '<p>3. 報名費：每人 <span data-sync="fee">'+money(c.feePerPerson)+'</span> x<span data-sync="count">'+esc(c.expectedCount)+'</span>人 = <span data-sync="expectedIncome">'+money(c.expectedIncome)+'</span>元</p>',
+    '<p>(社區桌不收費、教會弟兄姊妹報名費<span data-sync="fee">'+money(c.feePerPerson)+'</span>)</p>',
     '<p>4. 教會預計墊款：<span style="color:#ff0000;font-weight:700" data-sync="subsidy">'+money(c.subsidy)+'</span> (由教會愛心奉獻支出)</p>',
     '<p><br></p>',
     '<p>以上煩請牧師確認，感謝！</p>'
@@ -107,8 +109,6 @@ function syncLetterValues(){
     const nextSubj=buildLetterSubject();
     if(subjEl.value!==nextSubj){subjEl.value=nextSubj;data.copies.letterSubject=nextSubj}
   }
-  const subjEl=$('letterSubject');
-  if(subjEl){subjEl.value=data.copies.letterSubject||buildLetterSubject();data.copies.letterSubject=subjEl.value}
   const ed=$('letterEditor');
   if(!ed)return;
   const map={
@@ -120,7 +120,7 @@ function syncLetterValues(){
     tables10:String(b.tables10),
     tables12:String(b.tables12),
     totalTables:String(c.totalTables),
-    count:String(c.a.length),
+    count:String(c.expectedCount),
     price:money(b.price),
     service:String(b.service),
     meal:money(c.meal),
@@ -130,7 +130,7 @@ function syncLetterValues(){
     redAmount:money(b.redAmount),
     gift:money(c.gift),
     grossTotal:money(c.grossTotal),
-    fee:money(i.fee),
+    fee:money(c.feePerPerson),
     expectedIncome:money(c.expectedIncome),
     subsidy:money(c.subsidy)
   };
@@ -154,7 +154,7 @@ function copies(){
     sms:'【'+i.date+' '+i.title+'】\n新年快樂！教會邀請您 '+i.date+' '+i.time+' 在「'+i.place+'」一同用餐慶團圓！\n地址：'+i.address+'\n願上帝賜福您！',
     line:'【2027 '+i.title+'】\n區長們平安！\n'+i.intro+'\n時間：'+i.date+' '+i.time+'\n地點：'+i.place+'\n'+i.address+'\n費用：'+cash(i.fee)+'\n報名：'+i.contact+'\n截止日：'+i.deadline+'\n各牧區內若有過年期間家人不在身邊的弟兄姊妹，請區長協助將資訊私下傳給他們。當天教會會發一份小紅包，若有需要報名者請於截止日前回傳名單，謝謝！',
     letterSubject:buildLetterSubject(),
-    letter:'Dear 牧師,\n\n2027 除夕圍爐日期為 '+sd+' 中午，\n目前暫訂'+b.tables10+'桌10人桌 (教會、社區共'+c.totalTables+'桌)，\n總預算為 '+money(c.grossTotal)+'，視報名狀況再行調整。\n\n日期：'+sd+'\n時間：'+i.time+'\n地點：'+i.place+' ('+i.address+')\n預估費用：\n1. 餐廳：[每桌 '+money(b.price)+' + 服務費'+b.service+'%] x'+c.totalTables+'桌 = '+money(c.meal)+'\n2. 紅包：每人 '+money(b.redAmount)+'全聯禮券 x'+b.redCount+'包 = '+money(c.gift)+'\n3. 報名費：每人 '+money(i.fee)+' x'+c.a.length+'人 = '+money(c.expectedIncome)+'元\n(社區桌不收費、教會弟兄姊妹報名費'+money(i.fee)+')\n4. 教會預計墊款：'+money(c.subsidy)+' (由教會愛心奉獻支出)\n\n以上煩請牧師確認，感謝！',
+    letter:'Dear 牧師,\n\n2027 除夕圍爐日期為 '+sd+' 中午，\n目前暫訂'+b.tables10+'桌10人桌 (教會、社區共'+c.totalTables+'桌)，\n總預算為 '+money(c.grossTotal)+'，視報名狀況再行調整。\n\n日期：'+sd+'\n時間：'+i.time+'\n地點：'+i.place+' ('+i.address+')\n預估費用：\n1. 餐廳：[每桌 '+money(b.price)+' + 服務費'+b.service+'%] x'+c.totalTables+'桌 = '+money(c.meal)+'\n2. 紅包：每人 '+money(b.redAmount)+'全聯禮券 x'+b.redCount+'包 = '+money(c.gift)+'\n3. 報名費：每人 '+money(c.feePerPerson)+' x'+c.expectedCount+'人 = '+money(c.expectedIncome)+'元\n(社區桌不收費、教會弟兄姊妹報名費'+money(c.feePerPerson)+')\n4. 教會預計墊款：'+money(c.subsidy)+' (由教會愛心奉獻支出)\n\n以上煩請牧師確認，感謝！',
     letterHtml:buildLetterHTML()
   };
 }
