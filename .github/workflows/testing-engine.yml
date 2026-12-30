@@ -47,6 +47,7 @@ jobs:
           ln -s "$RUNNER_TEMP/testing-engine-deps/node_modules" node_modules
           node node_modules/playwright/cli.js install --with-deps chromium
       - run: node tests/assist/site-switch.browser.cjs
+      - run: node tests/assist/site-switch-track.browser.cjs
       - name: Run browser fixtures
         run: |
           node testing-engine/runner.mjs browser L3
