@@ -458,3 +458,12 @@ html[data-fill-closed] photo-reactions-bar{display:none!important}
 @media(prefers-reduced-motion:reduce){#feedback:target #feedbackForm:not([hidden]){animation:none;box-shadow:0 0 0 2px #d4ac5b99}}
 
 #feedbackName,#feedbackEditName{display:block;width:100%;max-width:320px;border:1px solid #d9ddd5;border-radius:9px;padding:10px 14px;background:white;color:var(--ink);font:inherit;margin-bottom:16px}
+
+/* Highlight administrator login only for a protected analytics deep link. */
+.account-menu.analytics-login-required[open] #authButton:not(:disabled){width:calc(100% - 12px);margin:6px;border:1px solid #d4ac5b;border-radius:8px;background:#fff8e5;animation:analytics-login-gold-pulse 1.9s ease-out infinite}
+.account-menu.analytics-login-required:not([open])>summary{border-color:#d4ac5b;animation:feedback-gold-pulse 1.9s ease-out infinite}
+@keyframes analytics-login-gold-pulse{
+  0%{box-shadow:0 0 0 2px #d4ac5bcc,inset 0 0 9px #e9bf7044}
+  72%,100%{box-shadow:0 0 0 5px #d4ac5b00,inset 0 0 9px #e9bf7018}
+}
+@media(prefers-reduced-motion:reduce){.account-menu.analytics-login-required[open] #authButton:not(:disabled),.account-menu.analytics-login-required:not([open])>summary{animation:none;box-shadow:0 0 0 2px #d4ac5b99}}
