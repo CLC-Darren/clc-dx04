@@ -1,6 +1,7 @@
 // 2026 CLC Christmas：所有表單免登入，新增即公開；只有兩位 Superuser 可刪除。
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
+import {bindMenuDismiss} from './menu-dismiss.js?v=1';
 import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229-branch';
 import {accessState,canViewEvent,canSubmitEvent,onAccessChange,startEventAccess,setEventAccess} from './event-access.js?v=20261229';
 import {createFeedbackController} from './feedback.js?v=20261230-name';
@@ -720,12 +721,7 @@ $('visitorPreviewButton').addEventListener('click',()=>{
   accountMenu.querySelector('summary').focus();
   toast(preview?'已切換至訪客檢視模式':'已返回管理員模式');
 });
-document.addEventListener('click',event=>{if(!accountMenu.contains(event.target))accountMenu.open=false});
-accountMenu.addEventListener('keydown',event=>{
-  if(event.key!=='Escape'||!accountMenu.open)return;
-  accountMenu.open=false;
-  accountMenu.querySelector('summary').focus();
-});
+bindMenuDismiss(document,'#accountMenu,.ana-filter');
 const voucherNoteDefault=$('voucherNoteText').textContent;
 const voucherNoteForm=$('voucherNoteForm');
 const voucherNoteInput=$('voucherNoteInput');
