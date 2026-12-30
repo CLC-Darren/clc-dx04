@@ -15,6 +15,11 @@
     <h3>牧師規劃信件（富文字編輯）</h3>
     <button type="button" class="secondary" id="copyLetter">複製內容</button>
   </div>
+  <div class="letter-subject-row">
+    <label for="letterSubject">信件標題</label>
+    <input id="letterSubject" type="text" aria-label="牧師規劃信件標題">
+    <button type="button" class="secondary" id="copyLetterSubject">複製標題</button>
+  </div>
   <div class="editor-toolbar" id="editorToolbar" role="toolbar" aria-label="文字格式工具列">
     <select id="edFont" aria-label="字體">
       <option value="">預設字體</option>
@@ -42,7 +47,7 @@
     <button type="button" data-cmd="insertUnorderedList" title="項目符號">• 清單</button>
   </div>
   <div id="letterEditor" class="wysiwyg-editor" contenteditable="true" aria-label="牧師規劃信件編輯區"></div>
-  <small class="note">格式說明：<span style="color:#c62828;font-weight:700">支出項目為紅字</span>、<span style="color:#1565c0;font-weight:700">預計報名收入為藍字</span>。修改預算或活動資訊時，對應金額將自動更新。</small>
+  <small class="note">總預算（餐費＋紅包）與各項金額會隨活動設定自動更新；<span style="background:#ffff00;color:#ff0000;font-weight:700;padding:0 3px">黃底紅字為總預算</span>，<span style="color:#ff0000;font-weight:700">紅字為教會預計墊款</span>（依預計報名收入計算）。</small>
 </div>
 </section>
 <section class="panel" id="edm"><div class="section-head"><h2>16:9 活動 EDM</h2><button id="download">下載 1920 × 1080 PNG</button></div><canvas id="poster" width="1920" height="1080" aria-label="除夕圍爐活動海報"></canvas><p class="note">海報跟隨活動資訊即時更新；截止日期暫訂，確認後直接修改。</p></section>

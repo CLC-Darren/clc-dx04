@@ -12,3 +12,12 @@
 .wysiwyg-editor{min-height:260px;background:#fff;border:1px solid #d7c7a9;border-radius:0 0 6px 6px;padding:14px 16px;line-height:1.7;color:#30251c;outline:none;overflow-y:auto}
 .wysiwyg-editor:focus{outline:2px solid #b88743;outline-offset:-1px}
 .wysiwyg-editor p{margin:0 0 8px}
+/* 防止編輯文字時穿透點到後方 DX 站內容 */
+main{position:relative;z-index:1;isolation:isolate}
+.panel{position:relative;z-index:1;pointer-events:auto}
+.letter-box{position:relative;z-index:2;isolation:isolate;pointer-events:auto}
+.editor-toolbar{position:relative;z-index:3;pointer-events:auto}
+.wysiwyg-editor{position:relative;z-index:2;pointer-events:auto;user-select:text;-webkit-user-select:text;background:#fff}
+.letter-subject-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.letter-subject-row label{font-weight:650;color:#664b38;font-size:14px;white-space:nowrap}
+.letter-subject-row input{flex:1;min-width:220px}

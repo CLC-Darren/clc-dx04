@@ -22,7 +22,7 @@ async function inheritDxLogin(){
   if(dxUid()!==uid){if(auth.currentUser)await signOut(auth);return false}
   return auth.currentUser?.uid===uid;
 }
-const $=id=>document.getElementById(id),clone=v=>JSON.parse(JSON.stringify(v)),cash=n=>'NT$'+Math.round(n).toLocaleString('zh-TW');
+const $=id=>document.getElementById(id),clone=v=>JSON.parse(JSON.stringify(v)),cash=n=>'NT$'+Math.round(n).toLocaleString('zh-TW'),money=n=>'$'+Math.round(n).toLocaleString('zh-TW'),shortDate=d=>String(d||'').replace(/^\d{4}\//,'').replace(/（/g,'(').replace(/）/g,')');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const details=[['title','活動名稱'],['date','活動日期'],['time','時間'],['place','地點'],['address','地址'],['contact','報名窗口'],['deadline','報名截止（暫訂）'],['fee','報名費／人','number'],['intro','邀請文字']];
 const budgets=[['tables10','10 人桌數','number'],['tables12','12 人桌數','number'],['price','10 人桌原價','number'],['service','服務費 %','number'],['redAmount','紅包單價','number'],['redCount','預計紅包份數','number']];
@@ -44,7 +44,7 @@ function budget(){
   const expectedIncome=a.length*data.info.fee;
   const actualPaidIncome=paid*data.info.fee;
   const subsidy=Math.max(0,meal+gift-expectedIncome);
-  return {a,paid,mealBase,serviceFee,meal,gift,expectedIncome,actualPaidIncome,subsidy,total:meal+gift-expectedIncome};
+  return {a,paid,mealBase,serviceFee,meal,gift,grossTotal:meal+gift,totalTables:b.tables10+b.tables12,expectedIncome,actualPaidIncome,subsidy,total:meal+gift-expectedIncome};
 }
 function metric(label,val){return '<div class="metric"><b>'+esc(val)+'</b><small>'+label+'</small></div>'}
 function renderStats(){
@@ -69,43 +69,70 @@ $('rows').addEventListener('click',e=>{if(e.target.dataset.remove===undefined)re
 $('add').onclick=()=>{rows().push({no:Math.max(0,...rows().map(r=>Number(r.no)||0))+1,name:'',phone:'',group:'',status:'空白',paid:false,red:'',notes:''});changed();renderRows();$('rows').lastElementChild?.querySelector('input')?.focus()};
 $('year').onchange=renderRows;
 
+function buildLetterSubject(){
+  const i=data.info,c=budget();
+  return '【2027 除夕圍爐】'+shortDate(i.date)+' 圍爐總預算 '+money(c.grossTotal);
+}
 function buildLetterHTML(){
   const i=data.info,b=data.budget,c=budget();
+  const sd=shortDate(i.date);
+  const tableDesc=(b.tables12>0
+    ? '10人桌 <span data-sync="tables10">'+esc(b.tables10)+'</span> 桌、12人桌 <span data-sync="tables12">'+esc(b.tables12)+'</span> 桌'
+    : '<span data-sync="tables10">'+esc(b.tables10)+'</span>桌10人桌');
   return [
-    '<p>Dear 牧師，</p>',
-    '<p><span data-sync="date">'+esc(i.date)+'</span> '+esc(i.title)+' 規劃如下：</p>',
-    '<p>時間：<span data-sync="time">'+esc(i.time)+'</span></p>',
-    '<p>地點：<span data-sync="place">'+esc(i.place)+'</span>（<span data-sync="address">'+esc(i.address)+'</span>）</p>',
-    '<p>預計桌數：10 人桌 <span data-sync="tables10">'+esc(b.tables10)+'</span> 桌、12 人桌 <span data-sync="tables12">'+esc(b.tables12)+'</span> 桌（預計報名 <span data-sync="count">'+esc(c.a.length)+'</span> 人）</p>',
-    '<p><span style="color:#c62828;font-weight:700">預估餐費（含服務費 <span data-sync="service">'+esc(b.service)+'</span>%）：<span data-sync="meal">'+cash(c.meal)+'</span>（未稅 <span data-sync="mealBase">'+cash(c.mealBase)+'</span>＋服務費 <span data-sync="serviceFee">'+cash(c.serviceFee)+'</span>）</span></p>',
-    '<p><span style="color:#c62828;font-weight:700">紅包支出（<span data-sync="redCount">'+esc(b.redCount)+'</span> 份 × <span data-sync="redAmount">'+cash(b.redAmount)+'</span>）：<span data-sync="gift">'+cash(c.gift)+'</span></span></p>',
-    '<p><span style="color:#1565c0;font-weight:700">預計報名收入（<span data-sync="count">'+esc(c.a.length)+'</span> 人 × <span data-sync="fee">'+cash(i.fee)+'</span>）：<span data-sync="expectedIncome">'+cash(c.expectedIncome)+'</span></span></p>',
-    '<p><span style="color:#c62828;font-weight:700">教會補助（依預計報名收入計算）：<span data-sync="subsidy">'+cash(c.subsidy)+'</span></span></p>',
+    '<p>Dear 牧師,</p>',
+    '<p><br></p>',
+    '<p>2027 除夕圍爐日期為 <span data-sync="shortDate">'+esc(sd)+'</span> 中午，</p>',
+    '<p>目前暫訂'+tableDesc+' (教會、社區共<span data-sync="totalTables">'+esc(c.totalTables)+'</span>桌)，</p>',
+    '<p><span style="background-color:#ffff00;font-weight:700">總預算為 <span style="color:#ff0000" data-sync="grossTotal">'+money(c.grossTotal)+'</span></span>，視報名狀況再行調整。</p>',
+    '<p><br></p>',
+    '<p><b>日期：</b><span data-sync="shortDate">'+esc(sd)+'</span></p>',
+    '<p><b>時間：</b><span data-sync="time">'+esc(i.time)+'</span></p>',
+    '<p><b>地點：</b><span data-sync="place">'+esc(i.place)+'</span> (<span data-sync="address">'+esc(i.address)+'</span>)</p>',
+    '<p><b>預估費用：</b></p>',
+    '<p>1. 餐廳：[每桌 <span data-sync="price">'+money(b.price)+'</span> + 服務費<span data-sync="service">'+esc(b.service)+'</span>%] x<span data-sync="totalTables">'+esc(c.totalTables)+'</span>桌 = <span data-sync="meal">'+money(c.meal)+'</span></p>',
+    '<p>2. 紅包：每人 <span data-sync="redAmount">'+money(b.redAmount)+'</span>全聯禮券 x<span data-sync="redCount">'+esc(b.redCount)+'</span>包 = <span data-sync="gift">'+money(c.gift)+'</span></p>',
+    '<p>3. 報名費：每人 <span data-sync="fee">'+money(i.fee)+'</span> x<span data-sync="count">'+esc(c.a.length)+'</span>人 = <span data-sync="expectedIncome">'+money(c.expectedIncome)+'</span>元</p>',
+    '<p>(社區桌不收費、教會弟兄姊妹報名費<span data-sync="fee">'+money(i.fee)+'</span>)</p>',
+    '<p>4. 教會預計墊款：<span style="color:#ff0000;font-weight:700" data-sync="subsidy">'+money(c.subsidy)+'</span> (由教會愛心奉獻支出)</p>',
+    '<p><br></p>',
     '<p>以上煩請牧師確認，感謝！</p>'
   ].join('');
 }
 function syncLetterValues(){
-  const ed=$('letterEditor');
-  if(!ed||!data)return;
+  if(!data)return;
   const i=data.info,b=data.budget,c=budget();
+  const subjEl=$('letterSubject');
+  if(subjEl){
+    const nextSubj=buildLetterSubject();
+    if(subjEl.value!==nextSubj){subjEl.value=nextSubj;data.copies.letterSubject=nextSubj}
+  }
+  const subjEl=$('letterSubject');
+  if(subjEl){subjEl.value=data.copies.letterSubject||buildLetterSubject();data.copies.letterSubject=subjEl.value}
+  const ed=$('letterEditor');
+  if(!ed)return;
   const map={
     date:i.date,
+    shortDate:shortDate(i.date),
     time:i.time,
     place:i.place,
     address:i.address,
     tables10:String(b.tables10),
     tables12:String(b.tables12),
+    totalTables:String(c.totalTables),
     count:String(c.a.length),
+    price:money(b.price),
     service:String(b.service),
-    meal:cash(c.meal),
-    mealBase:cash(c.mealBase),
-    serviceFee:cash(c.serviceFee),
+    meal:money(c.meal),
+    mealBase:money(c.mealBase),
+    serviceFee:money(c.serviceFee),
     redCount:String(b.redCount),
-    redAmount:cash(b.redAmount),
-    gift:cash(c.gift),
-    fee:cash(i.fee),
-    expectedIncome:cash(c.expectedIncome),
-    subsidy:cash(c.subsidy)
+    redAmount:money(b.redAmount),
+    gift:money(c.gift),
+    grossTotal:money(c.grossTotal),
+    fee:money(i.fee),
+    expectedIncome:money(c.expectedIncome),
+    subsidy:money(c.subsidy)
   };
   let updated=false;
   for(const el of ed.querySelectorAll('[data-sync]')){
@@ -121,11 +148,13 @@ function syncLetterValues(){
   }
 }
 function copies(){
-  const i=data.info,b=budget();
+  const i=data.info,b=data.budget,c=budget();
+  const sd=shortDate(i.date);
   return {
     sms:'【'+i.date+' '+i.title+'】\n新年快樂！教會邀請您 '+i.date+' '+i.time+' 在「'+i.place+'」一同用餐慶團圓！\n地址：'+i.address+'\n願上帝賜福您！',
     line:'【2027 '+i.title+'】\n區長們平安！\n'+i.intro+'\n時間：'+i.date+' '+i.time+'\n地點：'+i.place+'\n'+i.address+'\n費用：'+cash(i.fee)+'\n報名：'+i.contact+'\n截止日：'+i.deadline+'\n各牧區內若有過年期間家人不在身邊的弟兄姊妹，請區長協助將資訊私下傳給他們。當天教會會發一份小紅包，若有需要報名者請於截止日前回傳名單，謝謝！',
-    letter:'Dear 牧師，\n'+i.date+' 除夕圍爐規劃如下：\n時間：'+i.time+'\n地點：'+i.place+'\n'+i.address+'\n預估餐費（含服務費）：'+cash(b.meal)+'\n紅包支出：'+cash(b.gift)+'\n預計報名收入：'+cash(b.expectedIncome)+'\n教會補助：'+cash(b.subsidy)+'\n以上煩請牧師確認，感謝！',
+    letterSubject:buildLetterSubject(),
+    letter:'Dear 牧師,\n\n2027 除夕圍爐日期為 '+sd+' 中午，\n目前暫訂'+b.tables10+'桌10人桌 (教會、社區共'+c.totalTables+'桌)，\n總預算為 '+money(c.grossTotal)+'，視報名狀況再行調整。\n\n日期：'+sd+'\n時間：'+i.time+'\n地點：'+i.place+' ('+i.address+')\n預估費用：\n1. 餐廳：[每桌 '+money(b.price)+' + 服務費'+b.service+'%] x'+c.totalTables+'桌 = '+money(c.meal)+'\n2. 紅包：每人 '+money(b.redAmount)+'全聯禮券 x'+b.redCount+'包 = '+money(c.gift)+'\n3. 報名費：每人 '+money(i.fee)+' x'+c.a.length+'人 = '+money(c.expectedIncome)+'元\n(社區桌不收費、教會弟兄姊妹報名費'+money(i.fee)+')\n4. 教會預計墊款：'+money(c.subsidy)+' (由教會愛心奉獻支出)\n\n以上煩請牧師確認，感謝！',
     letterHtml:buildLetterHTML()
   };
 }
@@ -137,6 +166,13 @@ function renderCopies(){
   if(ed){
     if(data.copies.letterHtml){ed.innerHTML=data.copies.letterHtml;syncLetterValues()}
     else{ed.innerHTML=buildLetterHTML();data.copies.letterHtml=ed.innerHTML;data.copies.letter=ed.innerText}
+  }
+}
+for(const id of ['letterEditor','editorToolbar','letterSubject']){
+  const el=$(id);
+  if(!el)continue;
+  for(const evt of ['pointerdown','mousedown','click','keydown','keyup']){
+    el.addEventListener(evt,e=>e.stopPropagation());
   }
 }
 $('letterEditor').addEventListener('input',()=>{
@@ -176,6 +212,20 @@ $('edColor').addEventListener('input',e=>{
   data.copies.letterHtml=$('letterEditor').innerHTML;
   changed();
 });
+$('letterSubject').addEventListener('input',()=>{
+  if(!data)return;
+  data.copies.letterSubject=$('letterSubject').value;
+  changed();
+});
+$('copyLetterSubject').onclick=async()=>{
+  const val=$('letterSubject')?.value||'';
+  try{
+    await navigator.clipboard.writeText(val);
+    status('已複製信件標題');
+  }catch{
+    status('複製失敗，請選取標題手動複製');
+  }
+};
 $('copyLetter').onclick=async()=>{
   const ed=$('letterEditor');
   try{
