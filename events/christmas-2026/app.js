@@ -3,7 +3,7 @@ import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reacti
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
 import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229-branch';
 import {accessState,canViewEvent,canSubmitEvent,onAccessChange,startEventAccess,setEventAccess} from './event-access.js?v=20261229';
-import {createFeedbackController} from './feedback.js?v=20261230';
+import {createFeedbackController} from './feedback.js?v=20261230-anchor';
 import {countReportBranches,countServicesByBranch,missingCountServices,schedule} from './count-services.js';
 const configured=!Object.values(firebaseConfig).some(v=>!v||String(v).includes('PASTE_'));
 const [appSDK,authSDK,dbSDK]=configured?await Promise.all([

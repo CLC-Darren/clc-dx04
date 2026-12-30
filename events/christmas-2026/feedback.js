@@ -1,9 +1,44 @@
 import {canViewEvent,canSubmitEvent} from './event-access.js?v=20261229';
 
+// The deep link is resolved only after Firestore reveals the page and feedback panel.
+function installFeedbackAnchor(panel){
+  let armed=location.hash==='#feedback',frame=0,observer=null,stopTimer=0,started=false;
+  function stop(){
+    armed=false;started=false;
+    if(frame)cancelAnimationFrame(frame);frame=0;
+    observer?.disconnect();observer=null;
+    clearTimeout(stopTimer);stopTimer=0;
+  }
+  function schedule(){
+    if(!armed||frame||location.hash!=='#feedback'||panel.hidden)return;
+    frame=requestAnimationFrame(()=>{
+      frame=0;
+      if(!armed||location.hash!=='#feedback'||panel.hidden||!panel.getClientRects().length)return;
+      // Instant positioning avoids a long animated sweep from the top on mobile.
+      panel.scrollIntoView({block:'start',behavior:'instant'});
+      if(!started){
+        started=true;
+        // Meal/photo snapshots can expand sections above the form after first paint.
+        // Follow layout changes briefly, but never fight a user's scrolling or typing.
+        if(typeof ResizeObserver==='function'){
+          observer=new ResizeObserver(schedule);
+          observer.observe(document.querySelector('main')||panel);
+        }
+        stopTimer=setTimeout(stop,5000);
+      }
+    });
+  }
+  for(const type of ['wheel','touchstart','pointerdown','keydown'])window.addEventListener(type,stop,{passive:true});
+  window.addEventListener('hashchange',()=>{stop();armed=location.hash==='#feedback';schedule()});
+  window.addEventListener('load',schedule,{once:true});
+  return schedule;
+}
+
 export function createFeedbackController({db,sdk,isAdmin,toast}){
   const $=id=>document.getElementById(id);
   const ref=sdk.collection(db,'christmas2026','main','feedback');
   const panel=$('feedback'),form=$('feedbackForm'),text=$('feedbackText'),submit=$('feedbackSubmit');
+  const scrollFeedback=installFeedbackAnchor(panel);
   const status=$('feedbackStatus'),retry=$('feedbackRetry'),review=$('feedbackReview'),editor=$('feedbackEdit');
   const editText=$('feedbackEditText'),editStatus=$('feedbackEditStatus'),approve=$('feedbackApprove'),hide=$('feedbackHide'),cancel=$('feedbackCancel');
   let mode='',stop=null,epoch=0,rows=[],ready=false,sending=false,editing=null,editBusy=false;
@@ -53,6 +88,7 @@ export function createFeedbackController({db,sdk,isAdmin,toast}){
   }
   function sync(force=false){
     controls();
+    scrollFeedback();
     const next=!readable()?'hidden':isAdmin()?'admin':'public';
     if(!force&&next===mode)return;
     mode=next;const generation=++epoch;stop?.();stop=null;rows=[];ready=false;
