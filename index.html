@@ -1343,6 +1343,29 @@
           tx.set(ref,{items:next,updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:String(window.currentAdminEmail || '')},{merge:true});
         }).catch(err => console.warn('Weekly lyrics App registration failed',err)).finally(() => { weeklyPptBusy = false; });
       }
+      // Private CNY workspace: publish to the DX cabinet once, using existing rules.
+      const cnyLunch = {id:'cny-lunch',name:'除夕圍爐慶團圓',url:'https://clc-dx04.pages.dev/events/CNY-lunch/',icon:'https://clc-dx04.pages.dev/events/CNY-lunch/icon.svg',iconMode:'manual',homeVisible:false,openMode:'inside'};
+      const isCnyLunch = item => {
+        if (item?.id === cnyLunch.id) return true;
+        try {
+          const u = new URL(item?.url || '',cnyLunch.url);
+          return !!item?.url && u.origin === new URL(cnyLunch.url).origin &&
+            u.pathname.replace(/\/(?:index\.html)?$/,'') === '/events/CNY-lunch';
+        } catch (_) { return false; }
+      };
+      const needsCnyLunch = items => !items.some(isCnyLunch) && items.length < MAX_APPS;
+      let cnyLunchBusy = false, cnyLunchSnapshot = null;
+      function seedCnyLunch() {
+        if (!isAdmin() || cnyLunchBusy || !cnyLunchSnapshot || !needsCnyLunch(cnyLunchSnapshot)) return;
+        cnyLunchBusy = true;
+        const ref = window.db.collection('dx04_settings').doc('apps');
+        window.db.runTransaction(async tx => {
+          const snap = await tx.get(ref), data = snap.data() || {};
+          const items = Array.isArray(data.items) ? data.items : DEFAULT_APPS;
+          if (!needsCnyLunch(items)) return;
+          tx.set(ref,{items:[...items,cnyLunch],updatedAt:firebase.firestore.FieldValue.serverTimestamp(),updatedBy:String(window.currentAdminEmail || '')},{merge:true});
+        }).catch(err => console.warn('CNY lunch App registration failed',err)).finally(() => { cnyLunchBusy = false; });
+      }
       function renderCabinet() {
         if (tb.tab() !== 'all') return;
         const box = find('dxCabinetList'); box.replaceChildren();
@@ -1350,6 +1373,7 @@
         if (!isAdmin() || !cabinet) return;
         cabinet.closeMenu();
         seedWeeklyPpt();
+        seedCnyLunch();
         for (const a of apps.filter(a=>cabinet.matches(a,tb.value()))) {
           const row=document.createElement('div'); row.className='dx-cab-row';
           row.append(renderTile(a));
@@ -1390,6 +1414,9 @@
           );
           if (!merged.some(isWeeklyPpt) && (saved.some(weeklyPptRemoved) || apps.some(isWeeklyPpt))) {
             merged.push({id:weeklyPpt.id,removed:true});
+          }
+          if (!merged.some(isCnyLunch) && (saved.some(isCnyLunch) || apps.some(isCnyLunch))) {
+            merged.push({id:cnyLunch.id,removed:true});
           }
           if (merged.length > MAX_APPS) throw new Error('所有區域合計最多 ' + MAX_APPS + ' 個 App。');
           tx.set(ref, {
@@ -1610,6 +1637,7 @@
       window.addEventListener('clc-admin-changed', render);
       window.addEventListener('clc-admin-changed', seedArcadeApps);
       window.addEventListener('clc-admin-changed', seedWeeklyPpt);
+      window.addEventListener('clc-admin-changed', seedCnyLunch);
       // App list refresh after the existing auth gate; keep the rendered desktop interactive.
       const finish = () => {};
       try {
@@ -1618,10 +1646,12 @@
           const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : DEFAULT_APPS;
           arcadeSeedState=Array.isArray(snap.data()?.arcadeSeeded)?snap.data().arcadeSeeded:[];
           weeklyPptSnapshot = items;
+          cnyLunchSnapshot = items;
           const valid = items.filter(validItem);
           apps = valid.filter(inArea);
           seedArcadeApps();
           seedWeeklyPpt();
+          seedCnyLunch();
           try { localStorage.setItem(CACHE_KEY, JSON.stringify(valid)); } catch (_) {}
           render();
           checkEmbeds();
