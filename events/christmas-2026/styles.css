@@ -446,6 +446,10 @@ html[data-fill-closed] photo-reactions-bar{display:none!important}
 #lineSummaryText{min-height:300px;white-space:pre-wrap}
 
 /* Highlight the feedback form only when opened through its direct link. */
-#feedback:target #feedbackForm:not([hidden]){animation:count-button-pulse 1.9s ease-out infinite}
-#feedback:target #feedbackForm:focus-within{animation:none;box-shadow:0 0 0 2px #d83c3855}
-@media(prefers-reduced-motion:reduce){#feedback:target #feedbackForm:not([hidden]){animation:none;box-shadow:0 0 0 2px #d83c38a8}}
+#feedback:target #feedbackForm:not([hidden]){animation:feedback-gold-pulse 1.9s ease-out infinite}
+@keyframes feedback-gold-pulse{
+  0%{box-shadow:0 0 0 0 #d4ac5bbd,0 0 9px #e9bf7077}
+  72%,100%{box-shadow:0 0 0 9px #d4ac5b00,0 0 9px #e9bf7033}
+}
+#feedback:target #feedbackForm:focus-within{animation:none;box-shadow:0 0 0 2px #d4ac5b66}
+@media(prefers-reduced-motion:reduce){#feedback:target #feedbackForm:not([hidden]){animation:none;box-shadow:0 0 0 2px #d4ac5b99}}
