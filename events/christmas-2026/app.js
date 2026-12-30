@@ -14,7 +14,7 @@ const [appSDK,authSDK,dbSDK]=configured?await Promise.all([
   import('https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js')
 ]):[{},{},{}];
 const {initializeApp,getApps}=appSDK;
-const {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,signOut,onAuthStateChanged}=authSDK;
+const {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}=authSDK;
 const {getFirestore,collection,doc,addDoc,setDoc,deleteDoc,onSnapshot,getDocFromServer,serverTimestamp,runTransaction,updateDoc}=dbSDK;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -784,52 +784,8 @@ voucherNoteForm.addEventListener('submit',async event=>{
 setupForm();renderLogin();
 if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);state.auth=getAuth(app);feedbackController=createFeedbackController({db:state.db,sdk:dbSDK,isAdmin:admin,toast,requestDelete:id=>requestRecordDelete('feedback',id,'確定永久刪除這則聖誕季回饋？刪除後無法復原。')});startEventAccess(state.db,dbSDK);renderLogin();
   // 所在站台（DX／LF 入口）有登入就自動取回登入，不用再按；站台登出時一起清掉（2026-12-02）
+  import('/shared/auth/app-auth.v1.js?v=1').then(m=>m.adoptSiteLogin(appSDK,authSDK,state.auth)).catch(()=>{});
   const authStatus=$('accountAuthStatus');
-  // Direct analytics links attempt a single full-page Google sign-in.
-  // Keep the popup fallback because cross-origin redirect storage can be blocked.
-  const analyticsRedirectKey='clc_christmas_2026_analytics_redirect';
-  const directAnalyticsEntry=location.hash==='#analytics';
-  let redirectPending=false,redirectAttempted=false,redirectError=false;
-  try{redirectPending=sessionStorage.getItem(analyticsRedirectKey)==='pending'}catch{}
-  const redirectReady=redirectPending?getRedirectResult(state.auth).then(async result=>{
-    if(result?.user&&!await hasChristmasAccess(dbSDK,state.db,result.user)){
-      await signOut(state.auth);
-      redirectError=true;
-    }
-  }).catch(()=>{redirectError=true}):Promise.resolve();
-  const siteLoginReady=redirectReady.then(()=>import('/shared/auth/app-auth.v1.js?v=1')).then(m=>m.adoptSiteLogin(appSDK,authSDK,state.auth)).catch(()=>{});
-  function clearAnalyticsRedirect(){
-    try{sessionStorage.removeItem(analyticsRedirectKey)}catch{}
-  }
-  async function maybeRedirectAnalytics(){
-    if(!directAnalyticsEntry||location.hash!=='#analytics'||redirectAttempted||state.authBusy||!state.authReady||state.user)return;
-    redirectAttempted=true;
-    await siteLoginReady;
-    if(location.hash!=='#analytics'||state.auth.currentUser||state.user||state.authBusy)return;
-    if(redirectPending){
-      accountMenu.open=true;
-      authStatus.textContent=redirectError?'整頁登入未完成，請點選管理者登入重試。':'若未能完成整頁登入，請點選管理者登入。';
-      return;
-    }
-    // If session storage is inaccessible, do not risk a redirect loop.
-    try{sessionStorage.setItem(analyticsRedirectKey,'pending')}catch{return}
-    state.authBusy=true;
-    renderAccountButton();
-    authStatus.textContent='正在前往 Google 登入…';
-    try{
-      const provider=new GoogleAuthProvider();
-      provider.setCustomParameters({prompt:'select_account'});
-      await signInWithRedirect(state.auth,provider);
-    }catch(error){
-      console.warn('Christmas analytics redirect',error.code||error.message);
-      authStatus.textContent='整頁登入未完成，請點選管理者登入重試。';
-      accountMenu.open=true;
-    }finally{
-      state.authBusy=false;
-      renderAccountButton();
-    }
-  }
-  window.addEventListener('hashchange',()=>{if(location.hash!=='#analytics')clearAnalyticsRedirect()});
   $('authButton').addEventListener('click',async()=>{
     if(!state.authReady||state.authBusy)return;
     if(isVisitorPreview())return;
@@ -881,8 +837,6 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
       if(!isAdminUser(user))setVisitorPreview(false);
       renderLogin();loadChecklist();loadReminders();renderVoucherNote();
       if(location.hash==='#analytics'&&!isAdminUser(user)&&!state.authBusy){accountMenu.open=true;authStatus.textContent=user?'此連結僅限管理者，請使用有權限的 Google 帳號登入。':'請先登入管理者帳號，登入後將自動進入後台分析。';}
-      if(isAdminUser(user))clearAnalyticsRedirect();
-      else if(!user)void maybeRedirectAnalytics();
     }
   });
   const sub=(name,handler)=>onSnapshot(collectionRef(name),snap=>handler(snap),error=>{console.error('Firestore listener',name,error);notice(`讀取 ${name} 失敗：${safeMsg(error)}。請核對 Firestore Database → Rules 已 Publish。`,true)});
