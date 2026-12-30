@@ -695,7 +695,7 @@ async function openAnalytics(){
   state.exportBusy=true;renderAccountButton();accountMenu.open=false;
   try{
     if(!analyticsController){
-      const {createAnalyticsController}=await import('./analytics-ui.js?v=20261230-responsive');
+      const {createAnalyticsController}=await import('./analytics-ui.js?v=20261230-share');
       if(!admin())return;
       analyticsController=createAnalyticsController({db:state.db,sdk:dbSDK,isAuthorized:admin,toast,exportOptions:()=>({db:state.db,sdk:dbSDK,isAuthorized:admin,seed,voucherNoteDefault})});
     }
@@ -712,6 +712,7 @@ $('exportAllButton').addEventListener('click',()=>{
 window.addEventListener('hashchange',()=>{
   analyticsController?.sync();
   if(admin()&&location.hash==='#analytics')openAnalytics();
+  else if(state.authReady&&location.hash==='#analytics'&&!isAdminUser(state.user)){accountMenu.open=true;$('accountAuthStatus').textContent='請先登入管理者帳號，登入後將自動進入後台分析。';}
 });
 $('visitorPreviewButton').addEventListener('click',()=>{
   if(!isAdminUser(state.user)||state.authBusy)return;
@@ -833,6 +834,7 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
       state.authReady=true;
       if(!isAdminUser(user))setVisitorPreview(false);
       renderLogin();loadChecklist();loadReminders();renderVoucherNote();
+      if(location.hash==='#analytics'&&!isAdminUser(user)&&!state.authBusy){accountMenu.open=true;authStatus.textContent=user?'此連結僅限管理者，請使用有權限的 Google 帳號登入。':'請先登入管理者帳號，登入後將自動進入後台分析。';}
     }
   });
   const sub=(name,handler)=>onSnapshot(collectionRef(name),snap=>handler(snap),error=>{console.error('Firestore listener',name,error);notice(`讀取 ${name} 失敗：${safeMsg(error)}。請核對 Firestore Database → Rules 已 Publish。`,true)});
