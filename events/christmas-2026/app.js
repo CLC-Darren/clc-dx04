@@ -113,7 +113,7 @@ function renderAccountButton(){
   summary.title=preview?'訪客檢視中 · 開啟選單返回管理員':'帳號選單';
   $('accountMenu').classList.toggle('visitor-preview',preview);
 }
-function renderLogin(){renderAccountButton();renderAccessUI();$('feedbackSummary').hidden=!admin();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('一般填報免登入，送出後立即公開；活動回饋需經管理員審核。');renderSections();renderCounts();renderCentralAssets();feedbackController?.sync()}
+function renderLogin(){renderAccountButton();renderAccessUI();syncLineSummary();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('一般填報免登入，送出後立即公開；活動回饋需經管理員審核。');renderSections();renderCounts();renderCentralAssets();feedbackController?.sync()}
 function formField([name,label,type,options],value){const v=esc(value??'');if(type==='select')return `<label>${esc(label)}<select name="${name}">${options.map(s=>`<option ${s===String(value)?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;if(type==='textarea')return `<label class="full">${esc(label)}<textarea name="${name}" maxlength="1200">${v}</textarea></label>`;return `<label>${esc(label)}<input name="${name}" type="${type}" ${type==='number'?'min="0" max="5000" step="1"':'maxlength="250"'} value="${v}"></label>`}
 function readEditor(){const s=baseFor(state.current);if(!s)return null;const form=new FormData($('editForm'));const obj={};for(const [name] of fields[s.type])obj[name]=String(form.get(name)||'').trim();return obj}
 function saveLocal(){if(!state.current)return;try{localStorage.setItem(localPrefix+state.current,JSON.stringify({fields:readEditor(),reporter:$('editReporter').value.trim()}))}catch{}}
@@ -545,27 +545,78 @@ onAccessChange((current,previous)=>{
 });
 
 const accountMenu=$('accountMenu');
-$('feedbackSummary').addEventListener('click',async()=>{
-  if(!admin()||!state.db)return;
-  const button=$('feedbackSummary');button.disabled=true;
+// Admin-only LINE draft. Reuse existing count data; never expose pending/private records.
+const linePanel=$('lineSummary'),lineText=$('lineSummaryText'),lineStatus=$('lineSummaryStatus'),lineRefresh=$('lineSummaryRefresh'),lineCopy=$('lineSummaryCopy');
+let lineActive=false,lineGeneration=0,lineBusy=false,lineBaseline='',lineTotal=null;
+function lineMessage(total){
+  const url=new URL(location.pathname,location.origin);url.hash='feedback';
+  return [
+    '🎄 2026 聖誕季｜接待服事總結',
+    '',
+    '感謝神，也謝謝每一位投入聖誕季服事的同工！',
+    '今年聖誕季，依目前回報，我們累計接待了 '+total.toLocaleString('zh-TW')+' 人次新朋友。謝謝大家同心配搭，讓每一位來到我們當中的新朋友，都能感受到歡迎與神的愛。',
+    '',
+    '也歡迎大家分享這次服事中做得好的地方、遇到的問題，以及未來可以改進的建議，讓我們一起預備更好的下一次！',
+    '',
+    '📝 聖誕季回饋表單',
+    url.href,
+    '',
+    '謝謝大家，讓我們明年繼續一起努力！❤️'
+  ].join('\n');
+}
+function lineControls(){
+  linePanel.hidden=!admin();
+  lineRefresh.disabled=!admin()||lineBusy;
+  lineText.disabled=!admin()||lineBusy||lineTotal===null;
+  lineCopy.disabled=lineText.disabled||!lineText.value.trim();
+}
+function applyLineTotal(total,force=false){
+  if(!lineActive||!admin())return;
+  if(!force&&lineText.value!==lineBaseline){
+    if(total!==lineTotal)lineStatus.textContent='新人總人次已更新為 '+total.toLocaleString('zh-TW')+'；請確認文案中的數字，或重新帶入最新資料。';
+    return;
+  }
+  lineTotal=total;lineBaseline=lineMessage(total);lineText.value=lineBaseline;
+  lineStatus.textContent='已帶入最新回報：'+total.toLocaleString('zh-TW')+' 人次 · 可編輯後複製';
+  lineControls();
+}
+async function refreshLineSummary(){
+  if(!admin()||!state.db||lineBusy)return;
+  const generation=lineGeneration;
+  lineBusy=true;lineStatus.textContent='讀取最新新人回報…';lineControls();
   try{
     const snap=await dbSDK.getDocsFromServer(collectionRef('counts'));
+    if(generation!==lineGeneration||!admin())return;
+    applyLineTotal(snap.docs.reduce((n,r)=>n+Math.max(0,Number(r.data().count)||0),0),true);
+  }catch(error){
+    if(generation===lineGeneration)lineStatus.textContent='無法取得最新數字：'+safeMsg(error)+'。請重試。';
+  }finally{
+    if(generation===lineGeneration){lineBusy=false;lineControls()}
+  }
+}
+function syncLineSummary(){
+  const next=admin();
+  linePanel.hidden=!next;
+  if(next===lineActive)return;
+  lineActive=next;++lineGeneration;lineBusy=false;lineBaseline='';lineTotal=null;lineText.value='';lineStatus.textContent='讀取中…';lineControls();
+  if(next)refreshLineSummary();
+}
+lineRefresh.addEventListener('click',()=>{
+  if(!admin())return;
+  if(lineText.value!==lineBaseline&&!confirm('重新帶入最新資料會還原目前編輯的文案，確定繼續？'))return;
+  refreshLineSummary();
+});
+lineText.addEventListener('input',lineControls);
+lineCopy.addEventListener('click',async()=>{
+  if(!admin()||lineCopy.disabled)return;
+  const message=lineText.value;
+  try{await navigator.clipboard.writeText(message);if(admin())toast('已複製 LINE 總結，可直接貼上發布。')}
+  catch{
     if(!admin())return;
-    const total=snap.docs.reduce((n,r)=>n+Math.max(0,Number(r.data().count)||0),0);
-    const url=new URL(location.pathname,location.origin);url.hash='feedback';
-    const message=[
-      '🎄 2026 聖誕季｜接待服事總結',
-      '',
-      '感謝神，也謝謝每一位投入聖誕季接待與各項服事的同工！本次聖誕季依目前回報，累計接待 '+total.toLocaleString('zh-TW')+' 人次新朋友。',
-      '願每一位新朋友都能持續感受到神的愛，也謝謝大家一起付出、彼此配搭。',
-      '',
-      '歡迎大家分享這次服事的亮點、遇到的問題與改進建議，讓明年的聖誕季做得更好！',
-      '回饋表單：'+url.href
-    ].join('\n');
-    try{await navigator.clipboard.writeText(message);toast('已複製 LINE 總結。')}
-    catch{window.prompt('請複製以下 LINE 總結：',message)}
-  }catch(error){toast('無法取得最新新人數字：'+safeMsg(error))}
-  finally{button.disabled=false}
+    lineText.focus();lineText.select();lineText.setSelectionRange(0,lineText.value.length);
+    if(document.execCommand?.('copy'))toast('已複製 LINE 總結，可直接貼上發布。');
+    else lineStatus.textContent='已選取文案，請使用裝置的複製功能。';
+  }
 });
 $('exportAllButton').addEventListener('click',async()=>{
   if(!admin()||!state.db||state.exportBusy)return;
@@ -700,7 +751,7 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
   const sub=(name,handler)=>onSnapshot(collectionRef(name),snap=>handler(snap),error=>{console.error('Firestore listener',name,error);notice(`讀取 ${name} 失敗：${safeMsg(error)}。請核對 Firestore Database → Rules 已 Publish。`,true)});
   sub('sections',snap=>{state.sections=new Map(snap.docs.map(d=>[d.id,d.data()]));renderSections()});
   sub('publicUpdates',snap=>{state.updates=new Map(snap.docs.map(d=>[d.id,d.data()]));renderSections();renderVoucherNote()});
-  sub('counts',snap=>{state.counts=new Map(snap.docs.map(d=>[d.id,d.data()]));state.countsReady=true;renderCounts()});
+  sub('counts',snap=>{state.counts=new Map(snap.docs.map(d=>[d.id,d.data()]));state.countsReady=true;renderCounts();if(lineActive&&!lineBusy&&!snap.metadata?.fromCache&&!snap.metadata?.hasPendingWrites)applyLineTotal([...state.counts.values()].reduce((n,r)=>n+Math.max(0,Number(r.count)||0),0))});
   setInterval(renderCountReminders,1000);
   document.addEventListener('visibilitychange',renderCountReminders);
   sub('centralAssets',snap=>{state.centralAssets=new Map(snap.docs.map(d=>[d.id,d.data()]));renderCentralAssets()});

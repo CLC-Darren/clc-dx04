@@ -10,7 +10,7 @@
   <link rel="icon" href="assets/favicon-32.png?v=20261111" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261230-feedback">
+  <link rel="stylesheet" href="styles.css?v=20261230-line-summary">
 </head>
 <body>
   <a class="skip-link" href="#overview">跳至主要內容</a>
@@ -180,7 +180,7 @@
         <div class="reminders-actions"><small id="remindersStatus" role="status">讀取中…</small><button id="remindersRetry" class="secondary-btn" type="button" hidden>重新讀取</button><span>Enter 儲存 · Shift+Enter 換行</span><button id="remindersSave" class="primary-btn" type="submit" disabled>儲存</button></div>
       </form>
       <div id="feedback" class="feedback-panel" hidden aria-labelledby="feedbackTitle">
-        <div class="feedback-head"><h3 id="feedbackTitle">聖誕季回饋</h3><button id="feedbackSummary" class="secondary-btn" type="button" hidden>複製 LINE 總結</button></div>
+        <h3 id="feedbackTitle">聖誕季回饋</h3>
         <form id="feedbackForm" class="reminders-form feedback-form" hidden>
           <label for="feedbackText">你覺得哪些地方做得好？有哪些問題、建議或需要改進的地方？</label>
           <textarea id="feedbackText" name="text" rows="4" maxlength="1500" required placeholder="請填寫回饋或建議（請勿填入個人或敏感資料）"></textarea>
@@ -205,6 +205,13 @@
         <div id="feedbackApproved" class="feedback-list"></div>
         <details id="feedbackRejectedWrap" hidden><summary>未公開回饋</summary><div id="feedbackRejected" class="feedback-list"></div></details>
       </div>
+      <section id="lineSummary" class="feedback-panel" aria-labelledby="lineSummaryTitle" hidden>
+        <div class="feedback-head"><h3 id="lineSummaryTitle">LINE 結案總結</h3><button id="lineSummaryRefresh" class="secondary-btn" type="button">重新帶入最新資料</button></div>
+        <div class="reminders-form feedback-form">
+          <textarea id="lineSummaryText" aria-label="LINE 發布文案" rows="10" disabled placeholder="正在讀取最新新人回報資料…"></textarea>
+          <div class="reminders-actions"><small id="lineSummaryStatus" role="status">讀取中…</small><button class="primary-btn" id="lineSummaryCopy" type="button" disabled>複製 LINE 總結</button></div>
+        </div>
+      </section>
     </section>
   </main>
   <nav class="mobile-nav" aria-label="手機快速導覽"><a href="#timeline">四週行程</a><a href="#workstreams">工作進度</a><a href="#attendees">新人回報</a><a href="#activity" data-admin-activity hidden>修改紀錄</a><a href="#reminders">提醒備註</a></nav>
@@ -313,7 +320,7 @@
   </dialog>
   <dialog id="installHelpDialog" class="install-help-dialog" aria-labelledby="installHelpTitle"><div class="install-help-header"><h2 id="installHelpTitle">建立桌面捷徑</h2><button id="installHelpClose" type="button" aria-label="關閉說明">×</button></div><p id="installHelpText"></p><button type="button" id="installHelpDone" class="primary-btn">知道了</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261230-feedback"></script>
+  <script type="module" src="app.js?v=20261230-line-summary"></script>
   <script type="module" src="meal-public.js?v=20261229-event-access"></script>
   <script defer src="modal-ui.js?v=20261201-count-halo"></script>
   <script defer src="pwa.js?v=20261111-shortcut-v2"></script>

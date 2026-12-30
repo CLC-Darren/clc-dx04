@@ -441,3 +441,6 @@ html[data-fill-closed] photo-reactions-bar{display:none!important}
 #feedbackRejectedWrap summary{cursor:pointer;margin-bottom:10px;color:var(--muted)}
 
 .feedback-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.feedback-head h3{margin:0}.feedback-panel [hidden]{display:none!important}
+
+#lineSummary[hidden]{display:none!important}
+#lineSummaryText{min-height:300px;white-space:pre-wrap}
