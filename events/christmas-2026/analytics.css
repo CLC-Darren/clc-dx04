@@ -1,0 +1,58 @@
+/* Administrator analytics, scoped to the dashboard dialog. */
+.ana-dialog{width:min(1320px,97vw);max-width:97vw;height:min(94dvh,1000px);max-height:94dvh;padding:0;border:1px solid #dbe0d6;border-radius:18px;background:#f7f7f0;color:#203d32;overflow:hidden}
+.ana-dialog::backdrop{background:rgba(9,22,16,.70)}
+.ana-dialog [hidden]{display:none!important}
+.ana-shell{display:flex;flex-direction:column;height:100%;min-height:0}
+.ana-header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 24px;background:#203d32;color:#fff}
+.ana-header h2{margin:0;font-size:1.6rem;color:#fff;letter-spacing:.02em}
+.ana-header p{margin:2px 0 0;color:#e5e8dc;font-size:.83rem}
+.ana-header-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.ana-header-actions .secondary-btn{color:white;border-color:#98b3a2;background:transparent}
+.ana-body{overflow:auto;flex:1;padding:20px 24px 32px;overscroll-behavior:contain}
+.ana-status{font-size:13px;color:#627367;margin-bottom:12px;overflow-wrap:anywhere}
+.ana-filters{display:flex;gap:9px;flex-wrap:wrap;align-items:flex-start}
+.ana-filter{position:relative;min-width:135px;flex:1;border:1px solid #d8ded4;background:#fff;border-radius:9px}
+.ana-filter summary{padding:10px 12px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:4px;list-style:none}
+.ana-filter summary::after{content:'▾';color:#607765}
+.ana-filter summary span{font-size:12px;color:#68796b;font-weight:400;margin-left:auto}
+.ana-filter>div{position:absolute;top:100%;left:0;min-width:100%;width:max-content;max-width:80vw;max-height:300px;overflow:auto;background:#fff;padding:8px 12px;border:1px solid #d8ded4;border-radius:8px;z-index:6;box-shadow:0 12px 20px #203d3222}
+.ana-filter label,.ana-export-list label{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:14px}
+.ana-dialog input[type=checkbox]{width:17px;height:17px;accent-color:#35634e;flex-shrink:0}
+.ana-tabs{display:flex;gap:4px;overflow:auto;border-bottom:1px solid #d8ded4;margin:20px 0 16px}
+.ana-tabs button{border:0;background:transparent;color:#647769;font-weight:650;padding:11px 18px;white-space:nowrap;cursor:pointer;border-bottom:3px solid transparent;font-size:14px}
+.ana-tabs button.active{border-bottom-color:#b48a43;color:#203d32}
+.ana-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.ana-kpi,.ana-card,.ana-chart{background:#fff;border:1px solid #dfe3d9;border-radius:12px;padding:16px;min-width:0}
+.ana-kpi{display:flex;flex-direction:column;gap:7px}
+.ana-kpi span{font-size:13px;color:#637367}
+.ana-kpi strong{font-size:clamp(22px,3vw,31px);color:#35634e;font-variant-numeric:tabular-nums;line-height:1.2}
+.ana-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.ana-chart h3,.ana-card h3{margin:0 0 12px;font-size:1.05rem;color:#203d32}
+.ana-chart svg{width:100%;height:auto;max-height:300px;overflow:visible;font-family:inherit}
+.ana-chart svg text{font-size:12px;fill:#576b5d}
+.ana-legend{display:flex;gap:8px 16px;flex-wrap:wrap;justify-content:center;color:#526558;font-size:12px;margin-top:6px}
+.ana-legend span{display:flex;align-items:center;gap:5px}
+.ana-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.ana-note{color:#7b847a;font-size:12px;margin:9px 0 0;line-height:1.5}
+.ana-empty{padding:50px 16px;text-align:center;color:#7b847a}
+.ana-table-wrap{overflow:auto;max-width:100%;border:1px solid #dfe3d9;border-radius:9px}
+.ana-dialog table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap;background:white}
+.ana-dialog th,.ana-dialog td{padding:10px 11px;text-align:left;border-bottom:1px solid #e2e6df;vertical-align:top}
+.ana-dialog th{background:#e7ede5;color:#203d32;position:sticky;top:0}
+.ana-dialog td{max-width:340px;white-space:normal;overflow-wrap:anywhere}
+.ana-dialog th button{padding:0;background:none;border:0;color:inherit;font:inherit;font-weight:600;cursor:pointer}
+.ana-flag{color:#a96924}
+.ana-actions,.ana-detail-bar{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin:14px 0 4px}
+.ana-detail-bar{justify-content:space-between;margin:0 0 10px}
+.ana-detail-bar label{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.ana-dialog input:not([type=checkbox]),.ana-dialog textarea{font:inherit;border:1px solid #cdd8cd;border-radius:7px;padding:9px 10px;max-width:100%;color:#203d32;background:#fff}
+.ana-card{margin-top:14px}
+.ana-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ana-edit-grid label{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.ana-edit-grid label:last-child{grid-column:1/-1}
+.ana-export-list{display:grid;gap:4px}
+.ana-dialog .secondary-btn,.ana-dialog .primary-btn{white-space:normal}
+@media(max-width:700px){.ana-dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;margin:0}.ana-header{padding:13px 12px;align-items:flex-start}.ana-header h2{font-size:1.3rem}.ana-header-actions{gap:5px}.ana-header-actions button{font-size:12px;padding:8px}.ana-body{padding:12px 12px 24px}.ana-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ana-kpi{padding:12px}.ana-chart-grid{grid-template-columns:1fr}.ana-filter{min-width:42%}.ana-tabs button{padding:10px 13px}.ana-edit-grid{grid-template-columns:1fr}.ana-filter>div{width:100%}}
+
+.ana-plot-scroll{max-width:100%;overflow-x:auto;overflow-y:hidden}
+@media(max-width:700px){.ana-plot-scroll svg{min-width:480px}}

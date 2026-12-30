@@ -31,7 +31,7 @@ function metadata(value){
 const asText=v=>typeof v==='object'&&v!==null?JSON.stringify(metadata(v),null,2):text(v);
 const clip=(s,n)=>Array.from(text(s)).slice(0,n).join('');
 const libraryPromises=new Map();
-function loadScript(name,src,ready){
+export function loadScript(name,src,ready){
   if(ready())return Promise.resolve(ready());
   if(libraryPromises.has(name))return libraryPromises.get(name);
   const promise=new Promise((resolve,reject)=>{
@@ -221,24 +221,48 @@ export function wordBlocks(data){
   }
   return b;
 }
-export async function exportChristmasZip(options){
+// Independent reusable exports; dashboard can select only what is needed.
+export async function exportChristmasArtifacts(options,selected=['proposal','numbers','notes']){
   const {isAuthorized,onProgress=()=>{}}=options;
   const guard=()=>{if(!isAuthorized())throw new Error('管理員身分已變更，已停止匯出')};
-  guard();onProgress('正在讀取完整聖誕季資料…');
-  const data=await readChristmasData(options);guard();onProgress('正在載入匯出工具…');
+  guard();onProgress('正在讀取聖誕季資料…');
+  const data=await readChristmasData(options);guard();
+  const artifacts=[];
+  if(selected.includes('proposal')){
+    onProgress('正在製作提案簡報…');
+    const Pptx=await loadScript('PowerPoint','https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',()=>window.PptxGenJS||window.pptxgen);
+    artifacts.push({name:'2026_餐點布置提案與照片.pptx',data:await makePresentation(Pptx,data)});
+  }
+  guard();
+  if(selected.includes('numbers')){
+    onProgress('正在製作 2026 數字報表…');
+    const XLSX=await loadScript('Excel','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',()=>window.XLSX);
+    artifacts.push({name:'2026_數字與工作統計.xlsx',data:buildWorkbook(XLSX,data)});
+  }
+  guard();
+  if(selected.includes('notes')){
+    onProgress('正在製作工作備註…');
+    const engine=await loadScript('Export Engine','/shared/engines/export/export.v1.js?v=3ec4953',()=>window.CLCExport);
+    artifacts.push({name:'2026_工作備註與回饋.docx',data:await engine.word(wordBlocks(data),{name:'聖誕季工作備註',paper:'A4',font:'Microsoft JhengHei',save:()=>{}})});
+  }
+  guard();return artifacts;
+}
+export async function saveChristmasArtifacts(artifacts,{isAuthorized,onProgress=()=>{},zipName='CLC_Christmas_完整匯出.zip',forceZip=false}){
+  if(!isAuthorized())throw new Error('管理員身分已變更');
+  if(!artifacts.length)throw new Error('請至少選擇一項');
   const engine=await loadScript('Export Engine','/shared/engines/export/export.v1.js?v=3ec4953',()=>window.CLCExport);
-  const [JSZip,Pptx,XLSX]=await Promise.all([
-    engine.load('JSZip'),
-    loadScript('PowerPoint','https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js',()=>window.PptxGenJS||window.pptxgen),
-    loadScript('Excel','https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',()=>window.XLSX)
-  ]);
-  guard();onProgress('正在製作提案簡報…');
-  const pptx=await makePresentation(Pptx,data);guard();onProgress('正在製作 Excel 報表…');
-  const xlsx=buildWorkbook(XLSX,data);guard();onProgress('正在製作 Word 備註…');
-  const docx=await engine.word(wordBlocks(data),{name:'聖誕季工作備註',paper:'A4',font:'Microsoft JhengHei',save:()=>{}});
-  guard();onProgress('正在打包 ZIP…');
-  const zip=new JSZip();zip.file('01_聖誕季提案與照片.pptx',pptx);zip.file('02_聖誕季數字統計.xlsx',xlsx);zip.file('03_聖誕季工作備註.docx',docx);
+  if(!isAuthorized())throw new Error('管理員身分已變更');
+  if(artifacts.length===1&&!forceZip){
+    const item=artifacts[0];const blob=item.data instanceof Blob?item.data:new Blob([item.data],{type:'application/octet-stream'});
+    engine.save(blob,item.name);return item.name;
+  }
+  onProgress('正在打包 ZIP…');
+  const JSZip=await engine.load('JSZip'),zip=new JSZip();
+  for(const item of artifacts)zip.file(item.name,item.data);
   const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:3}});
-  guard();const filename='CLC_Christmas_2026_完整匯出_'+data.exportedAt.slice(0,10)+'.zip';
-  engine.save(blob,filename);return filename;
+  if(!isAuthorized())throw new Error('管理員身分已變更');
+  engine.save(blob,zipName);return zipName;
+}
+export async function exportChristmasZip(options){
+  return saveChristmasArtifacts(await exportChristmasArtifacts(options),{...options,forceZip:true});
 }

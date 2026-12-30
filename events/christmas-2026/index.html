@@ -11,6 +11,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="styles.css?v=20261230-feedback-name">
+  <link rel="stylesheet" href="analytics.css?v=20261230-1">
 </head>
 <body>
   <a class="skip-link" href="#overview">跳至主要內容</a>
@@ -28,17 +29,17 @@
       <details id="accountMenu" class="account-menu">
         <summary aria-label="帳號選單"><span aria-hidden="true"></span></summary>
         <div class="account-menu-panel">
-          <button id="visitorPreviewButton" type="button" aria-pressed="false" hidden>檢視模式（訪客）</button>
-          <button id="exportAllButton" type="button" hidden>一鍵匯出所有資料（ZIP）</button>
           <button id="authButton" type="button" aria-describedby="accountAuthStatus" disabled>管理者登入</button>
+          <button id="visitorPreviewButton" type="button" aria-pressed="false" hidden>檢視模式</button>
+          <button id="exportAllButton" type="button" hidden>後台分析</button>
           <p id="accountAuthStatus" class="account-menu-status" role="status">正在載入登入功能…</p>
           <div id="eventAccessSettings" hidden>
-            <label class="account-switch">開放填報所有資料<input id="submissionsOpenSwitch" type="checkbox" role="switch" disabled></label>
             <label class="account-switch">開放站台<input id="siteOpenSwitch" type="checkbox" role="switch" disabled></label>
+            <label class="account-switch">開放填表<input id="submissionsOpenSwitch" type="checkbox" role="switch" disabled></label>
             <p id="eventAccessStatus" class="account-menu-status" role="status"></p>
           </div>
           <div id="mealReviewSettings" hidden>
-            <label class="account-switch">自動審核餐點與布置照片修改
+            <label class="account-switch">自動審核 (餐點與布置)
               <input id="mealAutoApprove" type="checkbox" role="switch" aria-describedby="mealAutoApproveStatus" disabled>
             </label>
             <p id="mealAutoApproveStatus" role="status"></p>
@@ -327,7 +328,7 @@
   </dialog>
   <dialog id="installHelpDialog" class="install-help-dialog" aria-labelledby="installHelpTitle"><div class="install-help-header"><h2 id="installHelpTitle">建立桌面捷徑</h2><button id="installHelpClose" type="button" aria-label="關閉說明">×</button></div><p id="installHelpText"></p><button type="button" id="installHelpDone" class="primary-btn">知道了</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261230-feedback-name"></script>
+  <script type="module" src="app.js?v=20261230-analytics"></script>
   <script type="module" src="meal-public.js?v=20261229-event-access"></script>
   <script defer src="modal-ui.js?v=20261201-count-halo"></script>
   <script defer src="pwa.js?v=20261111-shortcut-v2"></script>

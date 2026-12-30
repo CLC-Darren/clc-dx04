@@ -31,7 +31,7 @@ const fields={
   session:[['leader','現場 Leader／配搭窗口','text'],['team','接待人力分配','text'],['people','預計同工人數','number'],['notes','待確認事項／備註','textarea']]
 };
 const state={db:null,auth:null,authReady:false,authBusy:false,user:null,sections:new Map(),updates:new Map(),counts:new Map(),countsReady:false,centralAssets:new Map(),current:null,sending:false};
-let feedbackController=null;
+let feedbackController=null,analyticsController=null;
 const isAdminUser=user=>!!user?.emailVerified&&superusers.includes((user.email||'').toLowerCase());
 const admin=()=>isAdminUser(state.user)&&!isVisitorPreview();
 const collectionRef=name=>collection(state.db,'christmas2026','main',name);
@@ -107,13 +107,13 @@ function renderAccountButton(){
   previewButton.disabled=state.authBusy;
   const exportButton=$('exportAllButton');
   exportButton.hidden=!admin();exportButton.disabled=!!state.exportBusy||state.authBusy;
-  previewButton.textContent=preview?'返回管理員模式':'檢視模式（訪客）';
+  previewButton.textContent=preview?'返回管理員模式':'檢視模式';
   previewButton.setAttribute('aria-pressed',String(preview));
   summary.setAttribute('aria-label',preview?'帳號選單（訪客檢視中）':'帳號選單');
   summary.title=preview?'訪客檢視中 · 開啟選單返回管理員':'帳號選單';
   $('accountMenu').classList.toggle('visitor-preview',preview);
 }
-function renderLogin(){renderAccountButton();renderAccessUI();syncLineSummary();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('一般填報免登入，送出後立即公開；活動回饋需經管理員審核。');renderSections();renderCounts();renderCentralAssets();feedbackController?.sync()}
+function renderLogin(){renderAccountButton();renderAccessUI();syncLineSummary();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('一般填報免登入，送出後立即公開；活動回饋需經管理員審核。');renderSections();renderCounts();renderCentralAssets();feedbackController?.sync();analyticsController?.sync()}
 function formField([name,label,type,options],value){const v=esc(value??'');if(type==='select')return `<label>${esc(label)}<select name="${name}">${options.map(s=>`<option ${s===String(value)?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;if(type==='textarea')return `<label class="full">${esc(label)}<textarea name="${name}" maxlength="1200">${v}</textarea></label>`;return `<label>${esc(label)}<input name="${name}" type="${type}" ${type==='number'?'min="0" max="5000" step="1"':'maxlength="250"'} value="${v}"></label>`}
 function readEditor(){const s=baseFor(state.current);if(!s)return null;const form=new FormData($('editForm'));const obj={};for(const [name] of fields[s.type])obj[name]=String(form.get(name)||'').trim();return obj}
 function saveLocal(){if(!state.current)return;try{localStorage.setItem(localPrefix+state.current,JSON.stringify({fields:readEditor(),reporter:$('editReporter').value.trim()}))}catch{}}
@@ -686,12 +686,14 @@ lineTemplateForm.addEventListener('submit',async event=>{
 $('exportAllButton').addEventListener('click',async()=>{
   if(!admin()||!state.db||state.exportBusy)return;
   state.exportBusy=true;renderAccountButton();accountMenu.open=false;
-  toast('正在準備完整匯出…');
   try{
-    const {exportChristmasZip}=await import('./christmas-export.js?v=20261230-feedback-name');
-    await exportChristmasZip({db:state.db,sdk:dbSDK,isAuthorized:admin,seed,voucherNoteDefault,onProgress:toast});
-    toast('完整資料 ZIP 已準備下載。');
-  }catch(error){console.error('Christmas export',error);toast('匯出失敗：'+safeMsg(error))}
+    if(!analyticsController){
+      const {createAnalyticsController}=await import('./analytics-ui.js?v=20261230-analytics');
+      if(!admin())return;
+      analyticsController=createAnalyticsController({db:state.db,sdk:dbSDK,isAuthorized:admin,toast,exportOptions:()=>({db:state.db,sdk:dbSDK,isAuthorized:admin,seed,voucherNoteDefault})});
+    }
+    if(admin())analyticsController.open();
+  }catch(error){console.error('Christmas analytics',error);toast('後台分析載入失敗：'+safeMsg(error))}
   finally{state.exportBusy=false;renderAccountButton()}
 });
 $('visitorPreviewButton').addEventListener('click',()=>{

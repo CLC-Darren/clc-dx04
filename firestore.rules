@@ -402,6 +402,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Historical analytics source and corrections are private; visitors cannot read this document.
+    match /christmas2026/main/analytics/history {
+      allow get: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['source','rows','corrections','updatedAt'])
+        && shortString(request.resource.data.source, 200)
+        && request.resource.data.rows is list
+        && request.resource.data.rows.size() > 0
+        && request.resource.data.rows.size() <= 500
+        && request.resource.data.corrections is map
+        && request.resource.data.corrections.size() <= 500
+        && request.resource.data.updatedAt == request.time;
+    }
+
     // Admin-only checklist. The marker keeps deleted default items from being recreated.
     match /christmas2026/main/receptionChecklist/{itemId} {
       function validChecklistItem() {
