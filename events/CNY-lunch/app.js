@@ -32,35 +32,278 @@ let data=null,ref=null,user=null,revision=0,dirty=false,busy=false,epoch=0;const
 function status(s){$('status').textContent=s}
 function changed(){dirty=true;$('save').disabled=busy;status('尚未儲存');}
 function fieldHTML(items,obj){return items.map(([k,label,type])=>'<label>'+label+'<input data-field="'+k+'" type="'+(type||'text')+'" '+(type==='number'?'min="0" step="1"':'')+' value="'+esc(obj[k])+'"></label>').join('')}
-function bindFields(id,items,key){const el=$(id);el.innerHTML=fieldHTML(items,data[key]);el.oninput=e=>{const k=e.target.dataset.field;if(!k)return;data[key][k]=e.target.type==='number'?Math.max(0,Number(e.target.value)||0):e.target.value;changed();renderStats();drawPoster()}}
+function bindFields(id,items,key){const el=$(id);el.innerHTML=fieldHTML(items,data[key]);el.oninput=e=>{const k=e.target.dataset.field;if(!k)return;data[key][k]=e.target.type==='number'?Math.max(0,Number(e.target.value)||0):e.target.value;changed();renderStats();syncLetterValues();drawPoster()}}
 function rows(){return data.years[year()]??(data.years[year()]=[])}
 function active(y){return (data.years[y]||[]).filter(r=>r.name&&r.status==='報名')}
-function budget(){const b=data.budget,a=active('2027'),paid=a.filter(r=>r.paid).length,meal=(b.tables10+b.tables12*1.2)*b.price*(1+b.service/100),gift=b.redAmount*b.redCount,income=paid*data.info.fee;return {a,paid,meal,gift,income,total:meal+gift-income}}
+function budget(){
+  const b=data.budget,a=active('2027'),paid=a.filter(r=>r.paid).length;
+  const mealBase=(b.tables10+b.tables12*1.2)*b.price;
+  const serviceFee=mealBase*(b.service/100);
+  const meal=mealBase+serviceFee;
+  const gift=b.redAmount*b.redCount;
+  const expectedIncome=a.length*data.info.fee;
+  const actualPaidIncome=paid*data.info.fee;
+  const subsidy=Math.max(0,meal+gift-expectedIncome);
+  return {a,paid,mealBase,serviceFee,meal,gift,expectedIncome,actualPaidIncome,subsidy,total:meal+gift-expectedIncome};
+}
 function metric(label,val){return '<div class="metric"><b>'+esc(val)+'</b><small>'+label+'</small></div>'}
-function renderStats(){if(!data)return;$('heroTitle').textContent=data.info.title;$('heroDate').textContent=data.info.date+' '+data.info.time;const b=budget(),a=active(year());$('metrics').innerHTML=metric('2027 報名',b.a.length+' 人')+metric('已簽收',b.paid+' 人')+metric('報名費估算',cash(b.income))+metric('除夕午宴',data.info.date);$('rosterSummary').textContent=year()+' 年度'+({'2025':' · 1/28','2026':' · 2/16','2027':' · 2/5'}[year()]||'')+'｜報名 '+a.length+' 人，已簽收 '+a.filter(r=>r.paid).length+' 人';$('totals').innerHTML=metric('餐費',cash(b.meal))+metric('紅包',cash(b.gift))+metric('已簽收收入',cash(b.income))+metric('預估淨支出',cash(b.total))}
+function renderStats(){
+  if(!data)return;
+  $('heroTitle').textContent=data.info.title;
+  $('heroDate').textContent=data.info.date+' '+data.info.time;
+  const b=budget(),a=active(year());
+  $('metrics').innerHTML=metric('2027 報名',b.a.length+' 人')+metric('已簽收',b.paid+' 人')+metric('預計報名收入',cash(b.expectedIncome))+metric('除夕午宴',data.info.date);
+  $('rosterSummary').textContent=year()+' 年度'+({'2025':' · 1/28','2026':' · 2/16','2027':' · 2/5'}[year()]||'')+'｜報名 '+a.length+' 人，已簽收 '+a.filter(r=>r.paid).length+' 人';
+  $('totals').innerHTML=
+    metric('餐費（未稅）',cash(b.mealBase))+
+    metric('服務費（'+data.budget.service+'%）',cash(b.serviceFee))+
+    metric('紅包支出',cash(b.gift))+
+    metric('預計報名收入',cash(b.expectedIncome))+
+    metric('教會補助（依預計收入）',cash(b.subsidy))+
+    metric('實際已收款（參考）',cash(b.actualPaidIncome));
+}
 const statuses=['報名','空白','歷年參考','取消'];
-function renderRows(){const body=$('rows');body.innerHTML=rows().map((r,i)=>'<tr data-index="'+i+'"><td>'+esc(r.no??i+1)+'</td>'+['name','phone','group'].map(k=>'<td><input aria-label="'+({name:'姓名',phone:'電話',group:'小組'}[k])+'" data-key="'+k+'" value="'+esc(r[k])+'"></td>').join('')+'<td><select data-key="status" aria-label="報名狀態">'+statuses.map(s=>'<option '+(s===r.status?'selected':'')+'>'+s+'</option>').join('')+'</select></td><td><input type="checkbox" aria-label="費用簽收" data-key="paid" '+(r.paid?'checked':'')+'></td><td><input data-key="red" aria-label="紅包" value="'+esc(r.red)+'"></td><td><input data-key="notes" aria-label="備註" value="'+esc(r.notes)+'"></td><td><button type="button" data-remove="'+i+'" aria-label="刪除第 '+(i+1)+' 列">×</button></td></tr>').join('');renderStats()}
-$('rows').addEventListener('input',e=>{const k=e.target.dataset.key,i=Number(e.target.closest('tr')?.dataset.index);if(!k||!rows()[i])return;const r=rows()[i];r[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(k==='name'&&r.name&&r.status==='空白'){r.status='報名';e.target.closest('tr').querySelector('select').value='報名'}if(k==='name'&&!r.name){r.status='空白';e.target.closest('tr').querySelector('select').value='空白'}changed();renderStats()});
+function renderRows(){const body=$('rows');body.innerHTML=rows().map((r,i)=>'<tr data-index="'+i+'"><td>'+esc(r.no??i+1)+'</td>'+['name','phone','group'].map(k=>'<td><input aria-label="'+({name:'姓名',phone:'電話',group:'小組'}[k])+'" data-key="'+k+'" value="'+esc(r[k])+'"></td>').join('')+'<td><select data-key="status" aria-label="報名狀態">'+statuses.map(s=>'<option '+(s===r.status?'selected':'')+'>'+s+'</option>').join('')+'</select></td><td><input type="checkbox" aria-label="費用簽收" data-key="paid" '+(r.paid?'checked':'')+'></td><td><input data-key="red" aria-label="紅包" value="'+esc(r.red)+'"></td><td><input data-key="notes" aria-label="備註" value="'+esc(r.notes)+'"></td><td><button type="button" data-remove="'+i+'" aria-label="刪除第 '+(i+1)+' 列">×</button></td></tr>').join('');renderStats();syncLetterValues()}
+$('rows').addEventListener('input',e=>{const k=e.target.dataset.key,i=Number(e.target.closest('tr')?.dataset.index);if(!k||!rows()[i])return;const r=rows()[i];r[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;if(k==='name'&&r.name&&r.status==='空白'){r.status='報名';e.target.closest('tr').querySelector('select').value='報名'}if(k==='name'&&!r.name){r.status='空白';e.target.closest('tr').querySelector('select').value='空白'}changed();renderStats();syncLetterValues()});
 $('rows').addEventListener('click',e=>{if(e.target.dataset.remove===undefined)return;if(!confirm('確定刪除此列？儲存前可重新整理復原。'))return;rows().splice(Number(e.target.dataset.remove),1);changed();renderRows()});
 $('add').onclick=()=>{rows().push({no:Math.max(0,...rows().map(r=>Number(r.no)||0))+1,name:'',phone:'',group:'',status:'空白',paid:false,red:'',notes:''});changed();renderRows();$('rows').lastElementChild?.querySelector('input')?.focus()};
 $('year').onchange=renderRows;
-function copies(){const i=data.info,b=budget();return {sms:'【'+i.date+' '+i.title+'】\n新年快樂！教會邀請您 '+i.date+' '+i.time+' 在「'+i.place+'」一同用餐慶團圓！\n地址：'+i.address+'\n願上帝賜福您！',line:'【2027 '+i.title+'】\n區長們平安！\n'+i.intro+'\n時間：'+i.date+' '+i.time+'\n地點：'+i.place+'\n'+i.address+'\n費用：'+cash(i.fee)+'\n報名：'+i.contact+'\n截止日：'+i.deadline+'\n各牧區內若有過年期間家人不在身邊的弟兄姊妹，請區長協助將資訊私下傳給他們。當天教會會發一份小紅包，若有需要報名者請於截止日前回傳名單，謝謝！',letter:'Dear 牧師，\n'+i.date+' 除夕圍爐規劃如下：\n時間：'+i.time+'\n地點：'+i.place+'\n'+i.address+'\n預估餐費：'+cash(b.meal)+'\n紅包支出：'+cash(b.gift)+'\n已簽收收入估算：'+cash(b.income)+'\n預估淨支出：'+cash(b.total)+'\n以上煩請牧師確認，感謝！'}}
-function textFields(id,obj,labels,archive=false){const root=$(id);root.innerHTML=Object.entries(labels).map(([k,label])=>'<label>'+label+'<textarea data-key="'+k+'" rows="'+(archive?9:7)+'">'+esc(obj[k]||'')+'</textarea><button type="button" class="secondary" data-copy="'+k+'">複製</button></label>').join('');root.oninput=e=>{const k=e.target.dataset.key;if(k){obj[k]=e.target.value;changed()}};root.onclick=async e=>{const k=e.target.dataset.copy;if(!k)return;try{await navigator.clipboard.writeText(obj[k]||'');status('已複製 '+labels[k])}catch{status('複製失敗，請選取文字手動複製')}}}
-function renderCopies(){if(!Object.keys(data.copies).length)data.copies=copies();textFields('copyFields',data.copies,{sms:'通知簡訊（活動前三天）',line:'LINE 區長群組',letter:'規劃信件'})}
-$('refreshCopy').onclick=()=>{if(!confirm('依現有活動資訊重新建立三份文案，取代目前的文案？'))return;data.copies=copies();changed();renderCopies()};
+
+function buildLetterHTML(){
+  const i=data.info,b=data.budget,c=budget();
+  return [
+    '<p>Dear 牧師，</p>',
+    '<p><span data-sync="date">'+esc(i.date)+'</span> '+esc(i.title)+' 規劃如下：</p>',
+    '<p>時間：<span data-sync="time">'+esc(i.time)+'</span></p>',
+    '<p>地點：<span data-sync="place">'+esc(i.place)+'</span>（<span data-sync="address">'+esc(i.address)+'</span>）</p>',
+    '<p>預計桌數：10 人桌 <span data-sync="tables10">'+esc(b.tables10)+'</span> 桌、12 人桌 <span data-sync="tables12">'+esc(b.tables12)+'</span> 桌（預計報名 <span data-sync="count">'+esc(c.a.length)+'</span> 人）</p>',
+    '<p><span style="color:#c62828;font-weight:700">預估餐費（含服務費 <span data-sync="service">'+esc(b.service)+'</span>%）：<span data-sync="meal">'+cash(c.meal)+'</span>（未稅 <span data-sync="mealBase">'+cash(c.mealBase)+'</span>＋服務費 <span data-sync="serviceFee">'+cash(c.serviceFee)+'</span>）</span></p>',
+    '<p><span style="color:#c62828;font-weight:700">紅包支出（<span data-sync="redCount">'+esc(b.redCount)+'</span> 份 × <span data-sync="redAmount">'+cash(b.redAmount)+'</span>）：<span data-sync="gift">'+cash(c.gift)+'</span></span></p>',
+    '<p><span style="color:#1565c0;font-weight:700">預計報名收入（<span data-sync="count">'+esc(c.a.length)+'</span> 人 × <span data-sync="fee">'+cash(i.fee)+'</span>）：<span data-sync="expectedIncome">'+cash(c.expectedIncome)+'</span></span></p>',
+    '<p><span style="color:#c62828;font-weight:700">教會補助（依預計報名收入計算）：<span data-sync="subsidy">'+cash(c.subsidy)+'</span></span></p>',
+    '<p>以上煩請牧師確認，感謝！</p>'
+  ].join('');
+}
+function syncLetterValues(){
+  const ed=$('letterEditor');
+  if(!ed||!data)return;
+  const i=data.info,b=data.budget,c=budget();
+  const map={
+    date:i.date,
+    time:i.time,
+    place:i.place,
+    address:i.address,
+    tables10:String(b.tables10),
+    tables12:String(b.tables12),
+    count:String(c.a.length),
+    service:String(b.service),
+    meal:cash(c.meal),
+    mealBase:cash(c.mealBase),
+    serviceFee:cash(c.serviceFee),
+    redCount:String(b.redCount),
+    redAmount:cash(b.redAmount),
+    gift:cash(c.gift),
+    fee:cash(i.fee),
+    expectedIncome:cash(c.expectedIncome),
+    subsidy:cash(c.subsidy)
+  };
+  let updated=false;
+  for(const el of ed.querySelectorAll('[data-sync]')){
+    const k=el.getAttribute('data-sync');
+    if(Object.hasOwn(map,k)&&el.textContent!==map[k]){
+      el.textContent=map[k];
+      updated=true;
+    }
+  }
+  if(updated){
+    data.copies.letterHtml=ed.innerHTML;
+    data.copies.letter=ed.innerText;
+  }
+}
+function copies(){
+  const i=data.info,b=budget();
+  return {
+    sms:'【'+i.date+' '+i.title+'】\n新年快樂！教會邀請您 '+i.date+' '+i.time+' 在「'+i.place+'」一同用餐慶團圓！\n地址：'+i.address+'\n願上帝賜福您！',
+    line:'【2027 '+i.title+'】\n區長們平安！\n'+i.intro+'\n時間：'+i.date+' '+i.time+'\n地點：'+i.place+'\n'+i.address+'\n費用：'+cash(i.fee)+'\n報名：'+i.contact+'\n截止日：'+i.deadline+'\n各牧區內若有過年期間家人不在身邊的弟兄姊妹，請區長協助將資訊私下傳給他們。當天教會會發一份小紅包，若有需要報名者請於截止日前回傳名單，謝謝！',
+    letter:'Dear 牧師，\n'+i.date+' 除夕圍爐規劃如下：\n時間：'+i.time+'\n地點：'+i.place+'\n'+i.address+'\n預估餐費（含服務費）：'+cash(b.meal)+'\n紅包支出：'+cash(b.gift)+'\n預計報名收入：'+cash(b.expectedIncome)+'\n教會補助：'+cash(b.subsidy)+'\n以上煩請牧師確認，感謝！',
+    letterHtml:buildLetterHTML()
+  };
+}
+function textFields(id,obj,labels){const root=$(id);root.innerHTML=Object.entries(labels).map(([k,label])=>'<label>'+label+'<textarea data-key="'+k+'" rows="7">'+esc(obj[k]||'')+'</textarea><button type="button" class="secondary" data-copy="'+k+'">複製</button></label>').join('');root.oninput=e=>{const k=e.target.dataset.key;if(k){obj[k]=e.target.value;changed()}};root.onclick=async e=>{const k=e.target.dataset.copy;if(!k)return;try{await navigator.clipboard.writeText(obj[k]||'');status('已複製 '+labels[k])}catch{status('複製失敗，請選取文字手動複製')}}}
+function renderCopies(){
+  if(!data.copies.sms&&!data.copies.line){const fresh=copies();data.copies.sms=fresh.sms;data.copies.line=fresh.line}
+  textFields('copyFields',data.copies,{sms:'通知簡訊（活動前三天）',line:'LINE 區長群組'});
+  const ed=$('letterEditor');
+  if(ed){
+    if(data.copies.letterHtml){ed.innerHTML=data.copies.letterHtml;syncLetterValues()}
+    else{ed.innerHTML=buildLetterHTML();data.copies.letterHtml=ed.innerHTML;data.copies.letter=ed.innerText}
+  }
+}
+$('letterEditor').addEventListener('input',()=>{
+  if(!data)return;
+  data.copies.letterHtml=$('letterEditor').innerHTML;
+  data.copies.letter=$('letterEditor').innerText;
+  changed();
+});
+$('editorToolbar').addEventListener('click',e=>{
+  const btn=e.target.closest('button[data-cmd]');
+  if(!btn)return;
+  $('letterEditor').focus();
+  document.execCommand(btn.dataset.cmd,false,null);
+  data.copies.letterHtml=$('letterEditor').innerHTML;
+  data.copies.letter=$('letterEditor').innerText;
+  changed();
+});
+$('edFont').addEventListener('change',e=>{
+  if(!e.target.value)return;
+  $('letterEditor').focus();
+  document.execCommand('fontName',false,e.target.value);
+  e.target.value='';
+  data.copies.letterHtml=$('letterEditor').innerHTML;
+  changed();
+});
+$('edSize').addEventListener('change',e=>{
+  if(!e.target.value)return;
+  $('letterEditor').focus();
+  document.execCommand('fontSize',false,e.target.value);
+  e.target.value='';
+  data.copies.letterHtml=$('letterEditor').innerHTML;
+  changed();
+});
+$('edColor').addEventListener('input',e=>{
+  $('letterEditor').focus();
+  document.execCommand('foreColor',false,e.target.value);
+  data.copies.letterHtml=$('letterEditor').innerHTML;
+  changed();
+});
+$('copyLetter').onclick=async()=>{
+  const ed=$('letterEditor');
+  try{
+    if(navigator.clipboard?.write&&window.ClipboardItem){
+      const htmlBlob=new Blob([ed.innerHTML],{type:'text/html'});
+      const textBlob=new Blob([ed.innerText],{type:'text/plain'});
+      await navigator.clipboard.write([new ClipboardItem({'text/html':htmlBlob,'text/plain':textBlob})]);
+    }else{
+      await navigator.clipboard.writeText(ed.innerText);
+    }
+    status('已複製牧師規劃信件（含格式）');
+  }catch{
+    status('複製失敗，請選取編輯區文字手動複製');
+  }
+};
+$('refreshCopy').onclick=()=>{if(!confirm('依現有活動資訊重新建立簡訊、LINE 與規劃信件文案，取代目前的內容？'))return;data.copies=copies();changed();renderCopies()};
 $('menu').oninput=()=>{data.menu=$('menu').value;changed()};
-function render(){bindFields('details',details,'info');bindFields('budgetFields',budgets,'budget');bindFields('venueFields',venues,'venue');$('menu').value=data.menu;renderRows();renderCopies();textFields('archiveFields',data.notes,{letter:'2024 原始規劃信件',sms:'2026 原始通知簡訊',line:'2025 原始 LINE 資訊',restaurant:'原始餐廳與付款紀錄'},true);drawPoster()}
+function render(){bindFields('details',details,'info');bindFields('budgetFields',budgets,'budget');bindFields('venueFields',venues,'venue');$('menu').value=data.menu;renderRows();renderCopies();drawPoster()}
 let background=new Image();background.onload=()=>drawPoster();background.src='./hero.png';
 function drawPoster(){if(!data)return;const i=data.info,c=$('poster'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.fillStyle='#a31320';ctx.fillRect(0,0,w,h);if(background.complete&&background.naturalWidth){const scale=Math.max(w/background.naturalWidth,h/background.naturalHeight),bw=background.naturalWidth*scale,bh=background.naturalHeight*scale;ctx.drawImage(background,(w-bw)/2,(h-bh)/2,bw,bh)}const g=ctx.createLinearGradient(0,0,w,0);g.addColorStop(0,'rgba(81,7,12,.85)');g.addColorStop(.58,'rgba(81,7,12,.66)');g.addColorStop(1,'rgba(81,7,12,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.fillStyle='#ead094';ctx.fillRect(74,80,8,108);ctx.font='700 104px "Microsoft JhengHei","Noto Serif TC",serif';ctx.fillText(i.title,105,165,1420);ctx.font='500 48px "Microsoft JhengHei",sans-serif';const wrap=(s,max)=>{let lines=[],line='';for(const ch of s){if(ctx.measureText(line+ch).width>max&&line){lines.push(line);line=ch}else line+=ch}if(line)lines.push(line);return lines};let y=265;for(const line of wrap(i.intro,1140).slice(0,4)){ctx.fillText(line,105,y);y+=64}y=Math.max(y+25,445);ctx.fillStyle='#fff8e5';ctx.font='600 49px "Microsoft JhengHei",sans-serif';for(const line of ['時間：'+i.date+' '+i.time,'地點：'+i.place,'　　　 '+i.address,'報名：'+i.contact,'截止日：'+i.deadline,'費用：'+Number(i.fee).toLocaleString('zh-TW')+' 元']){ctx.fillText(line,105,y,1190);y+=76}ctx.font='600 27px sans-serif';ctx.textAlign='right';ctx.fillStyle='#ffe5b0';ctx.fillText('CHANGE LIFE CHURCH',1840,1022);ctx.textAlign='left'}
 $('download').onclick=()=>{$('poster').toBlob(blob=>{if(!blob)return;download(blob,'2027-除夕圍爐-EDM.png')},'image/png')};
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-$('export').onclick=()=>download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'CNY-lunch-backup.json');
-function normalize(raw){if(!raw||raw.version!==1||!raw.years||![2025,2026,2027].every(y=>Array.isArray(raw.years[y])&&raw.years[y].length<=2000&&raw.years[y].every(r=>r&&typeof r==='object'&&typeof r.name==='string')))throw Error('檔案格式不正確');const d=clone(template);for(const k of ['info','budget','venue','notes','copies'])if(raw[k]&&typeof raw[k]==='object')for(const name of Object.keys(raw[k]))if(Object.hasOwn(d[k],name)||k==='copies'){const v=raw[k][name];if(typeof v==='string'||typeof v==='number')d[k][name]=v}if(typeof raw.menu==='string')d.menu=raw.menu;if(!raw.venue&&d.notes.restaurant){const tax=d.notes.restaurant.match(/統編(\d+)/);d.venue.tax=tax?.[1]||'';d.venue.payment='原 Excel：12/26 已付清；年度與金額待核對'}for(const y of [2025,2026,2027])d.years[y]=raw.years[y].map((r,i)=>({no:Number(r.no)||i+1,name:String(r.name),phone:String(r.phone||''),group:String(r.group||''),paid:r.paid===true,paidSource:String(r.paidSource||''),red:String(r.red||''),notes:String(r.notes||''),status:statuses.includes(r.status)?r.status:(r.name?'報名':'空白')}));return d}
-$('import').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!data||busy)return;try{const parsed=normalize(JSON.parse((await f.text()).replace(/^\uFEFF/,'')));if(!confirm('匯入將取代目前資料。確定繼續？'))return;data=parsed;changed();render();status('匯入完成，請按儲存變更同步到雲端')}catch(err){status('匯入失敗：'+err.message)}};
-$('save').onclick=async()=>{if(!ref||busy||!dirty)return;busy=true;$('save').disabled=true;const ownEpoch=epoch,snapshot=clone(data),expected=revision,target=ref;try{await runTransaction(db,async tx=>{const current=await tx.get(target),rev=current.exists()?current.data().revision:0;if(rev!==expected)throw Error('資料已在其他裝置更新，請先備份 JSON，再重新整理');tx.set(target,{payload:snapshot,revision:expected+1,updatedAt:serverTimestamp()})});if(epoch!==ownEpoch)return;revision=expected+1;dirty=JSON.stringify(snapshot)!==JSON.stringify(data);status(dirty?'仍有尚未儲存的變更':'已儲存至私人雲端')}catch(e){if(epoch===ownEpoch)status('儲存失敗：'+e.message)}finally{if(epoch===ownEpoch){busy=false;$('save').disabled=!dirty}}};
+
+function normalizeRow(r,i){
+  return {
+    no:Number(r.no)||i+1,
+    name:String(r.name??'').trim(),
+    phone:String(r.phone??''),
+    group:String(r.group??''),
+    paid:r.paid===true||r.paid==='true'||r.paid==='Y'||r.paid===1,
+    paidSource:String(r.paidSource??''),
+    red:String(r.red??''),
+    notes:String(r.notes??''),
+    status:statuses.includes(r.status)?r.status:(r.name?'報名':'空白')
+  };
+}
+function normalize(raw){
+  if(!raw||typeof raw!=='object')throw Error('JSON 根節點必須是物件');
+  if(raw.version!==undefined&&raw.version!==1)throw Error('不支援的 JSON 版本：'+raw.version);
+  if(!raw.years||typeof raw.years!=='object')throw Error('缺少 years 欄位（需包含 2025/2026/2027）');
+  const d=clone(template);
+  const errors=[];
+  let importedCount=0;
+  for(const k of ['info','budget','venue','notes','copies']){
+    if(raw[k]&&typeof raw[k]==='object'){
+      for(const name of Object.keys(raw[k])){
+        if(Object.hasOwn(d[k],name)||k==='copies'){
+          const v=raw[k][name];
+          if(typeof v==='string'||typeof v==='number')d[k][name]=v;
+        }
+      }
+    }
+  }
+  if(typeof raw.menu==='string')d.menu=raw.menu;
+  for(const y of [2025,2026,2027]){
+    const arr=raw.years[y];
+    if(arr===undefined)continue;
+    if(!Array.isArray(arr)){errors.push(y+' 年資料不是陣列');continue}
+    if(arr.length>2000){errors.push(y+' 年資料超過 2000 筆上限');continue}
+    d.years[y]=arr.map((r,i)=>{
+      if(!r||typeof r!=='object'){errors.push(y+' 年第 '+(i+1)+' 筆格式錯誤');return null}
+      importedCount++;
+      return normalizeRow(r,i);
+    }).filter(Boolean);
+  }
+  return {data:d,importedCount,errors};
+}
+async function persistToCloud(snapshot){
+  if(!ref)throw Error('尚未連線至雲端資料庫');
+  const expected=revision,target=ref;
+  await runTransaction(db,async tx=>{
+    const current=await tx.get(target),rev=current.exists()?current.data().revision:0;
+    if(rev!==expected)throw Error('資料已在其他裝置更新，請先重新整理再試');
+    tx.set(target,{payload:snapshot,revision:expected+1,updatedAt:serverTimestamp()});
+  });
+  revision=expected+1;
+}
+$('import').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';
+  if(!f||!data||busy)return;
+  try{
+    const text=(await f.text()).replace(/^\uFEFF/,'');
+    const raw=JSON.parse(text);
+    const result=normalize(raw);
+    const merged=clone(data);
+    for(const y of [2025,2026,2027]){
+      if(Array.isArray(raw.years?.[y])&&raw.years[y].length>0){
+        if((merged.years[y]||[]).length>0){
+          if(confirm(y+' 年度已有 '+merged.years[y].length+' 筆資料，是否覆蓋？按「取消」將保留既有資料並僅合併新名單。')){
+            merged.years[y]=result.data.years[y];
+          }else{
+            const existingKeys=new Set(merged.years[y].map(r=>r.name+'|'+r.phone));
+            for(const r of result.data.years[y]){
+              const key=r.name+'|'+r.phone;
+              if(!existingKeys.has(key))merged.years[y].push(r);
+            }
+          }
+        }else{
+          merged.years[y]=result.data.years[y];
+        }
+      }
+    }
+    for(const k of ['info','budget','venue','copies']){
+      if(raw[k]&&typeof raw[k]==='object')merged[k]={...merged[k],...result.data[k]};
+    }
+    if(typeof raw.menu==='string')merged.menu=result.data.menu;
+    data=merged;
+    render();
+    busy=true;$('save').disabled=true;
+    try{
+      await persistToCloud(clone(data));
+      dirty=false;
+      const errMsg=result.errors.length?'；失敗 '+result.errors.length+' 筆（'+result.errors.slice(0,3).join('、')+'）':'';
+      status('匯入並已同步雲端：成功 '+result.importedCount+' 筆'+errMsg);
+    }catch(saveErr){
+      dirty=true;
+      status('匯入成功 '+result.importedCount+' 筆，但自動儲存失敗：'+saveErr.message+'（請手動按儲存變更）');
+    }finally{
+      busy=false;$('save').disabled=!dirty;
+    }
+  }catch(err){
+    status('匯入失敗：'+err.message);
+  }
+};
+$('save').onclick=async()=>{if(!ref||busy||!dirty)return;busy=true;$('save').disabled=true;const ownEpoch=epoch,snapshot=clone(data),expected=revision,target=ref;try{await runTransaction(db,async tx=>{const current=await tx.get(target),rev=current.exists()?current.data().revision:0;if(rev!==expected)throw Error('資料已在其他裝置更新，請先重新整理');tx.set(target,{payload:snapshot,revision:expected+1,updatedAt:serverTimestamp()})});if(epoch!==ownEpoch)return;revision=expected+1;dirty=JSON.stringify(snapshot)!==JSON.stringify(data);status(dirty?'仍有尚未儲存的變更':'已儲存至私人雲端')}catch(e){if(epoch===ownEpoch)status('儲存失敗：'+e.message)}finally{if(epoch===ownEpoch){busy=false;$('save').disabled=!dirty}}};
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 $('auth').onclick=async()=>{if(dirty&&!confirm('尚未儲存變更，確定登出？'))return;$('auth').disabled=true;try{if(auth.currentUser)await signOut(auth);else if(!await inheritDxLogin())await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){$('loginStatus').textContent='登入失敗：'+e.code}finally{$('auth').disabled=false}};
 // Resolve the DX identity before attaching the private data listener.
 try{await inheritDxLogin()}catch(err){console.warn('DX login transfer failed',err?.code||err?.message)}
 window.addEventListener('storage',event=>{if(event.key==='clc_logout'&&(window.CLCVault?.stale?.()||window.CLCVault?.dxLocked?.())){++epoch;data=null;ref=null;dirty=false;for(const id of ['workspace','nav'])$(id).hidden=true;$('gate').hidden=false;$('loginStatus').textContent='DX 已登出';if(auth.currentUser)void signOut(auth).catch(()=>{})}});
-onAuthStateChanged(auth,async u=>{const e=++epoch;data=null;ref=null;dirty=false;busy=false;revision=0;user=u;for(const id of ['workspace','nav'])$(id).hidden=true;$('gate').hidden=false;$('auth').disabled=false;$('auth').textContent=u?'登出':'Google 登入';if(!u){$('loginStatus').textContent='請使用您的 Google 帳號登入。';return}if(window.CLCVault?.stale?.()||(dxUid()&&u.uid!==dxUid())||!u.emailVerified||!superusers.includes(String(u.email).toLowerCase())){$('loginStatus').textContent='此帳號沒有存取權限，請使用目前 DX 的 Superuser 帳號登入。';return}$('loginStatus').textContent='讀取私人活動資料…';const target=doc(db,'users',u.uid,'cnyLunch','2027');try{const snap=await getDocFromServer(target);if(e!==epoch)return;ref=target;data=snap.exists()?normalize(snap.data().payload):clone(template);revision=snap.exists()?snap.data().revision:0;$('gate').hidden=true;$('workspace').hidden=false;$('nav').hidden=false;$('save').disabled=true;render();status(snap.exists()?'私人雲端資料已載入':'尚無私人資料，請匯入準備好的 JSON')}catch(err){if(e===epoch)$('loginStatus').textContent='無法載入私人資料：'+err.code+'；請確認網路與 Firestore 權限。'}});
+onAuthStateChanged(auth,async u=>{const e=++epoch;data=null;ref=null;dirty=false;busy=false;revision=0;user=u;for(const id of ['workspace','nav'])$(id).hidden=true;$('gate').hidden=false;$('auth').disabled=false;$('auth').textContent=u?'登出':'Google 登入';if(!u){$('loginStatus').textContent='請使用您的 Google 帳號登入。';return}if(window.CLCVault?.stale?.()||(dxUid()&&u.uid!==dxUid())||!u.emailVerified||!superusers.includes(String(u.email).toLowerCase())){$('loginStatus').textContent='此帳號沒有存取權限，請使用目前 DX 的 Superuser 帳號登入。';return}$('loginStatus').textContent='讀取私人活動資料…';const target=doc(db,'users',u.uid,'cnyLunch','2027');try{const snap=await getDocFromServer(target);if(e!==epoch)return;ref=target;data=snap.exists()?normalize(snap.data().payload).data:clone(template);revision=snap.exists()?snap.data().revision:0;$('gate').hidden=true;$('workspace').hidden=false;$('nav').hidden=false;$('save').disabled=true;render();status(snap.exists()?'私人雲端資料已載入':'尚無私人資料，請匯入準備好的 JSON')}catch(err){if(e===epoch)$('loginStatus').textContent='無法載入私人資料：'+err.code+'；請確認網路與 Firestore 權限。'}});
