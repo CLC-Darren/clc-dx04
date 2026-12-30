@@ -689,7 +689,7 @@ async function openAnalytics(){
   state.exportBusy=true;renderAccountButton();accountMenu.open=false;
   try{
     if(!analyticsController){
-      const {createAnalyticsController}=await import('./analytics-ui.js?v=20261230-page');
+      const {createAnalyticsController}=await import('./analytics-ui.js?v=20261230-responsive');
       if(!admin())return;
       analyticsController=createAnalyticsController({db:state.db,sdk:dbSDK,isAuthorized:admin,toast,exportOptions:()=>({db:state.db,sdk:dbSDK,isAuthorized:admin,seed,voucherNoteDefault})});
     }

@@ -10,28 +10,39 @@ const defaultFilters=options=>Object.fromEntries(Object.entries(options).map(([k
 function chartBox(title,body,note=''){return '<section class="ana-chart"><h3>'+esc(title)+'</h3>'+body+(note?'<p class="ana-note">'+esc(note)+'</p>':'')+'</section>'}
 const legend=items=>'<div class="ana-legend">'+items.map((item,i)=>'<span><i style="background:'+PALETTE[i%PALETTE.length]+'"></i>'+esc(item)+'</span>').join('')+'</div>';
 const emptyChart='<div class="ana-empty">無符合條件的回報資料</div>';
+function chartValues(series){
+  return '<details class="ana-chart-values"><summary>查看圖表數值</summary><div>'+series[0].points.map((p,i)=>'<section><strong>'+esc(p.label)+'</strong>'+series.map(s=>'<span>'+esc(s.label)+' <b>'+fmt(s.points[i]?.count)+'</b></span>').join('')+'</section>').join('')+'</div></details>';
+}
+function barList(points){
+  const max=Math.max(1,...points.map(p=>p.count??0));
+  return '<div class="ana-barlist">'+points.map(p=>'<div class="ana-bar-row"><div><span>'+esc(p.label)+'</span><strong>'+fmt(p.count)+'</strong></div><div class="ana-bar-track"><i style="width:'+((p.count??0)/max*100)+'%"></i></div></div>').join('')+'</div>';
+}
 function plot(series,kind='line'){
   if(!series.length||!series.some(s=>s.points.some(p=>p.count!==null)))return emptyChart;
-  const points=series[0].points, W=Math.max(700,points.length*122+80),H=320,L=64,R=24,T=24,B=64,iw=W-L-R,ih=H-T-B;
+  const points=series[0].points,viewport=Math.min(1320,window.innerWidth),compact=viewport<=900;
+  const W=Math.max(240,Math.floor(compact?viewport-(viewport<=700?60:84):(viewport-64)/2-34)),H=280,L=55,R=16,T=23,B=48,iw=W-L-R,ih=H-T-B;
+  // Long categorical comparisons turn into vertical, full-width label/value rows.
+  if(kind==='bar'&&series.length===1&&(points.length>5||points.some(p=>String(p.label).length>5)))return barList(points);
   const max=Math.max(1,...series.flatMap(s=>s.points.map(p=>p.count??0))),step=Math.max(1,Math.ceil(max/4)),top=step*4;
   const x=i=>L+iw*(i+.5)/Math.max(1,points.length),y=v=>T+ih-ih*v/top;
-  let svg='<svg viewBox="0 0 '+W+' '+H+'" style="min-width:'+Math.ceil(W*.85)+'px" role="img" aria-label="統計圖">';
-  for(let i=0;i<=4;i++){const v=i*step,yy=y(v);svg+='<path d="M'+L+' '+yy+'H'+(W-R)+'" stroke="#e2e6df"/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end">'+fmt(v)+'</text>'}
-  points.forEach((p,i)=>{const label=String(p.label);svg+='<text x="'+x(i)+'" y="'+(H-25)+'" text-anchor="middle" font-size="20">'+esc(label)+'</text>'});
+  let svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="統計圖" style="font-size:18px">';
+  for(let i=0;i<=4;i++){const v=i*step,yy=y(v);svg+='<path d="M'+L+' '+yy+'H'+(W-R)+'" stroke="#e2e6df"/><text x="'+(L-6)+'" y="'+(yy+5)+'" text-anchor="end">'+fmt(v)+'</text>'}
+  const labelStride=Math.max(1,Math.ceil(points.length*38/iw));
+  points.forEach((p,i)=>{if(i%labelStride!==0)return;const label=String(p.label).replace(/^第(\d+)週$/,'$1週');svg+='<text x="'+x(i)+'" y="'+(H-16)+'" text-anchor="middle" font-size="18">'+esc(label)+'</text>'});
   series.forEach((s,j)=>{
     const color=PALETTE[j%PALETTE.length];
     if(kind==='line'){
       let last=null;for(let i=0;i<s.points.length;i++){const p=s.points[i];if(p.count===null){last=null;continue}const xx=x(i),yy=y(p.count);
         if(last)svg+='<path d="M'+last[0]+' '+last[1]+'L'+xx+' '+yy+'" stroke="'+color+'" stroke-width="3" fill="none"/>';
         svg+='<circle cx="'+xx+'" cy="'+yy+'" r="4.5" fill="'+color+'"><title>'+esc(s.label+' '+p.label+'：'+fmt(p.count)+' 人次')+'</title></circle>';
-        if(series.length<=2)svg+='<text x="'+xx+'" y="'+(yy-10)+'" text-anchor="middle" fill="'+color+'">'+fmt(p.count)+'</text>';last=[xx,yy];
+        if(W>=500&&series.length===1)svg+='<text x="'+xx+'" y="'+(yy-10)+'" text-anchor="middle">'+fmt(p.count)+'</text>';last=[xx,yy];
       }
     }else{
       const width=Math.min(44,iw/Math.max(1,points.length)/Math.max(1,series.length)*.7);
-      s.points.forEach((p,i)=>{if(p.count===null)return;const xx=x(i)+(j-(series.length-1)/2)*width,yy=y(p.count);svg+='<rect x="'+(xx-width*.43)+'" y="'+yy+'" width="'+width*.86+'" height="'+Math.max(1,T+ih-yy)+'" rx="2" fill="'+color+'"><title>'+esc(s.label+' '+p.label+'：'+fmt(p.count)+' 人次')+'</title></rect>';if(series.length<=2&&points.length<8)svg+='<text x="'+xx+'" y="'+(yy-6)+'" text-anchor="middle">'+fmt(p.count)+'</text>'});
+      s.points.forEach((p,i)=>{if(p.count===null)return;const xx=x(i)+(j-(series.length-1)/2)*width,yy=y(p.count);svg+='<rect x="'+(xx-width*.43)+'" y="'+yy+'" width="'+width*.86+'" height="'+Math.max(1,T+ih-yy)+'" rx="2" fill="'+color+'"><title>'+esc(s.label+' '+p.label+'：'+fmt(p.count)+' 人次')+'</title></rect>';if(W>=500&&series.length===1&&points.length<=5)svg+='<text x="'+xx+'" y="'+(yy-6)+'" text-anchor="middle">'+fmt(p.count)+'</text>'});
     }
   });
-  return '<div class="ana-plot-scroll">'+svg+'</svg></div>'+legend(series.map(s=>s.label));
+  return '<div class="ana-plot">'+svg+'</svg></div>'+legend(series.map(s=>s.label))+chartValues(series);
 }
 function donut(points){
   const valid=points.filter(p=>p.count!==null),total=valid.reduce((n,p)=>n+p.count,0);
@@ -40,10 +51,10 @@ function donut(points){
   valid.forEach((p,i)=>{const length=p.count/total*C;out+='<circle cx="150" cy="108" r="75" fill="none" stroke="'+PALETTE[i%PALETTE.length]+'" stroke-width="37" stroke-dasharray="'+length+' '+Math.max(0,C-length)+'" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 150 108)"><title>'+esc(p.label+' '+fmt(p.count)+' 人次')+'</title></circle>';offset+=length});
   return out+'<text x="150" y="108" font-size="27" font-weight="700" text-anchor="middle">'+fmt(total)+'</text><text x="150" y="130" text-anchor="middle">人次</text></svg>'+legend(valid.map(p=>p.label+' '+fmt(p.count)+' ('+(100*p.count/total).toFixed(1)+'%)'));
 }
-function table(headers,rows){return '<div class="ana-table-wrap"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
+function table(headers,rows){return '<div class="ana-table-wrap"><table><thead><tr>'+headers.map(h=>'<th>'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map((c,i)=>'<td data-label="'+esc(headers[i])+'">'+esc(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
 function heatmap(rows,m){
   const cells=m.branches.flatMap(b=>m.services.map(s=>{const group=rows.filter(r=>r.branch===b&&r.service===s);return group.length?sum(group):null})),max=Math.max(1,...cells.filter(v=>v!==null));
-  return '<div class="ana-table-wrap"><table><thead><tr><th>分堂</th>'+m.services.map(s=>'<th>'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+m.branches.map((b,i)=>'<tr><th>'+esc(b)+'</th>'+m.services.map((s,j)=>{const v=cells[i*m.services.length+j];return '<td style="'+(v===null?'':('background:rgba(53,99,78,'+(.07+.5*v/max)+')'))+'">'+fmt(v)+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
+  return '<div class="ana-table-wrap"><table><thead><tr><th>分堂</th>'+m.services.map(s=>'<th>'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+m.branches.map((b,i)=>'<tr><th>'+esc(b)+'</th>'+m.services.map((s,j)=>{const v=cells[i*m.services.length+j];return '<td data-label="'+esc(s)+'" style="'+(v===null?'':('background:rgba(53,99,78,'+(.07+.5*v/max)+')'))+'">'+fmt(v)+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
 }
 export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptions}){
   const page=document.createElement('main');page.id='analytics';page.className='ana-page';page.hidden=true;page.setAttribute('aria-labelledby','anaTitle');
@@ -97,7 +108,7 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
       found.sort((a,b)=>{const x=a[sortKey],y=b[sortKey];return (typeof x==='number'&&typeof y==='number'?x-y:String(x??'').localeCompare(String(y??''),'zh-TW'))*(ascending?1:-1)});
       offset=Math.min(offset,Math.max(0,Math.floor((found.length-1)/50)*50));
       const names=[['year','年份'],['date','日期'],['branch','分堂'],['service','聚會'],['count','人次'],['reporter','填報人'],['createdAt','登記時間'],['note','備註'],['flags','資料品質'],['source','來源']];
-      content.innerHTML='<div class="ana-detail-bar"><label>搜尋明細 <input id="anaSearch" value="'+esc(search)+'" placeholder="日期、分堂、備註…"></label><span>共 '+found.length+' 筆</span></div><div class="ana-table-wrap"><table><thead><tr>'+names.map(([key,name])=>'<th><button data-sort="'+key+'">'+name+(key===sortKey?(ascending?' ↑':' ↓'):'')+'</button></th>').join('')+'<th>操作</th></tr></thead><tbody>'+found.slice(offset,offset+50).map(r=>'<tr>'+[r.year,r.date,r.branch,r.service,fmt(r.count),r.reporter||'',timeLabel(r.createdAt),r.note||'',r.flags.join('、')||'—',r.corrected?'歷史 Excel（已修正）':r.source].map((v,i)=>'<td'+(i===8&&r.flags.length?' class="ana-flag"':'')+'>'+esc(v)+'</td>').join('')+'<td>'+(r.source==='歷史 Excel'?'<button type="button" class="secondary-btn" data-edit="'+esc(r.id)+'">修正</button>':'')+'</td></tr>').join('')+'</tbody></table></div><div class="ana-actions"><span>顯示 '+(found.length?offset+1:0)+'–'+Math.min(offset+50,found.length)+' / '+found.length+'</span><button type="button" class="secondary-btn" data-page="-1" '+(!offset?'disabled':'')+'>上一頁</button><button type="button" class="secondary-btn" data-page="1" '+(offset+50>=found.length?'disabled':'')+'>下一頁</button></div>';
+      content.innerHTML='<div class="ana-detail-bar"><label>搜尋明細 <input id="anaSearch" value="'+esc(search)+'" placeholder="日期、分堂、備註…"></label><span>共 '+found.length+' 筆</span><div class="ana-mobile-sort"><label>排序 <select id="anaMobileSort">'+names.map(([key,name])=>'<option value="'+key+'" '+(sortKey===key?'selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label><button class="secondary-btn" type="button" data-sort-direction>'+ (ascending?'升冪 ↑':'降冪 ↓')+'</button></div></div><div class="ana-table-wrap"><table><thead><tr>'+names.map(([key,name])=>'<th><button data-sort="'+key+'">'+name+(key===sortKey?(ascending?' ↑':' ↓'):'')+'</button></th>').join('')+'<th>操作</th></tr></thead><tbody>'+found.slice(offset,offset+50).map(r=>'<tr>'+[r.year,r.date,r.branch,r.service,fmt(r.count),r.reporter||'',timeLabel(r.createdAt),r.note||'',r.flags.join('、')||'—',r.corrected?'歷史 Excel（已修正）':r.source].map((v,i)=>'<td data-label="'+esc(names[i][1])+'"'+(i===8&&r.flags.length?' class="ana-flag"':'')+'>'+esc(v)+'</td>').join('')+'<td data-label="操作">'+(r.source==='歷史 Excel'?'<button type="button" class="secondary-btn" data-edit="'+esc(r.id)+'">修正</button>':'')+'</td></tr>').join('')+'</tbody></table></div><div class="ana-actions"><span>顯示 '+(found.length?offset+1:0)+'–'+Math.min(offset+50,found.length)+' / '+found.length+'</span><button type="button" class="secondary-btn" data-page="-1" '+(!offset?'disabled':'')+'>上一頁</button><button type="button" class="secondary-btn" data-page="1" '+(offset+50>=found.length?'disabled':'')+'>下一頁</button></div>';
     }else{
       content.innerHTML='<section class="ana-card"><h3>匯出報告</h3><p>歷年 PPT 與 Excel 依目前多選篩選結果；2026 提案、工作數字及備註保留原完整報告。</p><div class="ana-export-list">'+allFiles.map(([id,name])=>'<label><input type="checkbox" data-export="'+id+'" '+(chosen.has(id)?'checked':'')+'>'+esc(name)+'</label>').join('')+'</div><div class="ana-actions"><button class="secondary-btn" type="button" data-all-files>全選</button><button class="primary-btn" type="button" data-export-run="selected" '+(busy||!chosen.size||!histReady||!countReady?'disabled':'')+'>匯出所選</button><button class="secondary-btn" type="button" data-export-run="all" '+(busy||!histReady||!countReady?'disabled':'')+'>全部匯出 ZIP</button></div><p id="anaExportStatus" role="status">'+esc(exportMessage)+'</p></section>';
     }
@@ -142,6 +153,7 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
   page.addEventListener('change',event=>{
     const el=event.target;
     if(el.dataset.filter){const k=el.dataset.filter,v=k==='year'?Number(el.value):el.value;el.checked?filters[k].add(v):filters[k].delete(v);offset=0;render()}
+    if(el.id==='anaMobileSort'){sortKey=el.value;render()}
     if(el.dataset.export){el.checked?chosen.add(el.dataset.export):chosen.delete(el.dataset.export);render()}
   });
   page.addEventListener('click',async event=>{
@@ -149,6 +161,7 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
     if(button.dataset.tab){tab=button.dataset.tab;render()}
     if(button.id==='anaReset'){filters=defaultFilters(options);offset=0;renderFilters();render()}
     if(button.dataset.filterAll){const k=button.dataset.filterAll;filters[k]=filters[k].size===options[k].length?new Set():new Set(options[k]);offset=0;renderFilters();render()}
+    if(button.hasAttribute('data-sort-direction')){ascending=!ascending;render()}
     if(button.dataset.sort){ascending=sortKey===button.dataset.sort?!ascending:true;sortKey=button.dataset.sort;render()}
     if(button.dataset.page){offset=Math.max(0,offset+Number(button.dataset.page)*50);render()}
     if(button.dataset.edit){editing=rows.find(r=>r.id===button.dataset.edit);if(editing){editing={...editing,baseline:history?.updatedAt??null};for(const [key,id] of [['year','Year'],['date','Date'],['rawBranch','Branch'],['rawService','Service'],['count','Count'],['note','Note']])$('anaEdit'+id).value=editing[key]??'';$('anaEditStatus').textContent='';render();$('anaEditor').scrollIntoView({block:'start',behavior:'smooth'})}}
@@ -191,6 +204,12 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
     try{await sdk.runTransaction(db,async tx=>{if(!allowed()||gen!==generation)throw Error('權限已變更');const cur=(await tx.get(histRef)).data();if(!cur||!base||!cur.updatedAt.isEqual(base)||!cur.rows.some(r=>r.id===id))throw Error('歷史資料已改變，請重新選取');tx.update(histRef,{corrections:{...(cur.corrections||{}),[id]:value},updatedAt:sdk.serverTimestamp()})});if(allowed()&&gen===generation){editing=null;toast('修正已儲存，原始值保留。');render()}}
     catch(e){$('anaEditStatus').textContent='儲存失敗：'+(e.code||e.message)}
     finally{if(gen===generation)busy=false}
+  });
+  let lastWidth=window.innerWidth,resizeFrame=0;
+  window.addEventListener('resize',()=>{
+    if(window.innerWidth===lastWidth)return;lastWidth=window.innerWidth;
+    if(!allowed()||resizeFrame)return;
+    resizeFrame=requestAnimationFrame(()=>{resizeFrame=0;if(allowed()&&(tab==='overview'||tab==='analysis'))render()});
   });
   return {open,close,sync};
 }
