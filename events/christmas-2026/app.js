@@ -118,6 +118,7 @@ function renderAccountButton(){
   summary.setAttribute('aria-label',preview?'帳號選單（訪客檢視中）':'帳號選單');
   summary.title=preview?'訪客檢視中 · 開啟選單返回管理員':'帳號選單';
   $('accountMenu').classList.toggle('visitor-preview',preview);
+  $('accountMenu').classList.toggle('analytics-login-required',configured&&state.authReady&&!state.authBusy&&!authenticatedAdmin&&location.hash==='#analytics');
 }
 function renderLogin(){renderAccountButton();renderAccessUI();syncLineSummary();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('一般填報免登入，送出後立即公開；活動回饋需經管理員審核。');renderSections();renderCounts();renderCentralAssets();feedbackController?.sync();analyticsController?.sync();if(admin()&&state.db&&location.hash==='#analytics')openAnalytics()}
 function formField([name,label,type,options],value){const v=esc(value??'');if(type==='select')return `<label>${esc(label)}<select name="${name}">${options.map(s=>`<option ${s===String(value)?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;if(type==='textarea')return `<label class="full">${esc(label)}<textarea name="${name}" maxlength="1200">${v}</textarea></label>`;return `<label>${esc(label)}<input name="${name}" type="${type}" ${type==='number'?'min="0" max="5000" step="1"':'maxlength="250"'} value="${v}"></label>`}
@@ -710,6 +711,7 @@ $('exportAllButton').addEventListener('click',()=>{
   openAnalytics();
 });
 window.addEventListener('hashchange',()=>{
+  renderAccountButton();
   analyticsController?.sync();
   if(admin()&&location.hash==='#analytics')openAnalytics();
   else if(state.authReady&&location.hash==='#analytics'&&!isAdminUser(state.user)){accountMenu.open=true;$('accountAuthStatus').textContent='請先登入管理者帳號，登入後將自動進入後台分析。';}
