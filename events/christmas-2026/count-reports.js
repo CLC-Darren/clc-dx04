@@ -1,4 +1,5 @@
-import { firebaseConfig, firebaseAppName, superusers } from './firebase-config.js';
+import { firebaseConfig, firebaseAppName } from './firebase-config.js';
+import {watchChristmasAccess} from './role-access.js?v=1';
 import { isVisitorPreview } from './visitor-preview.js?v=20261229-branch';
 import {accessState,canViewEvent,onAccessChange,startEventAccess} from './event-access.js?v=20261229';
 import { countReportBranches, countServicesByBranch, schedule, expectedCountSlots, missingCountSlots } from './count-services.js?v=20261229-slots';
@@ -254,10 +255,15 @@ async function start() {
   }
   onAccessChange(updateReportAccess);startEventAccess(db,dbSDK);
   import('/shared/auth/app-auth.v1.js?v=1').then(module=>module.adoptSiteLogin(appSDK,authSDK,auth)).catch(()=>{});
+  let stopRole=()=>{},roleEpoch=0;
   authSDK.onAuthStateChanged(auth,user=>{
-    admin=!!(user?.emailVerified&&superusers.includes((user.email||'').toLowerCase()));authResolved=true;updateReportAccess();
-    if(!canEdit()&&editing)endEdit();
-    if(!$('reportContent').hidden)renderReports();
+    const epoch=++roleEpoch;stopRole();admin=false;authResolved=false;
+    stopRole=watchChristmasAccess(dbSDK,db,user,allowed=>{
+      if(epoch!==roleEpoch)return;
+      admin=allowed;authResolved=true;updateReportAccess();
+      if(!canEdit()&&editing)endEdit();
+      if(!$('reportContent').hidden)renderReports();
+    });
   });
   for (const control of [dateSelect, serviceSelect, $('reportSearch')]) {
     control.addEventListener('input', renderReports);
