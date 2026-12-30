@@ -444,3 +444,8 @@ html[data-fill-closed] photo-reactions-bar{display:none!important}
 
 #lineSummary[hidden]{display:none!important}
 #lineSummaryText{min-height:300px;white-space:pre-wrap}
+
+/* Highlight the feedback form only when opened through its direct link. */
+#feedback:target #feedbackForm:not([hidden]){animation:count-button-pulse 1.9s ease-out infinite}
+#feedback:target #feedbackForm:focus-within{animation:none;box-shadow:0 0 0 2px #d83c3855}
+@media(prefers-reduced-motion:reduce){#feedback:target #feedbackForm:not([hidden]){animation:none;box-shadow:0 0 0 2px #d83c38a8}}
