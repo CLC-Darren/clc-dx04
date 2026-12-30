@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="除夕圍爐">
+  <rect width="128" height="128" rx="27" fill="#A51D24"/>
+  <g fill="none" stroke="#F6D684" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 69h80c-3 24-18 35-40 35S27 93 24 69Z" fill="#F6D684"/>
+    <path d="M18 69h92M48 110h32"/>
+    <path d="M46 54c-9-9 9-13 0-22M65 54c-9-9 9-13 0-22M84 54c-9-9 9-13 0-22"/>
+    <path d="M76 20l35 16M82 12l35 16" stroke-width="4"/>
+  </g>
+  <path d="M36 78c5 12 16 19 28 19" fill="none" stroke="#A51D24" stroke-width="4" stroke-linecap="round"/>
+</svg>
