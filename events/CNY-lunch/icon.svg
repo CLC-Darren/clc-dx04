@@ -1,10 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="除夕圍爐">
-  <rect width="128" height="128" rx="27" fill="#A51D24"/>
-  <g fill="none" stroke="#F6D684" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M24 69h80c-3 24-18 35-40 35S27 93 24 69Z" fill="#F6D684"/>
-    <path d="M18 69h92M48 110h32"/>
-    <path d="M46 54c-9-9 9-13 0-22M65 54c-9-9 9-13 0-22M84 54c-9-9 9-13 0-22"/>
-    <path d="M76 20l35 16M82 12l35 16" stroke-width="4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="春">
+  <rect width="128" height="128" rx="27" fill="#D9232D"/>
+  <g fill="#201610">
+    <path d="M31 25Q52 21 79 20L94 18 98 22 93 27Q66 25 37 32L29 30Z"/>
+    <path d="M36 37Q60 34 85 34L91 37 86 42Q60 39 35 44L31 41Z"/>
+    <path d="M22 51Q53 45 93 46L105 43 110 48 105 54Q66 51 29 59L20 56Z"/>
+    <path d="M60 13Q67 10 73 16L69 27Q63 45 51 59Q36 77 15 83L19 77Q39 62 49 45Q57 30 60 13Z"/>
+    <path d="M65 49Q74 53 82 63Q95 76 114 80L108 85Q98 83 86 75Q73 66 62 55Z"/>
+    <path d="M41 67Q46 64 50 69L49 88 50 109 45 114 40 107Q43 88 41 67Z"/>
+    <path d="M46 69Q62 67 81 66L88 70 86 79 85 104 83 112 77 113 76 105Q80 87 79 74L49 76Z"/>
+    <path d="M47 86Q61 83 77 84L80 88 76 91 48 93Z"/>
+    <path d="M47 104Q64 101 80 102L82 108 76 111Q59 108 46 112Z"/>
   </g>
-  <path d="M36 78c5 12 16 19 28 19" fill="none" stroke="#A51D24" stroke-width="4" stroke-linecap="round"/>
 </svg>
