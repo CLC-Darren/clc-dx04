@@ -78,14 +78,11 @@ function buildLetterSubject(){
 function buildLetterHTML(){
   const i=data.info,b=data.budget,c=budget();
   const sd=shortDate(i.date);
-  const tableDesc=(b.tables12>0
-    ? '10人桌 <span data-sync="tables10">'+esc(b.tables10)+'</span> 桌、12人桌 <span data-sync="tables12">'+esc(b.tables12)+'</span> 桌'
-    : '<span data-sync="tables10">'+esc(b.tables10)+'</span>桌10人桌');
   return [
     '<p>Dear 牧師,</p>',
     '<p><br></p>',
     '<p>2027 除夕圍爐日期為 <span data-sync="shortDate">'+esc(sd)+'</span> 中午，</p>',
-    '<p>目前暫訂'+tableDesc+' (教會、社區共<span data-sync="totalTables">'+esc(c.totalTables)+'</span>桌)，</p>',
+    '<p>目前暫訂<span data-sync="tables10">'+esc(b.tables10)+'</span>桌10人桌 (教會、社區共<span data-sync="totalTables">'+esc(c.totalTables)+'</span>桌)，</p>',
     '<p><span style="background-color:#ffff00;font-weight:700">總預算為 <span style="color:#ff0000" data-sync="grossTotal">'+money(c.grossTotal)+'</span></span>，視報名狀況再行調整。</p>',
     '<p><br></p>',
     '<p><b>日期：</b><span data-sync="shortDate">'+esc(sd)+'</span></p>',
@@ -164,7 +161,8 @@ function renderCopies(){
   textFields('copyFields',data.copies,{sms:'通知簡訊（活動前三天）',line:'LINE 區長群組'});
   const ed=$('letterEditor');
   if(ed){
-    if(data.copies.letterHtml){ed.innerHTML=data.copies.letterHtml;syncLetterValues()}
+    const isOldFormat=data.copies.letterHtml&&(!data.copies.letterHtml.includes('data-sync="grossTotal"')||!data.copies.letterHtml.includes('全聯禮券'));
+    if(data.copies.letterHtml&&!isOldFormat){ed.innerHTML=data.copies.letterHtml;syncLetterValues()}
     else{ed.innerHTML=buildLetterHTML();data.copies.letterHtml=ed.innerHTML;data.copies.letter=ed.innerText}
   }
 }
