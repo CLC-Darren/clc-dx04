@@ -1,6 +1,7 @@
 // 2026 CLC Christmas — 分堂餐點：六張分類卡片／七個場次；首次公開，後續修改依設定審核。
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
-import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
+import {firebaseConfig,firebaseAppName} from './firebase-config.js';
+import {watchChristmasAccess} from './role-access.js?v=1';
 import {isVisitorPreview,onVisitorPreviewChange} from './visitor-preview.js?v=20261229-branch';
 import {canSubmitEvent,onAccessChange} from './event-access.js?v=20261229';
 import {getApps,initializeApp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js';
@@ -392,11 +393,12 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
   state.legacy=fresh;state.legacyAll=all;for(const item of fresh.values())maybeLoadLegacy(item);renderCards()
  },e=>console.error('legacy publicMeals',e));
  const auth=getAuth(app);
- let adminSession=0;
- function syncAdmin(user){
+ let adminSession=0,stopRole=()=>{},roleAllowed=false;
+ const sdk={doc,onSnapshot};
+ function syncAdmin(user,allowed){
   const session=++adminSession;
   state.user=user;
-  state.admin=!!(user?.emailVerified&&superusers.some(s=>s===user.email?.toLowerCase()))&&!isVisitorPreview();
+  state.admin=allowed&&!isVisitorPreview();
   state.pendingUnsub?.();state.pendingUnsub=null;state.requests.clear();
   if(!state.admin){
    if(reviewDialog.open)reviewDialog.close();
@@ -410,7 +412,11 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
   },e=>console.error('mealChangeRequests read',e))}
   else if(!isVisitorPreview()&&new URLSearchParams(location.search).has('review')){showToast('請在右上角選單登入管理者帳號後審核。')}
  }
- onAuthStateChanged(auth,syncAdmin);
- onVisitorPreviewChange(()=>syncAdmin(auth.currentUser));
+ let roleEpoch=0;
+ onAuthStateChanged(auth,user=>{
+  const epoch=++roleEpoch;stopRole();roleAllowed=false;syncAdmin(user,false);
+  stopRole=watchChristmasAccess(sdk,state.db,user,allowed=>{if(epoch!==roleEpoch)return;roleAllowed=allowed;syncAdmin(user,allowed)});
+ });
+ onVisitorPreviewChange(()=>syncAdmin(auth.currentUser,roleAllowed));
 }else{$('featuredMeals').innerHTML='<p class="meal-empty">Firebase 尚未設定，請確認 firebase-config.js。</p>'}
 renderCards();

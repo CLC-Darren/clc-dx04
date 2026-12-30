@@ -1,6 +1,7 @@
 // 2026 CLC Christmas：所有表單免登入，新增即公開；只有兩位 Superuser 可刪除。
 import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reaction-hold';
-import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
+import {firebaseConfig,firebaseAppName} from './firebase-config.js';
+import {emailOf,isOwner,hasChristmasAccess,watchChristmasAccess} from './role-access.js?v=1';
 import {bindMenuDismiss} from './menu-dismiss.js?v=1';
 import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229-branch';
 import {accessState,canViewEvent,canSubmitEvent,onAccessChange,startEventAccess,setEventAccess} from './event-access.js?v=20261229';
@@ -33,7 +34,8 @@ const fields={
 };
 const state={db:null,auth:null,authReady:false,authBusy:false,user:null,sections:new Map(),updates:new Map(),counts:new Map(),countsReady:false,centralAssets:new Map(),current:null,sending:false};
 let feedbackController=null,analyticsController=null;
-const isAdminUser=user=>!!user?.emailVerified&&superusers.includes((user.email||'').toLowerCase());
+let delegatedEmail='',stopRoleWatch=()=>{},roleEpoch=0;
+const isAdminUser=user=>isOwner(user)||!!(emailOf(user)&&emailOf(user)===delegatedEmail);
 const admin=()=>isAdminUser(state.user)&&!isVisitorPreview();
 const collectionRef=name=>collection(state.db,'christmas2026','main',name);
 const docRef=(name,id)=>doc(state.db,'christmas2026','main',name,id);
@@ -103,6 +105,8 @@ function renderAccountButton(){
   const previewButton=$('visitorPreviewButton'),summary=$('accountMenu').querySelector('summary');
   button.disabled=!configured||!state.authReady||state.authBusy;
   button.hidden=preview;
+  $('permissionButton').hidden=!(isOwner(state.user)&&!preview);
+  $('permissionButton').disabled=state.authBusy;
   button.textContent=!configured?'待設定 Firebase':authenticatedAdmin?'管理者登出':'管理者登入';
   previewButton.hidden=!authenticatedAdmin;
   previewButton.disabled=state.authBusy;
@@ -722,6 +726,11 @@ $('visitorPreviewButton').addEventListener('click',()=>{
   toast(preview?'已切換至訪客檢視模式':'已返回管理員模式');
 });
 bindMenuDismiss(document,'#accountMenu,.ana-filter');
+$('permissionButton').addEventListener('click',()=>{
+  if(!isOwner(state.user)||isVisitorPreview())return;
+  accountMenu.open=false;
+  location.href='./permissions.html';
+});
 const voucherNoteDefault=$('voucherNoteText').textContent;
 const voucherNoteForm=$('voucherNoteForm');
 const voucherNoteInput=$('voucherNoteInput');
@@ -787,7 +796,7 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
         const provider=new GoogleAuthProvider();
         provider.setCustomParameters({prompt:'select_account'});
         const {user}=await signInWithPopup(state.auth,provider);
-        if(!isAdminUser(user)){
+        if(!await hasChristmasAccess(dbSDK,state.db,user)){
           await signOut(state.auth);
           authStatus.textContent='請選用已驗證的管理者 Google 帳號。';
           return;
@@ -814,13 +823,16 @@ if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initialize
   });
   onAuthStateChanged(state.auth,user=>{
     if(!state.authReady)authStatus.textContent='';
-    state.authReady=true;
-    state.user=user;
-    if(!isAdminUser(user))setVisitorPreview(false);
-    renderLogin();
-    loadChecklist();
-    loadReminders();
-    renderVoucherNote();
+    const epoch=++roleEpoch;stopRoleWatch();delegatedEmail='';state.user=user;
+    state.authReady=false;renderAccountButton();
+    stopRoleWatch=watchChristmasAccess(dbSDK,state.db,user,watchState);
+    function watchState(allowed){
+      if(epoch!==roleEpoch)return;
+      delegatedEmail=allowed?emailOf(user):'';
+      state.authReady=true;
+      if(!isAdminUser(user))setVisitorPreview(false);
+      renderLogin();loadChecklist();loadReminders();renderVoucherNote();
+    }
   });
   const sub=(name,handler)=>onSnapshot(collectionRef(name),snap=>handler(snap),error=>{console.error('Firestore listener',name,error);notice(`讀取 ${name} 失敗：${safeMsg(error)}。請核對 Firestore Database → Rules 已 Publish。`,true)});
   sub('sections',snap=>{state.sections=new Map(snap.docs.map(d=>[d.id,d.data()]));renderSections()});
