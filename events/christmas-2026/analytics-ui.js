@@ -60,7 +60,7 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
   const page=document.createElement('main');page.id='analytics';page.className='ana-page';page.hidden=true;page.setAttribute('aria-labelledby','anaTitle');
   const publicMain=document.getElementById('overview');
   page.innerHTML=`<div class="ana-shell">
-    <header class="ana-header"><div><h2 id="anaTitle">後台分析</h2><p>聖誕季｜新人接待成果</p></div><div class="ana-header-actions"><button type="button" class="secondary-btn" id="anaRefresh">重新整理</button><button type="button" class="secondary-btn" id="anaClose">返回聖誕季</button><button type="button" class="secondary-btn" id="anaShare">分享連結</button></div></header>
+    <header class="ana-header"><div><h2 id="anaTitle">後台分析</h2><p>聖誕季｜新人接待成果</p></div><div class="ana-header-actions"><button type="button" class="secondary-btn" id="anaRefresh">重新整理</button><button type="button" class="secondary-btn" id="anaClose">返回聖誕季</button><button type="button" class="secondary-btn" id="anaShare" aria-label="分享連結" title="分享連結"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M12 15V3m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg></button></div></header>
     <div class="ana-body">
       <div id="anaStatus" role="status" class="ana-status">正在載入資料…</div>
       <div id="anaFilters" class="ana-filters"></div>
