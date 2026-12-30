@@ -19,8 +19,9 @@ function barList(points){
 }
 function plot(series,kind='line'){
   if(!series.length||!series.some(s=>s.points.some(p=>p.count!==null)))return emptyChart;
-  const points=series[0].points,viewport=Math.min(1320,window.innerWidth),compact=viewport<=900;
-  const W=Math.max(240,Math.floor(compact?viewport-(viewport<=700?60:84):(viewport-64)/2-34)),H=280,L=55,R=16,T=23,B=48,iw=W-L-R,ih=H-T-B;
+  const points=series[0].points,body=document.querySelector('.ana-body'),style=getComputedStyle(body),cols=window.innerWidth<=900?1:2;
+  const innerWidth=body.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  const W=Math.max(240,Math.floor((innerWidth-(cols-1)*14)/cols-34)),H=280,L=55,R=16,T=23,B=48,iw=W-L-R,ih=H-T-B;
   // Long categorical comparisons turn into vertical, full-width label/value rows.
   if(kind==='bar'&&series.length===1&&(points.length>5||points.some(p=>String(p.label).length>5)))return barList(points);
   const max=Math.max(1,...series.flatMap(s=>s.points.map(p=>p.count??0))),step=Math.max(1,Math.ceil(max/4)),top=step*4;
