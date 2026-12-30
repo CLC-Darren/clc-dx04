@@ -1,8 +1,27 @@
 import {firebaseConfig,superusers} from '../christmas-2026/firebase-config.js';
-import {initializeApp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js';
-import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
+import * as appSDK from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js';
+import * as authSDK from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-auth.js';
 import {getFirestore,doc,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/12.4.0/firebase-firestore.js';
-const app=initializeApp(firebaseConfig,'cnyLunch'),auth=getAuth(app),db=getFirestore(app);
+import {adoptSiteLogin} from '/shared/auth/app-auth.v1.js?v=1';
+const {getAuth,initializeAuth,browserSessionPersistence,browserPopupRedirectResolver,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged}=authSDK;
+const app=appSDK.initializeApp(firebaseConfig,'cnyLunch');
+let auth;
+try{auth=initializeAuth(app,{persistence:browserSessionPersistence,popupRedirectResolver:browserPopupRedirectResolver})}catch(_){auth=getAuth(app)}
+const db=getFirestore(app);
+function dxUid(){
+  const vault=window.CLCVault;
+  if(!vault||vault.stale?.()||vault.dxLocked?.()||(vault.entry==='dx'&&!vault.entrySession?.()))return '';
+  try{return JSON.parse(sessionStorage.getItem('firebase:authUser:'+firebaseConfig.apiKey+':[DEFAULT]')||'null')?.uid||''}catch(_){return ''}
+}
+async function inheritDxLogin(){
+  await auth.authStateReady();
+  const uid=dxUid();
+  if(!uid)return false;
+  if(auth.currentUser&&auth.currentUser.uid!==uid)await signOut(auth);
+  await adoptSiteLogin(appSDK,authSDK,auth);
+  if(dxUid()!==uid){if(auth.currentUser)await signOut(auth);return false}
+  return auth.currentUser?.uid===uid;
+}
 const $=id=>document.getElementById(id),clone=v=>JSON.parse(JSON.stringify(v)),cash=n=>'NT$'+Math.round(n).toLocaleString('zh-TW');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const details=[['title','活動名稱'],['date','活動日期'],['time','時間'],['place','地點'],['address','地址'],['contact','報名窗口'],['deadline','報名截止（暫訂）'],['fee','報名費／人','number'],['intro','邀請文字']];
@@ -40,5 +59,8 @@ function normalize(raw){if(!raw||raw.version!==1||!raw.years||![2025,2026,2027].
 $('import').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!data||busy)return;try{const parsed=normalize(JSON.parse((await f.text()).replace(/^\uFEFF/,'')));if(!confirm('匯入將取代目前資料。確定繼續？'))return;data=parsed;changed();render();status('匯入完成，請按儲存變更同步到雲端')}catch(err){status('匯入失敗：'+err.message)}};
 $('save').onclick=async()=>{if(!ref||busy||!dirty)return;busy=true;$('save').disabled=true;const ownEpoch=epoch,snapshot=clone(data),expected=revision,target=ref;try{await runTransaction(db,async tx=>{const current=await tx.get(target),rev=current.exists()?current.data().revision:0;if(rev!==expected)throw Error('資料已在其他裝置更新，請先備份 JSON，再重新整理');tx.set(target,{payload:snapshot,revision:expected+1,updatedAt:serverTimestamp()})});if(epoch!==ownEpoch)return;revision=expected+1;dirty=JSON.stringify(snapshot)!==JSON.stringify(data);status(dirty?'仍有尚未儲存的變更':'已儲存至私人雲端')}catch(e){if(epoch===ownEpoch)status('儲存失敗：'+e.message)}finally{if(epoch===ownEpoch){busy=false;$('save').disabled=!dirty}}};
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-$('auth').onclick=async()=>{if(dirty&&!confirm('尚未儲存變更，確定登出？'))return;$('auth').disabled=true;try{if(auth.currentUser)await signOut(auth);else await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){$('loginStatus').textContent='登入失敗：'+e.code}finally{$('auth').disabled=false}};
-onAuthStateChanged(auth,async u=>{const e=++epoch;data=null;ref=null;dirty=false;busy=false;revision=0;user=u;for(const id of ['workspace','nav'])$(id).hidden=true;$('gate').hidden=false;$('auth').disabled=false;$('auth').textContent=u?'登出':'Google 登入';if(!u){$('loginStatus').textContent='請使用您的 Google 帳號登入。';return}if(!u.emailVerified||!superusers.includes(String(u.email).toLowerCase())){$('loginStatus').textContent='此帳號沒有存取權限。';return}$('loginStatus').textContent='讀取私人活動資料…';const target=doc(db,'users',u.uid,'cnyLunch','2027');try{const snap=await getDocFromServer(target);if(e!==epoch)return;ref=target;data=snap.exists()?normalize(snap.data().payload):clone(template);revision=snap.exists()?snap.data().revision:0;$('gate').hidden=true;$('workspace').hidden=false;$('nav').hidden=false;$('save').disabled=true;render();status(snap.exists()?'私人雲端資料已載入':'尚無私人資料，請匯入準備好的 JSON')}catch(err){if(e===epoch)$('loginStatus').textContent='無法載入私人資料：'+err.code+'；請確認網路與 Firestore 權限。'}});
+$('auth').onclick=async()=>{if(dirty&&!confirm('尚未儲存變更，確定登出？'))return;$('auth').disabled=true;try{if(auth.currentUser)await signOut(auth);else if(!await inheritDxLogin())await signInWithPopup(auth,new GoogleAuthProvider())}catch(e){$('loginStatus').textContent='登入失敗：'+e.code}finally{$('auth').disabled=false}};
+// Resolve the DX identity before attaching the private data listener.
+try{await inheritDxLogin()}catch(err){console.warn('DX login transfer failed',err?.code||err?.message)}
+window.addEventListener('storage',event=>{if(event.key==='clc_logout'&&(window.CLCVault?.stale?.()||window.CLCVault?.dxLocked?.())){++epoch;data=null;ref=null;dirty=false;for(const id of ['workspace','nav'])$(id).hidden=true;$('gate').hidden=false;$('loginStatus').textContent='DX 已登出';if(auth.currentUser)void signOut(auth).catch(()=>{})}});
+onAuthStateChanged(auth,async u=>{const e=++epoch;data=null;ref=null;dirty=false;busy=false;revision=0;user=u;for(const id of ['workspace','nav'])$(id).hidden=true;$('gate').hidden=false;$('auth').disabled=false;$('auth').textContent=u?'登出':'Google 登入';if(!u){$('loginStatus').textContent='請使用您的 Google 帳號登入。';return}if(window.CLCVault?.stale?.()||(dxUid()&&u.uid!==dxUid())||!u.emailVerified||!superusers.includes(String(u.email).toLowerCase())){$('loginStatus').textContent='此帳號沒有存取權限，請使用目前 DX 的 Superuser 帳號登入。';return}$('loginStatus').textContent='讀取私人活動資料…';const target=doc(db,'users',u.uid,'cnyLunch','2027');try{const snap=await getDocFromServer(target);if(e!==epoch)return;ref=target;data=snap.exists()?normalize(snap.data().payload):clone(template);revision=snap.exists()?snap.data().revision:0;$('gate').hidden=true;$('workspace').hidden=false;$('nav').hidden=false;$('save').disabled=true;render();status(snap.exists()?'私人雲端資料已載入':'尚無私人資料，請匯入準備好的 JSON')}catch(err){if(e===epoch)$('loginStatus').textContent='無法載入私人資料：'+err.code+'；請確認網路與 Firestore 權限。'}});

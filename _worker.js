@@ -766,6 +766,7 @@ export default {
         return out;
       }
       if (url.pathname === '/events/christmas-2026' || url.pathname.startsWith('/events/christmas-2026/')) return injectVault(res, true); // 公開聖誕頁登出後留在原頁，不跳平台歡迎頁
+      if (url.pathname === '/events/CNY-lunch' || url.pathname.startsWith('/events/CNY-lunch/')) return injectVault(res); // 私人除夕工作站沿用 DX 入口登入保管箱
       if (url.pathname === '/clc-serve/baptism' || url.pathname.startsWith('/clc-serve/baptism/')) return injectVault(res); // 受洗頁是 DX 底下的 App：要吃 DX 的登入保管箱（只往下帶，登出不往上）
       return injectLfBack(res);
     }
