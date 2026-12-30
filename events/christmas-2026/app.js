@@ -113,7 +113,7 @@ function renderAccountButton(){
   summary.title=preview?'訪客檢視中 · 開啟選單返回管理員':'帳號選單';
   $('accountMenu').classList.toggle('visitor-preview',preview);
 }
-function renderLogin(){renderAccountButton();renderAccessUI();syncLineSummary();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('一般填報免登入，送出後立即公開；活動回饋需經管理員審核。');renderSections();renderCounts();renderCentralAssets();feedbackController?.sync();analyticsController?.sync()}
+function renderLogin(){renderAccountButton();renderAccessUI();syncLineSummary();$('countSubmit').disabled=!configured||!canSubmitEvent(admin());$('formRole').textContent='免登入 · 直接公開';if(!configured)notice('目前尚未設定 Firebase，請先完成 firebase-config.js 與 Firestore Rules。',true);else notice('一般填報免登入，送出後立即公開；活動回饋需經管理員審核。');renderSections();renderCounts();renderCentralAssets();feedbackController?.sync();analyticsController?.sync();if(admin()&&state.db&&location.hash==='#analytics')openAnalytics()}
 function formField([name,label,type,options],value){const v=esc(value??'');if(type==='select')return `<label>${esc(label)}<select name="${name}">${options.map(s=>`<option ${s===String(value)?'selected':''}>${esc(s)}</option>`).join('')}</select></label>`;if(type==='textarea')return `<label class="full">${esc(label)}<textarea name="${name}" maxlength="1200">${v}</textarea></label>`;return `<label>${esc(label)}<input name="${name}" type="${type}" ${type==='number'?'min="0" max="5000" step="1"':'maxlength="250"'} value="${v}"></label>`}
 function readEditor(){const s=baseFor(state.current);if(!s)return null;const form=new FormData($('editForm'));const obj={};for(const [name] of fields[s.type])obj[name]=String(form.get(name)||'').trim();return obj}
 function saveLocal(){if(!state.current)return;try{localStorage.setItem(localPrefix+state.current,JSON.stringify({fields:readEditor(),reporter:$('editReporter').value.trim()}))}catch{}}
@@ -683,18 +683,29 @@ lineTemplateForm.addEventListener('submit',async event=>{
     else lineStatus.textContent='已選取文案，請使用裝置的複製功能。';
   }
 });
-$('exportAllButton').addEventListener('click',async()=>{
+async function openAnalytics(){
+
   if(!admin()||!state.db||state.exportBusy)return;
   state.exportBusy=true;renderAccountButton();accountMenu.open=false;
   try{
     if(!analyticsController){
-      const {createAnalyticsController}=await import('./analytics-ui.js?v=20261230-analytics');
+      const {createAnalyticsController}=await import('./analytics-ui.js?v=20261230-page');
       if(!admin())return;
       analyticsController=createAnalyticsController({db:state.db,sdk:dbSDK,isAuthorized:admin,toast,exportOptions:()=>({db:state.db,sdk:dbSDK,isAuthorized:admin,seed,voucherNoteDefault})});
     }
-    if(admin())analyticsController.open();
+    if(admin()&&location.hash==='#analytics')analyticsController.open();
   }catch(error){console.error('Christmas analytics',error);toast('後台分析載入失敗：'+safeMsg(error))}
   finally{state.exportBusy=false;renderAccountButton()}
+}
+$('exportAllButton').addEventListener('click',()=>{
+  if(!admin())return;
+  accountMenu.open=false;
+  if(location.hash!=='#analytics')location.hash='analytics';
+  openAnalytics();
+});
+window.addEventListener('hashchange',()=>{
+  analyticsController?.sync();
+  if(admin()&&location.hash==='#analytics')openAnalytics();
 });
 $('visitorPreviewButton').addEventListener('click',()=>{
   if(!isAdminUser(state.user)||state.authBusy)return;

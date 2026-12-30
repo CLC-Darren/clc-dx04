@@ -12,12 +12,12 @@ const legend=items=>'<div class="ana-legend">'+items.map((item,i)=>'<span><i sty
 const emptyChart='<div class="ana-empty">無符合條件的回報資料</div>';
 function plot(series,kind='line'){
   if(!series.length||!series.some(s=>s.points.some(p=>p.count!==null)))return emptyChart;
-  const points=series[0].points, W=700,H=280,L=54,R=18,T=18,B=54,iw=W-L-R,ih=H-T-B;
+  const points=series[0].points, W=Math.max(700,points.length*122+80),H=320,L=64,R=24,T=24,B=64,iw=W-L-R,ih=H-T-B;
   const max=Math.max(1,...series.flatMap(s=>s.points.map(p=>p.count??0))),step=Math.max(1,Math.ceil(max/4)),top=step*4;
   const x=i=>L+iw*(i+.5)/Math.max(1,points.length),y=v=>T+ih-ih*v/top;
-  let svg='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="統計圖">';
+  let svg='<svg viewBox="0 0 '+W+' '+H+'" style="min-width:'+Math.ceil(W*.85)+'px" role="img" aria-label="統計圖">';
   for(let i=0;i<=4;i++){const v=i*step,yy=y(v);svg+='<path d="M'+L+' '+yy+'H'+(W-R)+'" stroke="#e2e6df"/><text x="'+(L-8)+'" y="'+(yy+4)+'" text-anchor="end">'+fmt(v)+'</text>'}
-  points.forEach((p,i)=>{const label=String(p.label);svg+='<text x="'+x(i)+'" y="'+(H-21)+'" text-anchor="middle" font-size="'+(points.length>7?10:12)+'">'+esc(label)+'</text>'});
+  points.forEach((p,i)=>{const label=String(p.label);svg+='<text x="'+x(i)+'" y="'+(H-25)+'" text-anchor="middle" font-size="20">'+esc(label)+'</text>'});
   series.forEach((s,j)=>{
     const color=PALETTE[j%PALETTE.length];
     if(kind==='line'){
@@ -46,29 +46,30 @@ function heatmap(rows,m){
   return '<div class="ana-table-wrap"><table><thead><tr><th>分堂</th>'+m.services.map(s=>'<th>'+esc(s)+'</th>').join('')+'</tr></thead><tbody>'+m.branches.map((b,i)=>'<tr><th>'+esc(b)+'</th>'+m.services.map((s,j)=>{const v=cells[i*m.services.length+j];return '<td style="'+(v===null?'':('background:rgba(53,99,78,'+(.07+.5*v/max)+')'))+'">'+fmt(v)+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>';
 }
 export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptions}){
-  const dialog=document.createElement('dialog');dialog.id='analyticsDialog';dialog.className='ana-dialog';dialog.setAttribute('aria-labelledby','anaTitle');
-  dialog.innerHTML=`<div class="ana-shell">
-    <header class="ana-header"><div><h2 id="anaTitle">後台分析</h2><p>聖誕季｜新人接待成果</p></div><div class="ana-header-actions"><button type="button" class="secondary-btn" id="anaRefresh">重新整理</button><button type="button" class="secondary-btn" id="anaClose">返回聖誕季</button></div></header>
+  const page=document.createElement('main');page.id='analytics';page.className='ana-page';page.hidden=true;page.setAttribute('aria-labelledby','anaTitle');
+  const publicMain=document.getElementById('overview');
+  page.innerHTML=`<div class="ana-shell">
+    <header class="ana-header"><div><h2 id="anaTitle">後台分析</h2><p>聖誕季｜新人接待成果</p></div><div class="ana-header-actions"><button type="button" class="primary-btn" id="anaImportJump">匯入歷年資料</button><button type="button" class="secondary-btn" id="anaRefresh">重新整理</button><button type="button" class="secondary-btn" id="anaClose">返回聖誕季</button></div></header>
     <div class="ana-body">
       <div id="anaStatus" role="status" class="ana-status">正在載入資料…</div>
       <div id="anaFilters" class="ana-filters"></div>
       <nav class="ana-tabs" aria-label="後台分析頁籤"><button type="button" data-tab="overview">總覽</button><button type="button" data-tab="analysis">深入分析</button><button type="button" data-tab="details">資料明細</button><button type="button" data-tab="export">報告匯出</button></nav>
-      <section id="anaContent"></section>
       <section id="anaImport" class="ana-card" hidden>
         <h3>歷年資料匯入</h3><p>選擇 2022–2025 原始 Excel（歷年明細整併）。2026 由即時回報自動加入。</p>
         <input id="anaFile" type="file" accept=".xlsx,.xls"><p id="anaImportStatus" role="status"></p>
         <button type="button" class="primary-btn" id="anaImportConfirm" hidden>確認匯入</button>
       </section>
+      <section id="anaContent"></section>
       <section id="anaEditor" class="ana-card" hidden>
         <h3>修正歷史紀錄</h3><p class="ana-note">保留原始資料；修正值將用於後續統計。</p>
         <form id="anaEditForm"><div class="ana-edit-grid"><label>年份<input id="anaEditYear" type="number" min="2022" max="2025" required></label><label>活動日期<input id="anaEditDate" maxlength="100" required></label><label>分堂<input id="anaEditBranch" maxlength="100" required></label><label>聚會<input id="anaEditService" maxlength="160" required></label><label>新人接待人次<input id="anaEditCount" type="number" min="0" max="100000" step="1" required></label><label>備註<textarea id="anaEditNote" maxlength="1000" rows="3"></textarea></label></div>
         <div class="ana-actions"><small id="anaEditStatus" role="status"></small><button class="secondary-btn" type="button" id="anaEditCancel">取消</button><button class="primary-btn" type="submit">確認儲存</button></div></form>
       </section>
     </div></div>`;
-  document.body.append(dialog);
-  const $=id=>dialog.querySelector('#'+id),histRef=sdk.doc(db,'christmas2026','main','analytics','history'),countRef=sdk.collection(db,'christmas2026','main','counts');
+  publicMain.after(page);
+  const $=id=>page.querySelector('#'+id),histRef=sdk.doc(db,'christmas2026','main','analytics','history'),countRef=sdk.collection(db,'christmas2026','main','counts');
   let history=null,counts=[],rows=[],options=optionsFor([]),filters=defaultFilters(options),tab='overview',generation=0,stops=[],histReady=false,countReady=false,errors={},busy=false,staged=null,editing=null,sortKey='year',ascending=false,search='',offset=0,chosen=new Set(['analytics-ppt','analytics-xlsx']),exportMessage='';
-  const allowed=()=>isAuthorized()&&dialog.open;
+  const allowed=()=>isAuthorized()&&!page.hidden;
   const status=()=>{const msg=[errors.history,errors.counts].filter(Boolean);$('anaStatus').textContent=msg.length?msg.join(' · '):!histReady||!countReady?'正在載入資料…':(history?.rows?.length?'歷年資料 '+history.rows.length+' 筆':'尚未匯入歷年 Excel · 請至資料明細匯入')+' ｜ 2026 即時回報 '+counts.length+' 筆';};
   function renderFilters(){
     $('anaFilters').innerHTML=Object.entries(options).map(([key,values])=>'<details class="ana-filter"><summary>'+labels[key]+' <span id="anaBadge-'+key+'">'+filters[key].size+'/'+values.length+'</span></summary><div><button class="secondary-btn" type="button" data-filter-all="'+key+'">全選／清除</button>'+values.map(v=>'<label><input type="checkbox" data-filter="'+key+'" value="'+esc(v)+'" '+(filters[key].has(v)?'checked':'')+'>'+esc(v)+'</label>').join('')+'</div></details>').join('')+'<button class="secondary-btn" type="button" id="anaReset">清除篩選</button>';
@@ -80,7 +81,7 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
   }
   function render(){
     const selected=filterRows(rows,filters),m=summary(selected,filters),content=$('anaContent');
-    dialog.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-pressed',String(b.dataset.tab===tab))});
+    page.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-pressed',String(b.dataset.tab===tab))});
     $('anaImport').hidden=tab!=='details';$('anaEditor').hidden=tab!=='details'||!editing;
     Object.keys(options).forEach(k=>{const badge=$('anaBadge-'+k);if(badge)badge.textContent=filters[k].size+'/'+options[k].length});
     if(tab==='overview'){
@@ -109,19 +110,41 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
   }
   function open(){
     if(!isAuthorized())return;
-    if(!dialog.open)dialog.showModal();
+    if(!page.hidden)return;
+    publicMain.hidden=true;page.hidden=false;
+    document.documentElement.setAttribute('data-analytics-view','');
     tab='overview';options=optionsFor([]);filters=defaultFilters(options);search='';offset=0;renderFilters();render();subscribe();
+    window.scrollTo({top:0,behavior:'instant'});
   }
-  function sync(){if(!isAuthorized()&&dialog.open)dialog.close()}
-  dialog.addEventListener('close',cleanup);
-  $('anaClose').addEventListener('click',()=>dialog.close());
+  function close(){
+    if(page.hidden)return;
+    cleanup();page.hidden=true;publicMain.hidden=false;document.documentElement.removeAttribute('data-analytics-view');
+    requestAnimationFrame(()=>{
+      const target=document.getElementById(location.hash.slice(1));
+      if(target&&!target.hidden)target.scrollIntoView({block:'start',behavior:'instant'});
+      else window.scrollTo({top:0,behavior:'instant'});
+    });
+  }
+  function sync(){
+    if(!isAuthorized()&&!page.hidden){
+      if(location.hash==='#analytics')historyReplaceOverview();
+      close();
+    }else if(!page.hidden&&location.hash!=='#analytics')close();
+  }
+  function historyReplaceOverview(){window.history.replaceState(window.history.state,'',location.pathname+location.search+'#overview')}
+  $('anaClose').addEventListener('click',()=>{location.hash='overview';close()});
+  $('anaImportJump').addEventListener('click',()=>{
+    if(!allowed())return;
+    tab='details';render();$('anaImport').scrollIntoView({block:'start',behavior:'smooth'});
+    $('anaFile').click();
+  });
   $('anaRefresh').addEventListener('click',()=>{if(allowed()&&!busy){editing=null;staged=null;$('anaImportConfirm').hidden=true;subscribe()}});
-  dialog.addEventListener('change',event=>{
+  page.addEventListener('change',event=>{
     const el=event.target;
     if(el.dataset.filter){const k=el.dataset.filter,v=k==='year'?Number(el.value):el.value;el.checked?filters[k].add(v):filters[k].delete(v);offset=0;render()}
     if(el.dataset.export){el.checked?chosen.add(el.dataset.export):chosen.delete(el.dataset.export);render()}
   });
-  dialog.addEventListener('click',async event=>{
+  page.addEventListener('click',async event=>{
     const button=event.target.closest('button');if(!button||!allowed())return;
     if(button.dataset.tab){tab=button.dataset.tab;render()}
     if(button.id==='anaReset'){filters=defaultFilters(options);offset=0;renderFilters();render()}
@@ -138,7 +161,7 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
       finally{if(allowed()&&gen===generation){busy=false;render()}}
     }
   });
-  dialog.addEventListener('input',event=>{
+  page.addEventListener('input',event=>{
     if(event.target.id==='anaSearch'){search=event.target.value;offset=0;const position=event.target.selectionStart;render();const input=$('anaSearch');input.focus();input.setSelectionRange(position,position)}
   });
   $('anaFile').addEventListener('change',async event=>{
@@ -169,5 +192,5 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
     catch(e){$('anaEditStatus').textContent='儲存失敗：'+(e.code||e.message)}
     finally{if(gen===generation)busy=false}
   });
-  return {open,sync};
+  return {open,close,sync};
 }
