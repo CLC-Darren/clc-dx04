@@ -1,5 +1,5 @@
-import {YEARS,BRANCHES,SERVICES,TYPES,sum,parseHistoryWorkbook,buildRows,optionsFor,filterRows,summary,groupRows,filterLabel} from './analytics-data.js?v=1';
-import {getXLSX,exportAnalytics} from './analytics-export.js?v=1';
+import {YEARS,BRANCHES,SERVICES,TYPES,sum,buildRows,optionsFor,filterRows,summary,groupRows,filterLabel} from './analytics-data.js?v=1';
+import {exportAnalytics} from './analytics-export.js?v=1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=v=>v==null?'—':Number(v).toLocaleString('zh-TW');
 const timeLabel=v=>{try{return v?.toDate?new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',dateStyle:'short',timeStyle:'short'}).format(v.toDate()):''}catch{return ''}};
@@ -60,16 +60,11 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
   const page=document.createElement('main');page.id='analytics';page.className='ana-page';page.hidden=true;page.setAttribute('aria-labelledby','anaTitle');
   const publicMain=document.getElementById('overview');
   page.innerHTML=`<div class="ana-shell">
-    <header class="ana-header"><div><h2 id="anaTitle">後台分析</h2><p>聖誕季｜新人接待成果</p></div><div class="ana-header-actions"><button type="button" class="primary-btn" id="anaImportJump">匯入歷年資料</button><button type="button" class="secondary-btn" id="anaRefresh">重新整理</button><button type="button" class="secondary-btn" id="anaClose">返回聖誕季</button></div></header>
+    <header class="ana-header"><div><h2 id="anaTitle">後台分析</h2><p>聖誕季｜新人接待成果</p></div><div class="ana-header-actions"><button type="button" class="secondary-btn" id="anaRefresh">重新整理</button><button type="button" class="secondary-btn" id="anaClose">返回聖誕季</button><button type="button" class="secondary-btn" id="anaShare">分享連結</button></div></header>
     <div class="ana-body">
       <div id="anaStatus" role="status" class="ana-status">正在載入資料…</div>
       <div id="anaFilters" class="ana-filters"></div>
       <nav class="ana-tabs" aria-label="後台分析頁籤"><button type="button" data-tab="overview">總覽</button><button type="button" data-tab="analysis">深入分析</button><button type="button" data-tab="details">資料明細</button><button type="button" data-tab="export">報告匯出</button></nav>
-      <section id="anaImport" class="ana-card" hidden>
-        <h3>歷年資料匯入</h3><p>選擇 2022–2025 原始 Excel（歷年明細整併）。2026 由即時回報自動加入。</p>
-        <input id="anaFile" type="file" accept=".xlsx,.xls"><p id="anaImportStatus" role="status"></p>
-        <button type="button" class="primary-btn" id="anaImportConfirm" hidden>確認匯入</button>
-      </section>
       <section id="anaContent"></section>
       <section id="anaEditor" class="ana-card" hidden>
         <h3>修正歷史紀錄</h3><p class="ana-note">保留原始資料；修正值將用於後續統計。</p>
@@ -79,9 +74,9 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
     </div></div>`;
   publicMain.after(page);
   const $=id=>page.querySelector('#'+id),histRef=sdk.doc(db,'christmas2026','main','analytics','history'),countRef=sdk.collection(db,'christmas2026','main','counts');
-  let history=null,counts=[],rows=[],options=optionsFor([]),filters=defaultFilters(options),tab='overview',generation=0,stops=[],histReady=false,countReady=false,errors={},busy=false,staged=null,editing=null,sortKey='year',ascending=false,search='',offset=0,chosen=new Set(['analytics-ppt','analytics-xlsx']),exportMessage='';
+  let history=null,counts=[],rows=[],options=optionsFor([]),filters=defaultFilters(options),tab='overview',generation=0,stops=[],histReady=false,countReady=false,errors={},busy=false,editing=null,sortKey='year',ascending=false,search='',offset=0,chosen=new Set(['analytics-ppt','analytics-xlsx']),exportMessage='';
   const allowed=()=>isAuthorized()&&!page.hidden;
-  const status=()=>{const msg=[errors.history,errors.counts].filter(Boolean);$('anaStatus').textContent=msg.length?msg.join(' · '):!histReady||!countReady?'正在載入資料…':(history?.rows?.length?'歷年資料 '+history.rows.length+' 筆':'尚未匯入歷年 Excel · 請至資料明細匯入')+' ｜ 2026 即時回報 '+counts.length+' 筆';};
+  const status=()=>{const msg=[errors.history,errors.counts].filter(Boolean);$('anaStatus').textContent=msg.length?msg.join(' · '):!histReady||!countReady?'正在載入資料…':(history?.rows?.length?'歷年資料 '+history.rows.length+' 筆':'尚未匯入歷年 Excel')+' ｜ 2026 即時回報 '+counts.length+' 筆';};
   function renderFilters(){
     $('anaFilters').innerHTML=Object.entries(options).map(([key,values])=>'<details class="ana-filter"><summary>'+labels[key]+' <span id="anaBadge-'+key+'">'+filters[key].size+'/'+values.length+'</span></summary><div><button class="secondary-btn" type="button" data-filter-all="'+key+'">全選／清除</button>'+values.map(v=>'<label><input type="checkbox" data-filter="'+key+'" value="'+esc(v)+'" '+(filters[key].has(v)?'checked':'')+'>'+esc(v)+'</label>').join('')+'</div></details>').join('')+'<button class="secondary-btn" type="button" id="anaReset">清除篩選</button>';
   }
@@ -93,7 +88,7 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
   function render(){
     const selected=filterRows(rows,filters),m=summary(selected,filters),content=$('anaContent');
     page.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===tab);b.setAttribute('aria-pressed',String(b.dataset.tab===tab))});
-    $('anaImport').hidden=tab!=='details';$('anaEditor').hidden=tab!=='details'||!editing;
+    $('anaEditor').hidden=tab!=='details'||!editing;
     Object.keys(options).forEach(k=>{const badge=$('anaBadge-'+k);if(badge)badge.textContent=filters[k].size+'/'+options[k].length});
     if(tab==='overview'){
       const latest=m.latest?.count,prior=m.prior?.count,yoy=latest!=null&&prior>0?((latest-prior)/prior*100).toFixed(1)+'%':'—';
@@ -113,7 +108,7 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
       content.innerHTML='<section class="ana-card"><h3>匯出報告</h3><p>歷年 PPT 與 Excel 依目前多選篩選結果；2026 提案、工作數字及備註保留原完整報告。</p><div class="ana-export-list">'+allFiles.map(([id,name])=>'<label><input type="checkbox" data-export="'+id+'" '+(chosen.has(id)?'checked':'')+'>'+esc(name)+'</label>').join('')+'</div><div class="ana-actions"><button class="secondary-btn" type="button" data-all-files>全選</button><button class="primary-btn" type="button" data-export-run="selected" '+(busy||!chosen.size||!histReady||!countReady?'disabled':'')+'>匯出所選</button><button class="secondary-btn" type="button" data-export-run="all" '+(busy||!histReady||!countReady?'disabled':'')+'>全部匯出 ZIP</button></div><p id="anaExportStatus" role="status">'+esc(exportMessage)+'</p></section>';
     }
   }
-  function cleanup(){generation++;stops.forEach(fn=>fn());stops=[];history=null;counts=[];rows=[];histReady=countReady=false;errors={};staged=editing=null;busy=false;exportMessage='';$('anaContent').replaceChildren();$('anaFilters').replaceChildren();$('anaFile').value='';$('anaEditor').hidden=true;$('anaImportConfirm').hidden=true;$('anaImportStatus').textContent='';}
+  function cleanup(){generation++;stops.forEach(fn=>fn());stops=[];history=null;counts=[];rows=[];histReady=countReady=false;errors={};editing=null;busy=false;exportMessage='';$('anaContent').replaceChildren();$('anaFilters').replaceChildren();$('anaEditor').hidden=true;}
   function subscribe(){
     stops.forEach(fn=>fn());stops=[];const gen=++generation;histReady=countReady=false;errors={};status();
     stops.push(sdk.onSnapshot(histRef,{includeMetadataChanges:true},snap=>{if(gen!==generation||!allowed()||snap.metadata?.fromCache)return;history=snap.data()||null;histReady=true;delete errors.history;update()},err=>{if(gen!==generation||!allowed())return;history=null;histReady=false;errors.history='歷年資料無法讀取：'+(err.code||err.message)+'（請發布新版 Firestore Rules）';update()}));
@@ -144,12 +139,8 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
   }
   function historyReplaceOverview(){window.history.replaceState(window.history.state,'',location.pathname+location.search+'#overview')}
   $('anaClose').addEventListener('click',()=>{location.hash='overview';close()});
-  $('anaImportJump').addEventListener('click',()=>{
-    if(!allowed())return;
-    tab='details';render();$('anaImport').scrollIntoView({block:'start',behavior:'smooth'});
-    $('anaFile').click();
-  });
-  $('anaRefresh').addEventListener('click',()=>{if(allowed()&&!busy){editing=null;staged=null;$('anaImportConfirm').hidden=true;subscribe()}});
+  $('anaShare').addEventListener('click',async()=>{if(!allowed())return;const url=new URL('./',location.href);url.hash='analytics';try{await navigator.clipboard.writeText(url.href);toast('分享連結已複製。')}catch{window.prompt('複製分享連結',url.href)}});
+  $('anaRefresh').addEventListener('click',()=>{if(allowed()&&!busy){editing=null;subscribe()}});
   page.addEventListener('change',event=>{
     const el=event.target;
     if(el.dataset.filter){const k=el.dataset.filter,v=k==='year'?Number(el.value):el.value;el.checked?filters[k].add(v):filters[k].delete(v);offset=0;render()}
@@ -176,24 +167,6 @@ export function createAnalyticsController({db,sdk,isAuthorized,toast,exportOptio
   });
   page.addEventListener('input',event=>{
     if(event.target.id==='anaSearch'){search=event.target.value;offset=0;const position=event.target.selectionStart;render();const input=$('anaSearch');input.focus();input.setSelectionRange(position,position)}
-  });
-  $('anaFile').addEventListener('change',async event=>{
-    const file=event.target.files?.[0];if(!file||!allowed())return;const gen=generation;$('anaImportConfirm').hidden=true;staged=null;
-    try{
-      if(file.size>5*1024*1024)throw Error('檔案需小於 5 MB');
-      const parsed=parseHistoryWorkbook(await getXLSX(),await file.arrayBuffer());
-      if(!allowed()||gen!==generation)return;
-      staged={source:file.name.slice(0,200),rows:parsed,corrections:{},baseline:history?.updatedAt??null};
-      $('anaImportStatus').textContent='已辨識 '+parsed.length+' 筆；'+YEARS.slice(0,-1).map(y=>y+'：'+fmt(sum(parsed.filter(r=>r.year===y)))+' 人次').join('｜')+(history?.rows?.length?'。再次匯入會取代既有歷史資料與修正，請先匯出備份。':'');
-      $('anaImportConfirm').hidden=false;$('anaImportConfirm').textContent=history?.rows?.length?'確認取代歷年資料':'確認匯入';
-    }catch(e){$('anaImportStatus').textContent='匯入檔案錯誤：'+e.message}
-  });
-  $('anaImportConfirm').addEventListener('click',async()=>{
-    if(!allowed()||!staged||!histReady||busy)return;
-    const gen=generation,{baseline:base,...input}=staged;busy=true;$('anaImportConfirm').disabled=true;
-    try{await sdk.runTransaction(db,async tx=>{if(!allowed()||gen!==generation)throw Error('權限已變更');const cur=(await tx.get(histRef)).data();if((cur?.updatedAt==null)!=(base==null)||base&&!cur.updatedAt.isEqual(base))throw Error('歷史資料已更新，請重新整理再匯入');tx.set(histRef,{...input,updatedAt:sdk.serverTimestamp()})});if(allowed()&&gen===generation){staged=null;$('anaImportConfirm').hidden=true;$('anaFile').value='';$('anaImportStatus').textContent='歷年資料已匯入。'}}
-    catch(e){$('anaImportStatus').textContent='匯入失敗：'+(e.code||e.message)}
-    finally{if(gen===generation){busy=false;$('anaImportConfirm').disabled=false}}
   });
   $('anaEditCancel').addEventListener('click',()=>{if(!busy){editing=null;render()}});
   $('anaEditForm').addEventListener('submit',async event=>{
