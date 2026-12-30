@@ -10,7 +10,7 @@
   <link rel="icon" href="assets/favicon-32.png?v=20261111" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261230-feedback-name">
+  <link rel="stylesheet" href="styles.css?v=20261230-menu-icons">
   <link rel="stylesheet" href="analytics.css?v=20261230-responsive">
 </head>
 <body>
@@ -29,18 +29,18 @@
       <details id="accountMenu" class="account-menu">
         <summary aria-label="帳號選單"><span aria-hidden="true"></span></summary>
         <div class="account-menu-panel">
-          <button id="authButton" type="button" aria-describedby="accountAuthStatus" disabled>管理者登入</button>
-          <button id="permissionButton" type="button" hidden>👤 權限管理</button>
-          <button id="visitorPreviewButton" type="button" aria-pressed="false" hidden>檢視模式</button>
-          <button id="exportAllButton" type="button" hidden>後台分析</button>
+          <button id="authButton" type="button" aria-describedby="accountAuthStatus" disabled data-signed-in="false"><svg class="account-menu-icon account-login-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h12m-4-4 4 4-4 4"/></svg><svg class="account-menu-icon account-logout-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h11m-4-4 4 4-4 4"/></svg><span id="authButtonLabel">管理者登入</span></button>
+          <button id="permissionButton" type="button" hidden><svg class="account-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22s8-3.7 8-11V5l-8-3-8 3v6c0 7.3 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></svg><span class="account-menu-label">權限管理</span></button>
+          <button id="visitorPreviewButton" type="button" aria-pressed="false" hidden><svg class="account-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span id="visitorPreviewLabel">檢視模式</span></button>
+          <button id="exportAllButton" type="button" hidden><svg class="account-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 3v17h17M9 16v-5m5 5V6m5 10v-8"/></svg><span class="account-menu-label">後台分析</span></button>
           <p id="accountAuthStatus" class="account-menu-status" role="status">正在載入登入功能…</p>
           <div id="eventAccessSettings" hidden>
-            <label class="account-switch">開放站台<input id="siteOpenSwitch" type="checkbox" role="switch" disabled></label>
-            <label class="account-switch">開放填表<input id="submissionsOpenSwitch" type="checkbox" role="switch" disabled></label>
+            <label class="account-switch"><svg class="account-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg><span class="account-menu-label">開放站台</span><input id="siteOpenSwitch" type="checkbox" role="switch" disabled></label>
+            <label class="account-switch"><svg class="account-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M14 3l4 4M8 8h4M8 12h3m-3 4h2m4 1 1-4 6-6 3 3-6 6-4 1Z" transform="translate(0 0) scale(.96)"/></svg><span class="account-menu-label">開放填表</span><input id="submissionsOpenSwitch" type="checkbox" role="switch" disabled></label>
             <p id="eventAccessStatus" class="account-menu-status" role="status"></p>
           </div>
           <div id="mealReviewSettings" hidden>
-            <label class="account-switch">自動審核 (餐點與布置)
+            <label class="account-switch"><svg class="account-menu-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><span class="account-menu-label">自動審核 (餐點與布置)</span>
               <input id="mealAutoApprove" type="checkbox" role="switch" aria-describedby="mealAutoApproveStatus" disabled>
             </label>
             <p id="mealAutoApproveStatus" role="status"></p>
@@ -329,7 +329,7 @@
   </dialog>
   <dialog id="installHelpDialog" class="install-help-dialog" aria-labelledby="installHelpTitle"><div class="install-help-header"><h2 id="installHelpTitle">建立桌面捷徑</h2><button id="installHelpClose" type="button" aria-label="關閉說明">×</button></div><p id="installHelpText"></p><button type="button" id="installHelpDone" class="primary-btn">知道了</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261230-permissions"></script>
+  <script type="module" src="app.js?v=20261230-menu-icons"></script>
   <script type="module" src="meal-public.js?v=20261230-permissions"></script>
   <script defer src="modal-ui.js?v=20261201-count-halo"></script>
   <script defer src="pwa.js?v=20261111-shortcut-v2"></script>

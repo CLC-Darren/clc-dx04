@@ -107,12 +107,13 @@ function renderAccountButton(){
   button.hidden=preview;
   $('permissionButton').hidden=!(isOwner(state.user)&&!preview);
   $('permissionButton').disabled=state.authBusy;
-  button.textContent=!configured?'待設定 Firebase':authenticatedAdmin?'管理者登出':'管理者登入';
+  $('authButtonLabel').textContent=!configured?'待設定 Firebase':authenticatedAdmin?'管理者登出':'管理者登入';
+  button.dataset.signedIn=String(authenticatedAdmin);
   previewButton.hidden=!authenticatedAdmin;
   previewButton.disabled=state.authBusy;
   const exportButton=$('exportAllButton');
   exportButton.hidden=!admin();exportButton.disabled=!!state.exportBusy||state.authBusy;
-  previewButton.textContent=preview?'返回管理員模式':'檢視模式';
+  $('visitorPreviewLabel').textContent=preview?'返回管理員模式':'檢視模式';
   previewButton.setAttribute('aria-pressed',String(preview));
   summary.setAttribute('aria-label',preview?'帳號選單（訪客檢視中）':'帳號選單');
   summary.title=preview?'訪客檢視中 · 開啟選單返回管理員':'帳號選單';
