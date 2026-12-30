@@ -129,16 +129,18 @@
     try { if (window.parent !== window && parent.lfShellSyncUrl) parent.lfShellSyncUrl(); } catch (_) {}
   }
   function urlFor(i) { var u = new URL(CP.r(HOMES[i]), location.href); if (lfhome) u.searchParams.set('lfhome', lfhome); return u.href; }
-  var slots = SITES.map(function (k, i) { var s = document.createElement('div'); s.className = 'slot'; s.dataset.site = k; track.appendChild(s); return s; });
-  function frameOf(i) { return slots[i].querySelector('iframe'); }
-  function load(i) {
-    var s = slots[i]; if (frameOf(i)) return;
+  // Shared retained-frame lifecycle; DX owns identity, authorization and route policy.
+  var life = window.SiteSwitchEngine.create({ track: track, sites: SITES, makeFrame: makeFrame });
+  var slots = life.slots;
+  function frameOf(i) { return life.frame(i); }
+  function load(i) { return life.ensure(i); }
+  function makeFrame(i, s) {
     try { if (window.CLCSiteEnter) { var c = window.CLCSiteEnter.cover(i, verse); c.classList.add('card'); s.appendChild(c); } } catch (_) {}
     var f = document.createElement('iframe'); f.title = SITES[i].toUpperCase();
     f.setAttribute('allow', 'autoplay; fullscreen; clipboard-write; microphone; camera; geolocation');
     f.addEventListener('load', function () { f.__loadAt = Date.now(); onLoad(i); });
     f.src = urlFor(i); // 建立時就設好：不會多一筆瀏覽紀錄
-    s.appendChild(f);
+    return f;
   }
   function win(i) { try { return frameOf(i).contentWindow; } catch (_) { return null; } }
   function path(i) { try { return win(i).location.pathname; } catch (_) { return ''; } }
@@ -210,7 +212,7 @@
   function canSlide() { return allowed && !pendingPage && !restoringPage && stationAtHome(cur); }
   function scheduleNeighbors() {
     if (!allowed || preloading) return;
-    var neighbors = [(cur + 1) % 3, (cur + 2) % 3].filter(function (i) { return !frameOf(i); });
+    var neighbors = life.missingNeighbors(cur);
     if (!neighbors.length) return;
     preloading = true;
     function next() {
@@ -240,6 +242,7 @@
       scheduleNeighbors();
     }
     var on = canSlide();
+    if (desktop) desktop.refresh();
     if (track.classList.contains('on') !== on) { track.classList.toggle('on', on); track.scrollLeft = track.clientWidth; }
     try { var t = w && w.document.title; if (t && document.title !== t) document.title = t; } catch (_) {}
     if (!mismatch && frameOf(cur)?.__loadAt) syncRoute(false);
@@ -279,6 +282,7 @@
     }, true);
     w.addEventListener('clc-admin-changed', check);
     show(i, i === cur);
+    if (desktop) desktop.watch(d, function () { return i === cur; });
     pull(d, w, f);
     if (i === cur) check();
   }
@@ -286,8 +290,8 @@
   function show(i, on) { var w = win(i); try { w.__clcShellHidden = !on; w.dispatchEvent(new CustomEvent('clc-shell-visibility', { detail: { visible: on } })); } catch (_) {} }
   // 排列：上一站、這一站、下一站（用 CSS order 排，不移動 iframe，不會重新載入）
   function layout() {
-    slots.forEach(function (s, i) { var pos = (i - cur + 3) % 3; s.style.order = pos === 0 ? 1 : pos === 1 ? 2 : 0; show(i, i === cur); });
-    track.scrollLeft = track.clientWidth;
+    if (desktop) desktop.hide();
+    life.layout(cur, show);
     syncRoute(true);
   }
   function select(i, home) {
@@ -302,20 +306,9 @@
     layout(); check();
     return true;
   }
-  function settled() {
-    if (!canSlide() || !track.clientWidth) return;
-    var idx = Math.round(track.scrollLeft / track.clientWidth);
-    if (idx !== 0 && idx !== 2) return;
-    select((cur + (idx === 2 ? 1 : 2)) % 3, false);
-  }
-  var tm = null;
-  if ('onscrollend' in window) track.addEventListener('scrollend', settled);
-  else track.addEventListener('scroll', function () { clearTimeout(tm); tm = setTimeout(settled, 150); }, { passive: true }); // Safari 沒有 scrollend
-  // 手機網址列／鍵盤造成高度變動時，不把正在滑動的軌道拉回中央。
-  var lastWidth = track.clientWidth;
-  addEventListener('resize', function () {
-    var width = track.clientWidth;
-    if (width && width !== lastWidth) { lastWidth = width; track.scrollLeft = width; }
+  var navigation = window.SiteSwitchEngine.navigation({
+    track: track, lifecycle: life, current: function () { return cur; },
+    canNavigate: canSlide, select: select
   });
   function recover() {
     if (dxEntryLost()) return exitTrack();
@@ -354,6 +347,22 @@
     });
     doc.addEventListener('touchcancel', reset);
   }
+  // Mouse and keyboard enter the same native scroll-snap path as touch.
+  function desktopAllowed() {
+    if (!canSlide()) return false;
+    try {
+      var d = win(cur).document;
+      return !d.documentElement.classList.contains('dx-locked') &&
+        !d.querySelector('dialog[open], .is-dragging, #siteGrid.is-editing, #homeApps.is-editing, .slot-grid.is-editing, .slot-floating, .clc-hmenu');
+    } catch (_) { return false; }
+  }
+  function requestStep(offset) {
+    return desktopAllowed() && navigation.request(offset);
+  }
+  var desktop = window.SiteSwitchEngine.desktop({
+    document: document, canSelect: desktopAllowed, request: requestStep,
+    label: function (offset) { return ['DX04','YA','SR'][life.adjacent(cur, offset)]; }
+  });
   load(cur);
   if (window.CLCVault?.entry === 'dx' && window.CLCVault.entrySession && cur !== 0) load(0); // 從 YA/SR 恢復時先獨立驗證 DX
   layout();

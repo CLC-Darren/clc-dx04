@@ -6,7 +6,7 @@
 <title>CLC</title>
 <!-- 換站軌道（2026-12-01 Henry 定案）：DX／YA／SR 三站首頁並排在瀏覽器原生的橫向捲動軌道上（scroll-snap），
      左右滑是瀏覽器自己在滑（不靠程式搬頁面，手機忙也跟手、不會停在一半、沒有縫）。
-     手機直接開 DX／YA／SR 首頁（能換站的人）會自動換到這頁；LF 裡開這三站也是開這頁。網址一直是 DX 網域，返回不會回 LF。
+     手機與電腦直接開 DX／YA／SR 首頁（能換站的人）會自動換到這頁；LF 裡開這三站也是開這頁。網址一直是 DX 網域，返回不會回 LF。
      新站還沒好時那一格放它的站卡（最差黑底＋經文），好了淡入一次、拿掉站卡。
      規則與測試：tests/assist/README.md「換站軌道」。 -->
 <style>
@@ -24,9 +24,10 @@
 <script src="/shared/snapshot/snapshot.v1.js?v=1"></script>
 <script src="/clc-site-enter.js?v=20261209-entry2&snapshot=1"></script>
 <!-- DX 獨立軌道由最外層讀入口的休眠／登出設定，LF 內嵌則由 LF 外層管理。 -->
-<script src="/clc-sso.js?v=20261226-home-only&snapshot=1"></script>
+<script src="/clc-sso.js?v=20261230-retained-frame1&snapshot=1"></script>
 </head><body>
 <div id="clcTrack"></div>
 <div id="ptr" aria-hidden="true">↻</div>
-<script src="/sites/track.js?v=20261226-home-only"></script>
+<script src="/shared/site-switch/site-switch.v1.js?v=1.0.0"></script>
+<script src="/sites/track.js?v=20261230-retained-frame1"></script>
 </body></html>

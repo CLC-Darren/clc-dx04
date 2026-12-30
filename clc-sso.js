@@ -455,154 +455,24 @@
   window.addEventListener('pageshow', enforceDXEntry);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) enforceDXEntry(); });
 
-  // Same-origin DX04 / YA / SR cycling. No preloading or extra data listeners.
-  // 換站時的淡入：只有左右滑換站這一次打開跨頁轉場，其他換頁不受影響（新頁那一半在 clc-site-enter.js）。
-  function setViewTransition(on) {
-    let st = document.getElementById('clc-site-vt');
-    if (!on) { if (st) st.remove(); return; }
-    if (!st) { st = document.createElement('style'); st.id = 'clc-site-vt'; st.textContent = '@view-transition{navigation:auto}::view-transition-group(root){animation-duration:.25s}'; document.head.appendChild(st); }
-  }
-  function installSiteSwipe() {
-    if (trackPage || framed() || siteKey === 'lf') return; // LinFamily 不加入 DX04／YA／SR 左右滑切站
+  // The retained-frame track is authoritative for phone and desktop.
+  // Ordinary station pages only promote an authorized entry and save covers.
+  function installTrackPromotion() {
+    if (trackPage || framed() || siteKey === 'lf') return;
     if (!window.CLCSiteSnap && !document.querySelector('script[src*="clc-site-snap.js"]')) {
       const s = document.createElement('script'); s.src = CP.r('/clc-site-snap.js?v=20261212-snapshot1'); s.async = true; document.head.appendChild(s);
     }
-    let gesture = null, visual = null, navigating = false;
-    // 只在 DX、YA、SR 各自的首頁可以換站；子頁（例如 /sr/events/…、/ya/hymn-lyrics.html、admin-xxx.html）不能左右滑、沒有箭頭、鍵盤 ← → 也不換站
     const isHome = () => {
       if (!/^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(vpath()) || new URLSearchParams(location.search).has('clcInside')) return false;
       const frame = document.getElementById('appFrame');
       return !(frame && !frame.hidden && !frame.classList.contains('hidden') && (frame.dataset.src || frame.getAttribute('src')));
     };
-    let hideArrows = () => {};
-    const routes = ['/', '/ya/', '/sr/'].map(CP.r), labels = ['DX04', 'YA', 'SR'];
     const currentSite = () => /^\/ya(?:\/|$)/.test(vpath()) ? 1 : /^\/sr(?:\/|$)/.test(vpath()) ? 2 : 0;
-    // 換站畫面＝下一站的「站卡」（clc-site-enter.js 的 CLCSiteEnter.cover）：霧化圖＋經文卡跟著手指滑進來。
-    // 新站進來時貼的是同一張，所以從滑動到進站畫面不換（2026-12-01 Henry 定案）。沒存過站卡時用底色＋經文。
     const snap = () => window.CLCSiteSnap;
-    let verseIdx = -1;
-    if (!window.clcVerseWait) import(CP.r('/verse-wait.js?v=20261209-entry2')).catch(() => {}); // 站卡上的經文（很小，先載）
     function saveSelf() {
-      if (document.prerendering || !snap() || !window.isSuperuser || window.__clcShellHidden || navigating || visual || gesture || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('dx-auth-pending') || document.documentElement.classList.contains('clc-site-entering')) return;
+      if (document.prerendering || !snap() || !window.isSuperuser || window.__clcShellHidden || !isHome() || document.documentElement.classList.contains('dx-locked') || document.documentElement.classList.contains('dx-auth-pending') || document.documentElement.classList.contains('clc-site-entering')) return;
       snap().save(currentSite());
     }
-    function setParts(t) { visual.parts.forEach(el => { el.style.transform = t; }); }
-    const covers = {};
-    function makeVisual(dx) {
-      const next = (currentSite() + (dx < 0 ? 1 : 2)) % routes.length;
-      if (visual && visual.next === next) return;
-      const prev = visual ? { css:visual.css, overflow:visual.overflow } : null; // 滑到一半改方向：保留 body 原本的樣式
-      if (visual) restore(true);
-      const body = document.body;
-      if (verseIdx < 0 && window.clcVerseWait) verseIdx = Math.floor(Math.random() * (window.clcVerseWait.count || 1));
-      const layer = covers[next] || (window.CLCSiteEnter ? window.CLCSiteEnter.cover(next, verseIdx) : document.createElement('div'));
-      covers[next] = layer;
-      layer.id = 'clc-site-transition';
-      layer.style.position = 'fixed'; layer.style.inset = '0'; layer.style.zIndex = '0'; layer.style.pointerEvents = 'none'; layer.style.willChange = 'transform'; layer.style.transition = 'none';
-      if (!window.CLCSiteEnter) layer.style.background = '#0f1117';
-      visual = { layer, next, parts: [layer], css: prev ? prev.css : { transform:body.style.transform, transition:body.style.transition, position:body.style.position, zIndex:body.style.zIndex, willChange:body.style.willChange }, overflow: prev ? prev.overflow : document.documentElement.style.overflowX };
-      document.documentElement.appendChild(layer);
-      document.documentElement.style.overflowX = 'hidden';
-      body.style.position = 'relative'; body.style.zIndex = '1'; body.style.willChange = 'transform'; body.style.transition = 'none';
-    }
-    function draw(dx) {
-      makeVisual(dx);
-      const amount = Math.max(-innerWidth, Math.min(innerWidth, dx));
-      document.body.style.transform = `translate3d(${amount}px,0,0)`;
-      setParts(`translate3d(${(dx < 0 ? innerWidth : -innerWidth) + amount}px,0,0)`);
-    }
-    function restore(keepBody) {
-      if (!visual) return;
-      if (!keepBody) {
-        Object.assign(document.body.style, visual.css);
-        document.documentElement.style.overflowX = visual.overflow;
-      }
-      visual.layer.remove(); visual = null;
-    }
-    // 換站（2026-12-01 Henry 定案）：滑動 → 快照＋霧化＋經文等待 → 新站全部好（含背景影片）才淡出一次，中間不換層、不閃。
-    //  在 LF 框裡：不換頁，LF 在背後另開一個框載新站（lfShellSwap），這一頁的霧化快照一直蓋著，好了才淡出。
-    //  直接開（不在框裡）：一定要換頁，所以把已經霧化的小圖片帶給新頁，新頁第一個畫面就貼上同一張（clc-site-enter.js）。
-    const inShell = () => { try { const f = window.frameElement; return !!(f && f.parentElement && f.parentElement.id === 'lfShell' && typeof parent.lfShellSwap === 'function'); } catch (_) { return false; } };
-    function commit(dx) { // dx < 0：往右邊的站（下一站）；dx > 0：往左邊的站（上一站）
-      makeVisual(dx); // 不在這裡畫站卡：畫圖很重，會讓滑動動畫卡住（站卡在首頁閒下來時已經存好）
-      const shell = inShell();
-      try { sessionStorage.setItem('clc_site_enter', JSON.stringify({ at: Date.now(), verse: verseIdx, swap: shell })); } catch (_) {}
-      navigating = true;
-      const next = visual.next;
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const transition = reduced ? 'none' : 'transform 200ms cubic-bezier(.2,.7,.3,1)';
-      document.body.style.transition = transition;
-      visual.parts.forEach(el => { el.style.transition = transition; });
-      document.body.style.transform = `translate3d(${dx < 0 ? -innerWidth : innerWidth}px,0,0)`;
-      setParts('translate3d(0,0,0)');
-      const url = withEntry(routes[next]);
-      setTimeout(() => {
-        if (shell && parent.lfShellSwap(url)) return;
-        if (!reduced) setViewTransition(true); // 換頁那一下用跨頁淡入接起來
-        setTimeout(() => { location.assign(url); }, reduced ? 0 : 200);
-      }, reduced ? 0 : 210);
-    }
-
-    // 電腦版：滑鼠移到畫面左右邊緣，才淡淡出現 ‹ › 箭頭，點了換站（跟手機左右滑同一套順序與動畫）。
-    // 平常完全看不到、也點不到（pointer-events:none），不影響畫面其他內容。
-    if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      const canArrow = () => ['dx','lf'].includes(entry.key) && isHome() && !navigating && !!window.isSuperuser &&
-        !document.documentElement.classList.contains('dx-locked') &&
-        !document.querySelector('dialog[open], .is-dragging, #siteGrid.is-editing, #homeApps.is-editing, .slot-grid.is-editing, .slot-floating, .clc-hmenu');
-      const mk = (side, dx) => {
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'clc-edge-arrow'; b.textContent = side === 'left' ? '‹' : '›';
-        // 貼齊畫面邊緣、只有內側圓角，像從邊緣拉出來的小分頁；出現時從邊緣滑出
-        b.style.cssText = `position:fixed;top:60px;${side}:0;transform:translate(${side === 'left' ? '-100%' : '100%'},0);z-index:2147482000;width:40px;height:72px;border:0;` +
-          `border-radius:${side === 'left' ? '0 14px 14px 0' : '14px 0 0 14px'};padding:0;` +
-          'background:rgba(15,23,42,.35);color:#fff;font:400 34px/1 Arial,sans-serif;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s ease-out,background .15s;';
-        b.dataset.side = side;
-        b.addEventListener('mouseenter', () => { b.style.background = 'rgba(15,23,42,.6)'; });
-        b.addEventListener('mouseleave', () => { b.style.background = 'rgba(15,23,42,.35)'; });
-        b.addEventListener('click', () => { if (canArrow()) { hide(); commit(dx); } });
-        document.documentElement.appendChild(b);
-        return b;
-      };
-      const left = mk('left', 1), right = mk('right', -1);
-      const label = () => {
-        const i = currentSite();
-        left.setAttribute('aria-label', '切換到 ' + labels[(i + 2) % 3]); left.title = labels[(i + 2) % 3];
-        right.setAttribute('aria-label', '切換到 ' + labels[(i + 1) % 3]); right.title = labels[(i + 1) % 3];
-      };
-      const show = (b, on) => {
-        b.style.opacity = on ? '.75' : '0'; b.style.pointerEvents = on ? 'auto' : 'none';
-        b.style.transform = `translate(${on ? '0' : (b.dataset.side === 'left' ? '-100%' : '100%')},0)`;
-        if (on) b.style.top = ((document.getElementById('clc-header')?.getBoundingClientRect().bottom || 48) + 10) + 'px'; // Header 下方
-      };
-      const hide = () => { show(left, false); show(right, false); };
-      hideArrows = hide;
-      // Hide immediately even when the pointer enters an iframe and mousemove no longer bubbles.
-      const guard = document.createElement('style');
-      guard.textContent = 'html:has(#appFrame:not([hidden]):not(.hidden):is([src],[data-src])) > .clc-edge-arrow { visibility:hidden!important; pointer-events:none!important; }';
-      document.head.appendChild(guard);
-      window.addEventListener('popstate', hide);
-      const EDGE = 72; // 離邊緣多少 px 內才出現
-      document.addEventListener('mousemove', e => {
-        if (!canArrow()) return hide();
-        label();
-        show(left, e.clientX <= EDGE);
-        show(right, e.clientX >= innerWidth - EDGE);
-      }, { passive:true });
-      document.documentElement.addEventListener('mouseleave', hide);
-      // 鍵盤 ← →：換到左邊／右邊的站（正在輸入文字、按著 Ctrl／Alt／⌘／Shift 時不作用）
-      document.addEventListener('keydown', e => {
-        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-        if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.isComposing) return;
-        const t = e.target;
-        if (t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="slider"], [role="tablist"], [role="listbox"], [role="menu"]')) return;
-        if (!canArrow()) return;
-        e.preventDefault(); hide(); commit(e.key === 'ArrowLeft' ? 1 : -1);
-      });
-      window.addEventListener('pageshow', hide);
-    }
-    window.addEventListener('pageshow', () => { navigating = false; gesture = null; restore(); setViewTransition(false); });
-    // LF 外殼把這一頁換回前面（或藏到背後）時，清掉滑動狀態
-    window.addEventListener('clc-shell-visibility', () => { navigating = false; gesture = null; restore(); setViewTransition(false); });
     // 能換站的人（isSuperuser，登入後才確定）：每秒再看一次，最多 20 秒
     let preTries = 0;
     // 重的事（畫站卡、預載左右站）等手指停下來 2.5 秒、瀏覽器閒下來才做，不跟滑動搶（2026-12-01 Henry）
@@ -610,8 +480,8 @@
     ['touchstart', 'touchmove', 'scroll', 'wheel'].forEach(t => addEventListener(t, () => { lastTouch = performance.now(); }, { passive:true, capture:true }));
     function whenQuiet(fn) {
       const wait = 2500 - (performance.now() - lastTouch);
-      if (wait > 0 || gesture || navigating) { setTimeout(() => whenQuiet(fn), Math.max(wait, 500)); return; }
-      (window.requestIdleCallback || setTimeout)(() => { if (performance.now() - lastTouch < 2500 || gesture) whenQuiet(fn); else fn(); }, { timeout: 3000 });
+      if (wait > 0) { setTimeout(() => whenQuiet(fn), Math.max(wait, 500)); return; }
+      (window.requestIdleCallback || setTimeout)(() => { if (performance.now() - lastTouch < 2500) whenQuiet(fn); else fn(); }, { timeout: 3000 });
     }
     // 首頁讀完、穩定後先存一張站卡（不用等離開才存；LF 背後預載的框也會有），頁面還在讀資料就晚點再試
     let saveTries = 0;
@@ -632,7 +502,7 @@
         if (!isHome() || !window.isSuperuser || (window.clcSiteRoleState && window.clcSiteRoleState !== 'superuser') ||
             (entry.key === 'dx' && window.CLCVault?.entrySession?.() === false) ||
             (new URLSearchParams(location.search).has('sleep') || new URLSearchParams(location.search).has('clcInside')) ||
-            window.top !== window || !matchMedia('(pointer:coarse)').matches || !['dx','lf'].includes(entry.key)) return;
+            window.top !== window || !['dx','lf'].includes(entry.key)) return;
         try { localStorage.setItem('clc_track_ok', '1'); } catch (_) {}
         const u = new URL(CP.r('/sites/'), location.href);
         u.searchParams.set('site', ['dx', 'ya', 'sr'][currentSite()]);
@@ -644,9 +514,9 @@
       if (!isHome()) return;
       if (!preTries) setTimeout(settledSave, 1500);
       if (!window.isSuperuser) { if (++preTries <= 20) setTimeout(preloadNow, 1000); return; }
-      // 手機直接開的首頁、能換站的人：換到換站軌道（/sites/，瀏覽器原生左右滑，2026-12-01 Henry 定案）。
+      // 手機或電腦直接開的首頁、能換站的人：換到換站軌道（/sites/，瀏覽器原生左右滑，2026-12-01 Henry 定案）。
       // 記一個記號，下次一開首頁（clc-track-go，頁面最前面）就直接進軌道，不用等登入確認完
-      if (window.top !== window || !matchMedia('(pointer:coarse)').matches || !['dx', 'lf'].includes(entry.key)) return;
+      if (window.top !== window || !['dx', 'lf'].includes(entry.key)) return;
       if (window.clcSiteRoleState && window.clcSiteRoleState !== 'superuser') return;
       promoteTrack().catch(e => console.warn('[CLC] 軌道初始化失敗', e));
     }
@@ -654,7 +524,7 @@
     if (document.readyState === 'complete') preload(); else window.addEventListener('load', preload, { once:true });
     window.addEventListener('clc-admin-changed', () => {
       // 若驗證比初始輪詢晚完成，仍能進軌道，不必重開 PWA。
-      if (window.isSuperuser && window.clcSiteRoleState === 'superuser' && window.top === window && matchMedia('(pointer:coarse)').matches && ['dx','lf'].includes(entry.key) && isHome()) preload();
+      if (window.isSuperuser && window.clcSiteRoleState === 'superuser' && window.top === window && ['dx','lf'].includes(entry.key) && isHome()) preload();
     });
     // Refresh after the visible home settles, including returning to a preloaded station.
     // Limit mutation-triggered work to one attempt per 30s; no canvas work during a gesture.
@@ -671,12 +541,12 @@
     window.addEventListener('clc-admin-changed',scheduleSnapshot);
     window.addEventListener('pageshow',scheduleSnapshot);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSnapshot()});
-    if(document.body) new MutationObserver(()=>{if(!isHome())hideArrows();else scheduleSnapshot();}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','src','hidden']});
+    if(document.body) new MutationObserver(()=>{if(isHome())scheduleSnapshot();}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','src','hidden']});
     window.addEventListener('pagehide', saveSelf); // 離開首頁（開 App、換頁）時存下畫面
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSelf(); });
 
   }
-  installSiteSwipe();
+  installTrackPromotion();
 
   // ---------- 休眠與自動登出：照「這個分頁是從哪一站進來的」決定誰管 ----------
   //  從 /lf/ 進來 → 照 LF 的設定（linfamily_settings/security），休眠回 LF 的 Welcome、登出回 LF。
