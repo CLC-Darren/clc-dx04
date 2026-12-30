@@ -88,3 +88,47 @@ html[data-analytics-view] body{padding-bottom:0}
   .ana-plot{overflow:visible}.ana-chart svg{max-width:100%;height:auto}.ana-filter>div{max-width:100%;overflow-x:hidden}.ana-filter label{overflow-wrap:anywhere}
 }
 @media(max-width:360px){.ana-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Analytics-only layout: keep the shared header and dashboard on one grid. */
+html[data-analytics-view]{--ana-gutter:clamp(12px,2.5vw,40px)}
+html[data-analytics-view] .topbar{padding-inline:var(--ana-gutter);gap:16px}
+.ana-page{width:100%;max-width:none;min-width:0}
+.ana-header,.ana-body{padding-inline:var(--ana-gutter,24px)}
+.ana-header-actions{flex-shrink:0;align-items:stretch}
+.ana-header-actions .secondary-btn{white-space:nowrap;display:flex;align-items:center;justify-content:center}
+#anaShare{width:48px;min-width:48px;padding-inline:0}
+.ana-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;align-items:stretch}
+.ana-filter{min-width:0}
+.ana-filter summary{min-height:100%}
+.ana-filter>div{max-width:min(320px,calc(100vw - 2 * var(--ana-gutter,24px)));overflow-wrap:anywhere}
+.ana-filter:nth-child(4)>div{left:auto;right:0}
+.ana-chart:has(.ana-table-wrap){grid-column:1/-1}
+.ana-page th{white-space:normal;overflow-wrap:anywhere}
+.ana-plot svg{max-height:none}
+.ana-chart>svg{display:block;margin-inline:auto}
+@media(max-width:1100px){
+  html[data-analytics-view] .topbar .mainnav{display:none}
+  .ana-table-wrap{overflow:visible;border:0;border-radius:0}
+  .ana-page table,.ana-page tbody{display:block;width:100%;white-space:normal;background:transparent;min-width:0}
+  .ana-page thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .ana-page tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;border:1px solid #dfe3d9;background:white;border-radius:10px;margin-bottom:10px;padding:4px 10px;min-width:0}
+  .ana-page tbody th{grid-column:1/-1;display:block;position:static;background:transparent;padding:10px 0;font-size:16px}
+  .ana-page tbody td{display:grid;grid-template-columns:minmax(86px,36%) minmax(0,1fr);align-items:start;gap:8px;max-width:none;padding:9px 7px;border-bottom:1px solid #e7ebe4;overflow-wrap:anywhere;font-size:16px}
+  .ana-page tbody td::before{content:attr(data-label);font-weight:600;color:#627367}
+  .ana-page tbody td:last-child{border-bottom:0}
+  .ana-mobile-sort{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .ana-mobile-sort select{font-size:16px;max-width:100%;padding:9px;border:1px solid #cdd8cd;border-radius:7px;background:white;color:#203d32}
+}
+@media(max-width:900px){
+  .ana-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #anaReset{grid-column:1/-1;justify-self:end}
+  .ana-filter:nth-child(even)>div{left:auto;right:0}
+  .ana-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  .ana-header{gap:12px}
+  .ana-header-actions{display:grid;grid-template-columns:1fr 1fr 48px;gap:8px}
+  .ana-header-actions .secondary-btn{min-width:0;white-space:normal}
+  .ana-page tbody tr{display:block}
+  .ana-filter>div{min-width:100%;width:max-content;max-width:calc(100vw - 2 * var(--ana-gutter,12px))}
+}
