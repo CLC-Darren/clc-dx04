@@ -398,6 +398,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update: if isAdmin() && validFeedback()
         && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAdmin();
     }
 
     // Admin-only checklist. The marker keeps deleted default items from being recreated.

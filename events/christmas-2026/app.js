@@ -3,7 +3,7 @@ import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reacti
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
 import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229-branch';
 import {accessState,canViewEvent,canSubmitEvent,onAccessChange,startEventAccess,setEventAccess} from './event-access.js?v=20261229';
-import {createFeedbackController} from './feedback.js?v=20261230-anchor';
+import {createFeedbackController} from './feedback.js?v=20261230-delete';
 import {countReportBranches,countServicesByBranch,missingCountServices,schedule} from './count-services.js';
 const configured=!Object.values(firebaseConfig).some(v=>!v||String(v).includes('PASTE_'));
 const [appSDK,authSDK,dbSDK]=configured?await Promise.all([
@@ -134,7 +134,7 @@ let deleteTarget=null,deleteBusy=false;
 const deleteSources={counts:()=>state.counts,publicUpdates:()=>state.updates,sections:()=>state.sections};
 function requestRecordDelete(source,id,message){
   if(!admin()){toast('僅管理員可刪除資料');return}
-  if(!state.db||!deleteSources[source]?.().has(id)){toast('找不到此筆紀錄，請重新整理後再試。');return}
+  if(!state.db||!(source==='feedback'?feedbackController?.hasRecord(id):deleteSources[source]?.().has(id))){toast('找不到此筆紀錄，請重新整理後再試。');return}
   if(deleteBusy)return;
   deleteTarget={source,id};
   $('recordDeleteMessage').textContent=message;
@@ -151,8 +151,11 @@ recordDeleteConfirm.addEventListener('click',async()=>{
   recordDeleteStatus.textContent='正在刪除…';
   try{
     await deleteDoc(docRef(source,id));
-    deleteSources[source]().delete(id);
-    if(source==='counts')renderCounts();else{renderSections();renderVoucherNote()}
+    if(source==='feedback')feedbackController?.removedRecord(id);
+    else{
+      deleteSources[source]().delete(id);
+      if(source==='counts')renderCounts();else{renderSections();renderVoucherNote()}
+    }
     recordDeleteDialog.close();toast('已刪除此筆紀錄');
   }catch(error){
     recordDeleteStatus.textContent='刪除失敗：'+(error.code==='permission-denied'?'Firebase 權限不足，請確認管理員登入及線上規則。':safeMsg(error));
@@ -757,7 +760,7 @@ voucherNoteForm.addEventListener('submit',async event=>{
 });
 
 setupForm();renderLogin();
-if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);state.auth=getAuth(app);feedbackController=createFeedbackController({db:state.db,sdk:dbSDK,isAdmin:admin,toast});startEventAccess(state.db,dbSDK);renderLogin();
+if(configured){const app=getApps().find(a=>a.name===firebaseAppName)||initializeApp(firebaseConfig,firebaseAppName);state.db=getFirestore(app);state.auth=getAuth(app);feedbackController=createFeedbackController({db:state.db,sdk:dbSDK,isAdmin:admin,toast,requestDelete:id=>requestRecordDelete('feedback',id,'確定永久刪除這則聖誕季回饋？刪除後無法復原。')});startEventAccess(state.db,dbSDK);renderLogin();
   // 所在站台（DX／LF 入口）有登入就自動取回登入，不用再按；站台登出時一起清掉（2026-12-02）
   import('/shared/auth/app-auth.v1.js?v=1').then(m=>m.adoptSiteLogin(appSDK,authSDK,state.auth)).catch(()=>{});
   const authStatus=$('accountAuthStatus');

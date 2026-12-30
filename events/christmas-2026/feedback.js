@@ -34,13 +34,13 @@ function installFeedbackAnchor(panel){
   return schedule;
 }
 
-export function createFeedbackController({db,sdk,isAdmin,toast}){
+export function createFeedbackController({db,sdk,isAdmin,toast,requestDelete}){
   const $=id=>document.getElementById(id);
   const ref=sdk.collection(db,'christmas2026','main','feedback');
   const panel=$('feedback'),form=$('feedbackForm'),text=$('feedbackText'),submit=$('feedbackSubmit');
   const scrollFeedback=installFeedbackAnchor(panel);
   const status=$('feedbackStatus'),retry=$('feedbackRetry'),review=$('feedbackReview'),editor=$('feedbackEdit');
-  const editText=$('feedbackEditText'),editStatus=$('feedbackEditStatus'),approve=$('feedbackApprove'),hide=$('feedbackHide'),cancel=$('feedbackCancel');
+  const editText=$('feedbackEditText'),editStatus=$('feedbackEditStatus'),approve=$('feedbackApprove'),hide=$('feedbackHide'),cancel=$('feedbackCancel'),remove=$('feedbackDelete');
   let mode='',stop=null,epoch=0,rows=[],ready=false,sending=false,editing=null,editBusy=false;
   const readable=()=>canViewEvent(isAdmin()),fillable=()=>canSubmitEvent(isAdmin());
   function controls(){
@@ -52,7 +52,7 @@ export function createFeedbackController({db,sdk,isAdmin,toast}){
     review.hidden=!isAdmin();
     $('feedbackRejectedWrap').hidden=!isAdmin()||!rows.some(r=>r.status==='rejected');
     editor.hidden=!isAdmin()||!editing;
-    editText.disabled=approve.disabled=hide.disabled=cancel.disabled=editBusy||!isAdmin()||!ready;
+    editText.disabled=approve.disabled=hide.disabled=cancel.disabled=remove.disabled=editBusy||!isAdmin()||!ready;
   }
   function resetEdit(){
     editing=null;editText.value='';editStatus.textContent='';editBusy=false;controls();
@@ -138,5 +138,15 @@ export function createFeedbackController({db,sdk,isAdmin,toast}){
   editor.addEventListener('submit',event=>{event.preventDefault();save('approved')});
   hide.addEventListener('click',()=>save('rejected'));
   cancel.addEventListener('click',()=>{if(!editBusy)resetEdit()});
-  return {sync};
+  remove.addEventListener('click',()=>{
+    if(!isAdmin()||!ready||!editing||editBusy)return;
+    requestDelete(editing.id);
+  });
+  function hasRecord(id){return isAdmin()&&rows.some(row=>row.id===id)}
+  function removedRecord(id){
+    rows=rows.filter(row=>row.id!==id);
+    if(editing?.id===id)resetEdit();
+    render();
+  }
+  return {sync,hasRecord,removedRecord};
 }
