@@ -12,3 +12,5 @@
 | 活動 | 網址 | Firestore | 備註 |
 |---|---|---|---|
 | 2026 CLC 特別聖誕季 | `/events/christmas-2026/` | `christmas2026/main/...` | 2026/11/30 從舊專案 `clc-christmas` 搬入；網站本身不寄信；`gas/reminders.gs` 是 Apps Script 提醒信備份。（`firestore.rules` 裡的暫時搬資料規則 2026/12/04 自動失效，下次改規則時順手刪掉。） |
+
+| 2027 除夕圍爐慶團圓 | `/events/CNY-lunch/` | `users/{uid}/cnyLunch/2027` | 私人活動工作站；僅 Identity Engine Superuser 可進入，使用既有使用者 UID 私人規則；各 Google UID 各自保存，不公開名單。 |
