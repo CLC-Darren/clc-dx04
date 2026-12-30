@@ -65,6 +65,12 @@
       "sha": "9e35d83f926da87ab01e8cc19da1362c06bff3ae",
       "source_revision": "9c449fcb9d37055e4e3536293347da900868b757",
       "source_path": "components/page-menu/page-menu.test.cjs"
+    },
+    {
+      "path": "shared/site-switch/site-switch.v1.js",
+      "version": "1.0.0-candidate",
+      "sha": "ecf07b5ea5dbb95e8de36c1f7291b65651bdafa3",
+      "source_revision": "7b745a0fbfe6497407e4e2f8f6ec3a83763c2475"
     }
   ]
 }

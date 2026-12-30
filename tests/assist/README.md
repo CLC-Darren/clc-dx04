@@ -36,7 +36,7 @@ node tests/assist/vault.test.js             # 登入保管箱：入口＝App 沙
 - 站卡畫法（12/1 回報後修）：照疊放順序畫（負 z-index 的背景／黑色遮罩先畫，不能蓋在內容上，YA 曾整張變黑）；透明度乘外層；mask 做的圓角（SR 圖示）當圓角方形；百分比圓角換成 px；捲動過不存（站卡要是頂端的樣子，否則格子上下跳）；顯示時寬度貼齊、頂端對齊，不拉長高度。首頁穩定後就先存一張。LF 背後的框要等頁面自己的經文等待結束才算好。
 - 各站自己負責進站畫面：剛滑過來，或直接開首頁且有站卡，就在第一個畫面貼站卡；全部好了才淡出一次（沒登入時馬上收掉讓登入畫面出來）。登出清掉站卡。
 - 換站軌道（2026-12-01 Henry 試過定案，取代「程式跟手指搬頁面」）：`sites/index.html`＋`sites/track.js`。DX／YA／SR 三站首頁 iframe 並排在 scroll-snap 軌道上，左右滑是瀏覽器原生捲動（手機忙也跟手、不會停一半、沒有縫）。不能再用 touchmove＋transform 自己搬頁面。新站還沒好那一格放站卡，好了淡入一次再拿掉站卡。旁邊兩站等手指停、瀏覽器閒才載。框裡的頁面（clc-sso.js `inTrack()`）不裝自己的滑動；待辦項目在軌道裡加 pan-x。
-- 進軌道：clc-sso.js 在手機、最上層首頁確認是 isSuperuser 後記 `clc_track_ok` 並換到 `/sites/?site=`；之後首頁最前面的 `clc-track-go`（DX index.html、_worker.js 注入 YA/SR）直接換過去。直接開的入口是 DX（不回 LF）；LF 裡（lf-music.js `trackHref`）帶 `lfhome`。登出清掉記號。電腦照舊用邊緣箭頭。
+- 進軌道：clc-sso.js 在手機與電腦、最上層首頁確認是 isSuperuser 後記 `clc_track_ok` 並換到 `/sites/?site=`；之後首頁最前面的 `clc-track-go`（DX index.html、_worker.js 注入 YA/SR）直接換過去。直接開的入口是 DX（不回 LF）；LF 裡（lf-music.js `trackHref`）帶 `lfhome`。登出清掉記號。電腦使用同一常駐軌道的置中邊緣箭頭與鍵盤，不再重新導頁。
 - 網站預設站卡：YA、SR 的站卡由 Superuser 裝置上傳（`/api/site-card`，R2 `site-card/`，最多 6 小時一次），轉送首頁時寫進 HTML（`window.CLC_DEFAULT_CARD`）；這台裝置沒有站卡才用。DX 不上傳。
 - LF 框裡還沒載好：不換頁，`lfShellSwap` 在背後另開框載新站，舊框（顯示同一張站卡）蓋到 `lfShellSwapReady` 才淡出。
 - 換站蓋板在時頁面自己的經文等待不跳出來；一般開頁的經文等待照舊。框裡換網址一律 location.replace／reload，不改 iframe.src。
@@ -55,3 +55,4 @@ node tests/assist/vault.test.js             # 登入保管箱：入口＝App 沙
 - 2026-12-04：`node --test tests/assist/track-entry.test.cjs` 驗證軌道入口與部分站登入恢復政策；原本 vault.test.js 的 /sites/?site=sr 預期改為 DX，獨立 /sr/ 不變。實機驗收仍必須執行。
 
 - YA/SR 背景站已確認登出、角色等待/錯誤、同帳號驗證、回 Welcome 不自動重進軌道，使用同一政策；測試 `track-entry.test.cjs`。
+- 2026-12-30 候選：手機／電腦一律使用 Shared Engines Site Switch Engine（`shared/site-switch/site-switch.v1.js`），`sites/track.js` 為 DX 授權／路由適配器。LF 使用相同的 `sites/`。舊版 LF frame swap 僅相容舊客戶端，不是正常主站換站路徑。已載入的 iframe 不能重建；驗收 `tests/assist/site-switch.contract.test.cjs` 與 `site-switch.browser.cjs`。
