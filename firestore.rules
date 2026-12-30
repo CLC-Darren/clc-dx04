@@ -387,7 +387,8 @@ service cloud.firestore {
     match /christmas2026/main/feedback/{feedbackId} {
       function validFeedback() {
         let d = request.resource.data;
-        return d.keys().hasOnly(['text','status','createdAt','updatedAt'])
+        return d.keys().hasOnly(['text','name','status','createdAt','updatedAt'])
+          && shortString(d.get('name',''), 50)
           && shortString(d.text, 1500) && d.text.size() > 0
           && d.status in ['pending','approved','rejected']
           && d.createdAt is timestamp && d.updatedAt == request.time;

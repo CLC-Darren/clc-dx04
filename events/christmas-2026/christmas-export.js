@@ -196,7 +196,7 @@ export function wordBlocks(data){
   p('聖誕季回饋與審核紀錄',2);
   const feedback=(data.feedback||[]).slice().sort((a,b)=>time(b.createdAt).localeCompare(time(a.createdAt)));
   if(!feedback.length)p('目前沒有回饋。');
-  for(const row of feedback){p(({pending:'待審核',approved:'已核准',rejected:'未公開'}[row.status]||row.status)+'｜'+time(row.createdAt),3);p(row.text+'\n最後更新：'+time(row.updatedAt));}
+  for(const row of feedback){p(({pending:'待審核',approved:'已核准',rejected:'未公開'}[row.status]||row.status)+'｜'+time(row.createdAt),3);p((row.name?'姓名：'+row.name+'\n':'')+row.text+'\n最後更新：'+time(row.updatedAt));}
   const voucher=data.publicUpdates.filter(r=>r.id.startsWith('voucher-note-')&&r.sectionId==='central').sort((a,b)=>time(b.submittedAt).localeCompare(time(a.submittedAt)))[0];
   p('餐點兌換券提醒',2);p(voucher?.fields?.notes??data.voucherNoteDefault??'');
   p('接待準備檢查清單',2);const items=data.receptionChecklist.filter(r=>r.id!=='initialized');

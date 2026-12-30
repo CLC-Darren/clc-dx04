@@ -10,7 +10,7 @@
   <link rel="icon" href="assets/favicon-32.png?v=20261111" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261230-feedback-gold">
+  <link rel="stylesheet" href="styles.css?v=20261230-feedback-name">
 </head>
 <body>
   <a class="skip-link" href="#overview">跳至主要內容</a>
@@ -182,9 +182,11 @@
       <div id="feedback" class="feedback-panel" hidden aria-labelledby="feedbackTitle">
         <h3 id="feedbackTitle">聖誕季回饋</h3>
         <form id="feedbackForm" class="reminders-form feedback-form" hidden>
+          <label for="feedbackName">姓名</label>
+          <input id="feedbackName" name="name" type="text" maxlength="50" autocomplete="name">
           <label for="feedbackText">你覺得哪些地方做得好？有哪些問題、建議或需要改進的地方？</label>
           <textarea id="feedbackText" name="text" rows="4" maxlength="1500" required placeholder="請填寫回饋或建議（請勿填入個人或敏感資料）"></textarea>
-          <div class="reminders-actions"><small>免登入、匿名提交，審核通過後公開於此。</small><button id="feedbackSubmit" class="primary-btn" type="submit" disabled>送出回饋</button></div>
+          <div class="reminders-actions"><small>免登入，審核通過後公開於此。</small><button id="feedbackSubmit" class="primary-btn" type="submit" disabled>送出回饋</button></div>
         </form>
         <p id="feedbackClosed" class="empty" hidden>目前暫停接收回饋。</p>
         <p id="feedbackStatus" role="status"></p>
@@ -192,7 +194,10 @@
         <div id="feedbackReview" class="feedback-review" hidden>
           <h4>待審核回饋</h4><div id="feedbackPending" class="feedback-list"></div>
           <form id="feedbackEdit" class="reminders-form feedback-form" hidden>
-            <label for="feedbackEditText" id="feedbackEditLabel">編輯回饋</label>
+            <h4 id="feedbackEditLabel">編輯回饋</h4>
+            <label for="feedbackEditName">姓名</label>
+            <input id="feedbackEditName" name="name" type="text" maxlength="50">
+            <label for="feedbackEditText">回饋內容</label>
             <textarea id="feedbackEditText" rows="4" maxlength="1500" required></textarea>
             <div class="reminders-actions"><small id="feedbackEditStatus" role="status"></small>
               <button class="admin-remove" id="feedbackDelete" type="button">刪除</button>
@@ -322,7 +327,7 @@
   </dialog>
   <dialog id="installHelpDialog" class="install-help-dialog" aria-labelledby="installHelpTitle"><div class="install-help-header"><h2 id="installHelpTitle">建立桌面捷徑</h2><button id="installHelpClose" type="button" aria-label="關閉說明">×</button></div><p id="installHelpText"></p><button type="button" id="installHelpDone" class="primary-btn">知道了</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261230-feedback-delete"></script>
+  <script type="module" src="app.js?v=20261230-feedback-name"></script>
   <script type="module" src="meal-public.js?v=20261229-event-access"></script>
   <script defer src="modal-ui.js?v=20261201-count-halo"></script>
   <script defer src="pwa.js?v=20261111-shortcut-v2"></script>

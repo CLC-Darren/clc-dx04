@@ -3,7 +3,7 @@ import {renderPhotoSocial,sharedPhoto} from './photo-social.js?v=20261120-reacti
 import {firebaseConfig,firebaseAppName,superusers} from './firebase-config.js';
 import {isVisitorPreview,setVisitorPreview} from './visitor-preview.js?v=20261229-branch';
 import {accessState,canViewEvent,canSubmitEvent,onAccessChange,startEventAccess,setEventAccess} from './event-access.js?v=20261229';
-import {createFeedbackController} from './feedback.js?v=20261230-delete';
+import {createFeedbackController} from './feedback.js?v=20261230-name';
 import {countReportBranches,countServicesByBranch,missingCountServices,schedule} from './count-services.js';
 const configured=!Object.values(firebaseConfig).some(v=>!v||String(v).includes('PASTE_'));
 const [appSDK,authSDK,dbSDK]=configured?await Promise.all([
@@ -688,7 +688,7 @@ $('exportAllButton').addEventListener('click',async()=>{
   state.exportBusy=true;renderAccountButton();accountMenu.open=false;
   toast('正在準備完整匯出…');
   try{
-    const {exportChristmasZip}=await import('./christmas-export.js?v=20261230-line-template');
+    const {exportChristmasZip}=await import('./christmas-export.js?v=20261230-feedback-name');
     await exportChristmasZip({db:state.db,sdk:dbSDK,isAuthorized:admin,seed,voucherNoteDefault,onProgress:toast});
     toast('完整資料 ZIP 已準備下載。');
   }catch(error){console.error('Christmas export',error);toast('匯出失敗：'+safeMsg(error))}

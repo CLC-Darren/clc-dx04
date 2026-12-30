@@ -453,3 +453,5 @@ html[data-fill-closed] photo-reactions-bar{display:none!important}
 }
 #feedback:target #feedbackForm:focus-within{animation:none;box-shadow:0 0 0 2px #d4ac5b66}
 @media(prefers-reduced-motion:reduce){#feedback:target #feedbackForm:not([hidden]){animation:none;box-shadow:0 0 0 2px #d4ac5b99}}
+
+#feedbackName,#feedbackEditName{display:block;width:100%;max-width:320px;border:1px solid #d9ddd5;border-radius:9px;padding:10px 14px;background:white;color:var(--ink);font:inherit;margin-bottom:16px}
