@@ -545,30 +545,42 @@ onAccessChange((current,previous)=>{
 });
 
 const accountMenu=$('accountMenu');
-// Admin-only LINE draft. Reuse existing count data; never expose pending/private records.
+// Admin-only LINE draft and shared editable template.
 const linePanel=$('lineSummary'),lineText=$('lineSummaryText'),lineStatus=$('lineSummaryStatus'),lineRefresh=$('lineSummaryRefresh'),lineCopy=$('lineSummaryCopy');
+const lineEditTemplate=$('lineTemplateEdit'),lineTemplateForm=$('lineTemplateForm'),lineTemplateText=$('lineTemplateText'),lineTemplateSave=$('lineTemplateSave'),lineTemplateCancel=$('lineTemplateCancel'),lineTemplateStatus=$('lineTemplateStatus');
+const countToken='{{新人總人次}}',linkToken='{{回饋連結}}';
+const defaultLineTemplate=[
+  '🎄 2026 聖誕季｜新人接待服事總結',
+  '',
+  '感謝神，也謝謝每一位投入聖誕季服事的同工！',
+  '今年聖誕季，依目前回報，我們累計接待了 '+countToken+' 人次新朋友。謝謝大家同心配搭，讓每一位來到我們當中的新朋友，都能感受到歡迎與神的愛。',
+  '',
+  '也歡迎大家分享這次服事中做得好的地方、遇到的問題，以及未來可以改進的建議，讓我們一起預備更好的下一次！',
+  '',
+  '📝 聖誕季回饋表單',
+  linkToken,
+  '',
+  '謝謝大家，讓我們明年繼續一起努力！❤️'
+].join('\n');
 let lineActive=false,lineGeneration=0,lineBusy=false,lineBaseline='',lineTotal=null;
+let lineTemplate=defaultLineTemplate,lineStoredTemplate=null,lineTemplateReady=false,lineEditingTemplate=false;
+const lineTemplateRef=()=>docRef('adminNotes','lineTemplate');
+const validLineTemplate=value=>typeof value==='string'&&value.trim().length>0&&value.length<=8000&&value.includes(countToken)&&value.includes(linkToken);
 function lineMessage(total){
   const url=new URL(location.pathname,location.origin);url.hash='feedback';
-  return [
-    '🎄 2026 聖誕季｜接待服事總結',
-    '',
-    '感謝神，也謝謝每一位投入聖誕季服事的同工！',
-    '今年聖誕季，依目前回報，我們累計接待了 '+total.toLocaleString('zh-TW')+' 人次新朋友。謝謝大家同心配搭，讓每一位來到我們當中的新朋友，都能感受到歡迎與神的愛。',
-    '',
-    '也歡迎大家分享這次服事中做得好的地方、遇到的問題，以及未來可以改進的建議，讓我們一起預備更好的下一次！',
-    '',
-    '📝 聖誕季回饋表單',
-    url.href,
-    '',
-    '謝謝大家，讓我們明年繼續一起努力！❤️'
-  ].join('\n');
+  return lineTemplate.split(countToken).join(total.toLocaleString('zh-TW')).split(linkToken).join(url.href);
 }
 function lineControls(){
-  linePanel.hidden=!admin();
-  lineRefresh.disabled=!admin()||lineBusy;
-  lineText.disabled=!admin()||lineBusy||lineTotal===null;
+  const allowed=admin();
+  linePanel.hidden=!allowed;
+  lineRefresh.disabled=!allowed||lineBusy||lineEditingTemplate;
+  lineText.disabled=!allowed||lineBusy||lineTotal===null||lineEditingTemplate;
   lineCopy.disabled=lineText.disabled||!lineText.value.trim();
+  lineEditTemplate.disabled=!allowed||lineBusy||!lineTemplateReady||lineEditingTemplate;
+  lineTemplateForm.hidden=!allowed||!lineEditingTemplate;
+  lineTemplateText.disabled=!allowed||lineBusy;
+  lineTemplateSave.disabled=!allowed||lineBusy||!lineTemplateReady||!validLineTemplate(lineTemplateText.value);
+  lineTemplateCancel.disabled=!allowed||lineBusy;
 }
 function applyLineTotal(total,force=false){
   if(!lineActive||!admin())return;
@@ -578,18 +590,27 @@ function applyLineTotal(total,force=false){
   }
   lineTotal=total;lineBaseline=lineMessage(total);lineText.value=lineBaseline;
   lineStatus.textContent='已帶入最新回報：'+total.toLocaleString('zh-TW')+' 人次 · 可編輯後複製';
+  if(!lineTemplateReady)lineStatus.textContent+='（範本讀取失敗，暫用預設文案）';
   lineControls();
 }
 async function refreshLineSummary(){
-  if(!admin()||!state.db||lineBusy)return;
+  if(!admin()||!state.db||lineBusy||lineEditingTemplate)return;
   const generation=lineGeneration;
-  lineBusy=true;lineStatus.textContent='讀取最新新人回報…';lineControls();
+  lineBusy=true;lineStatus.textContent='讀取文案範本與最新新人回報…';lineControls();
   try{
-    const snap=await dbSDK.getDocsFromServer(collectionRef('counts'));
+    const [templateResult,countResult]=await Promise.allSettled([
+      getDocFromServer(lineTemplateRef()),
+      dbSDK.getDocsFromServer(collectionRef('counts'))
+    ]);
     if(generation!==lineGeneration||!admin())return;
-    applyLineTotal(snap.docs.reduce((n,r)=>n+Math.max(0,Number(r.data().count)||0),0),true);
-  }catch(error){
-    if(generation===lineGeneration)lineStatus.textContent='無法取得最新數字：'+safeMsg(error)+'。請重試。';
+    lineTemplateReady=templateResult.status==='fulfilled';
+    if(lineTemplateReady){
+      lineStoredTemplate=templateResult.value.data()?.text??null;
+      lineTemplate=validLineTemplate(lineStoredTemplate)?lineStoredTemplate:defaultLineTemplate;
+    }
+    if(countResult.status==='fulfilled')applyLineTotal(countResult.value.docs.reduce((n,r)=>n+Math.max(0,Number(r.data().count)||0),0),true);
+    else lineStatus.textContent='無法取得最新數字：'+safeMsg(countResult.reason)+'。請重試。';
+    if(!lineTemplateReady)lineStatus.textContent+=' · 範本無法讀取，請確認已發布新版 Firestore Rules，再重新帶入。';
   }finally{
     if(generation===lineGeneration){lineBusy=false;lineControls()}
   }
@@ -598,13 +619,49 @@ function syncLineSummary(){
   const next=admin();
   linePanel.hidden=!next;
   if(next===lineActive)return;
-  lineActive=next;++lineGeneration;lineBusy=false;lineBaseline='';lineTotal=null;lineText.value='';lineStatus.textContent='讀取中…';lineControls();
+  lineActive=next;++lineGeneration;lineBusy=false;lineBaseline='';lineTotal=null;lineText.value='';lineStatus.textContent='讀取中…';
+  lineTemplate=defaultLineTemplate;lineStoredTemplate=null;lineTemplateReady=false;lineEditingTemplate=false;lineTemplateText.value='';lineTemplateStatus.textContent='';lineControls();
   if(next)refreshLineSummary();
 }
 lineRefresh.addEventListener('click',()=>{
   if(!admin())return;
   if(lineText.value!==lineBaseline&&!confirm('重新帶入最新資料會還原目前編輯的文案，確定繼續？'))return;
   refreshLineSummary();
+});
+lineEditTemplate.addEventListener('click',()=>{
+  if(!admin()||!lineTemplateReady||lineBusy)return;
+  if(lineText.value!==lineBaseline&&!confirm('儲存範本後會重新產生發布文案，確定繼續？'))return;
+  lineEditingTemplate=true;lineTemplateText.value=lineTemplate;lineTemplateStatus.textContent='';lineControls();lineTemplateText.focus();
+});
+lineTemplateText.addEventListener('input',()=>{
+  lineTemplateStatus.textContent=validLineTemplate(lineTemplateText.value)?'':'請保留新人總人次與回饋連結兩個帶入欄位。';
+  lineControls();
+});
+lineTemplateCancel.addEventListener('click',()=>{
+  if(!admin()||lineBusy)return;
+  lineEditingTemplate=false;lineTemplateText.value='';lineTemplateStatus.textContent='';lineControls();
+});
+lineTemplateForm.addEventListener('submit',async event=>{
+  event.preventDefault();
+  const value=lineTemplateText.value.trim(),generation=lineGeneration,baseline=lineStoredTemplate;
+  if(!admin()||!lineEditingTemplate||!lineTemplateReady||lineBusy||!validLineTemplate(value))return;
+  lineBusy=true;lineTemplateStatus.textContent='儲存中…';lineControls();
+  try{
+    await runTransaction(state.db,async tx=>{
+      if(!admin()||generation!==lineGeneration)throw Error('權限已變更');
+      const ref=lineTemplateRef(),snap=await tx.get(ref);
+      if((snap.data()?.text??null)!==baseline)throw Error('其他管理員已更新範本，請取消編輯後重新帶入最新資料。');
+      tx.set(ref,{text:value,updatedAt:serverTimestamp()});
+    });
+    if(generation!==lineGeneration||!admin())return;
+    lineTemplate=lineStoredTemplate=value;lineEditingTemplate=false;lineTemplateText.value='';lineTemplateStatus.textContent='';
+    if(lineTotal!==null)applyLineTotal(lineTotal,true);
+    toast('LINE 共用範本已儲存。');
+  }catch(error){
+    if(generation===lineGeneration)lineTemplateStatus.textContent='儲存失敗：'+(error.code==='permission-denied'?'請確認新版 Firestore Rules 已發布。':safeMsg(error));
+  }finally{
+    if(generation===lineGeneration){lineBusy=false;lineControls()}
+  }
 });
 lineText.addEventListener('input',lineControls);
 lineCopy.addEventListener('click',async()=>{
@@ -623,7 +680,7 @@ $('exportAllButton').addEventListener('click',async()=>{
   state.exportBusy=true;renderAccountButton();accountMenu.open=false;
   toast('正在準備完整匯出…');
   try{
-    const {exportChristmasZip}=await import('./christmas-export.js?v=20261230');
+    const {exportChristmasZip}=await import('./christmas-export.js?v=20261230-line-template');
     await exportChristmasZip({db:state.db,sdk:dbSDK,isAuthorized:admin,seed,voucherNoteDefault,onProgress:toast});
     toast('完整資料 ZIP 已準備下載。');
   }catch(error){console.error('Christmas export',error);toast('匯出失敗：'+safeMsg(error))}

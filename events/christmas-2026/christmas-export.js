@@ -55,11 +55,11 @@ export async function readChristmasData({db,sdk,isAuthorized,seed,voucherNoteDef
     auth();try {const result=await getDocFromServer(doc(db,...ROOT,...path));return result.exists()?result.data():null}
     catch(e){throw new Error('讀取 '+path.join('/')+' 失敗：'+(e.code||e.message||'未知錯誤'))}
   };
-  const [collections,reminders,mealSettings,eventSettings]=await Promise.all([
+  const [collections,reminders,mealSettings,eventSettings,lineTemplate]=await Promise.all([
     Promise.all(COLLECTIONS.map(async name=>[name,await readCollection(name)])),
-    readDocument('adminNotes','reminders'),readDocument('mealSettings','review'),readDocument('eventSettings','access')
+    readDocument('adminNotes','reminders'),readDocument('mealSettings','review'),readDocument('eventSettings','access'),readDocument('adminNotes','lineTemplate')
   ]);
-  const data={...Object.fromEntries(collections),reminders,mealSettings,eventSettings,seed,voucherNoteDefault,exportedAt:time(new Date())};
+  const data={...Object.fromEntries(collections),reminders,mealSettings,eventSettings,lineTemplate,seed,voucherNoteDefault,exportedAt:time(new Date())};
   data.mealPhotos={};
   // Legacy meals store additional images in subcollections. Read each once with bounded parallelism.
   for(let i=0;i<data.publicMeals.length;i+=8){
@@ -192,6 +192,7 @@ export function wordBlocks(data){
   const table=rows=>b.push({type:'table',rows});
   p('2026 聖誕季｜工作備註與紀錄',1);p('匯出時間（台北）：'+data.exportedAt);
   p('管理員提醒備註',2);p(data.reminders?.text||'目前沒有備註。');
+  p('LINE 結案總結自訂範本',2);p(data.lineTemplate?.text||'使用系統預設範本。');
   p('聖誕季回饋與審核紀錄',2);
   const feedback=(data.feedback||[]).slice().sort((a,b)=>time(b.createdAt).localeCompare(time(a.createdAt)));
   if(!feedback.length)p('目前沒有回饋。');

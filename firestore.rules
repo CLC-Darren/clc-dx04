@@ -373,6 +373,16 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
+    // Shared LINE draft template is accessible only to administrators.
+    match /christmas2026/main/adminNotes/lineTemplate {
+      allow get: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['text','updatedAt'])
+        && shortString(request.resource.data.text, 8000)
+        && request.resource.data.text.size() > 0
+        && request.resource.data.updatedAt == request.time;
+    }
+
     // Anonymous feedback is private until a manager approves it.
     match /christmas2026/main/feedback/{feedbackId} {
       function validFeedback() {

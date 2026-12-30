@@ -10,7 +10,7 @@
   <link rel="icon" href="assets/favicon-32.png?v=20261111" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css?v=20261230-line-summary">
+  <link rel="stylesheet" href="styles.css?v=20261230-line-template">
 </head>
 <body>
   <a class="skip-link" href="#overview">跳至主要內容</a>
@@ -206,7 +206,13 @@
         <details id="feedbackRejectedWrap" hidden><summary>未公開回饋</summary><div id="feedbackRejected" class="feedback-list"></div></details>
       </div>
       <section id="lineSummary" class="feedback-panel" aria-labelledby="lineSummaryTitle" hidden>
-        <div class="feedback-head"><h3 id="lineSummaryTitle">LINE 結案總結</h3><button id="lineSummaryRefresh" class="secondary-btn" type="button">重新帶入最新資料</button></div>
+        <div class="feedback-head"><h3 id="lineSummaryTitle">LINE 結案總結</h3><div class="reminders-actions" style="margin:0"><button id="lineTemplateEdit" class="secondary-btn" type="button" disabled>編輯範本</button><button id="lineSummaryRefresh" class="secondary-btn" type="button">重新帶入最新資料</button></div></div>
+        <form id="lineTemplateForm" class="reminders-form feedback-form" hidden>
+          <label for="lineTemplateText">LINE 共用範本</label>
+          <textarea id="lineTemplateText" rows="10" maxlength="8000" required></textarea>
+          <p class="small">保留 <code>{{新人總人次}}</code> 和 <code>{{回饋連結}}</code>，系統會自動代入最新資料。</p>
+          <div class="reminders-actions"><small id="lineTemplateStatus" role="status"></small><button id="lineTemplateCancel" class="secondary-btn" type="button">取消</button><button id="lineTemplateSave" class="primary-btn" type="submit" disabled>儲存範本</button></div>
+        </form>
         <div class="reminders-form feedback-form">
           <textarea id="lineSummaryText" aria-label="LINE 發布文案" rows="10" disabled placeholder="正在讀取最新新人回報資料…"></textarea>
           <div class="reminders-actions"><small id="lineSummaryStatus" role="status">讀取中…</small><button class="primary-btn" id="lineSummaryCopy" type="button" disabled>複製 LINE 總結</button></div>
@@ -320,7 +326,7 @@
   </dialog>
   <dialog id="installHelpDialog" class="install-help-dialog" aria-labelledby="installHelpTitle"><div class="install-help-header"><h2 id="installHelpTitle">建立桌面捷徑</h2><button id="installHelpClose" type="button" aria-label="關閉說明">×</button></div><p id="installHelpText"></p><button type="button" id="installHelpDone" class="primary-btn">知道了</button></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="app.js?v=20261230-line-summary"></script>
+  <script type="module" src="app.js?v=20261230-line-template"></script>
   <script type="module" src="meal-public.js?v=20261229-event-access"></script>
   <script defer src="modal-ui.js?v=20261201-count-halo"></script>
   <script defer src="pwa.js?v=20261111-shortcut-v2"></script>
