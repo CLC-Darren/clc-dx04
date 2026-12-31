@@ -6,3 +6,4 @@
 - First shared count starts at zero; old device-local values are not merged automatically. Enter the correct initial count once if this is needed.
 - Polling uses 2.2s in the visible counter and 4s in the visible roster/program. When disconnected, queued operations stay in sessionStorage and retry while the tab is available; do not close an unsynced tab before its status becomes 已同步.
 - Test: `node --test tests/countdown/counter-api.test.mjs`. This verifies conditional-write conflict protection, replay, two simulated devices, undo, and error handling without browser.
+- Counter page asks a 4-digit PIN (`lock.js`) once per tab to stop accidental taps. It is not access control: the API stays open and the PIN is visible in this public source.
