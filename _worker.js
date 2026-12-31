@@ -4,6 +4,7 @@ import { relay as secondBrainRelay } from './shared/auth/second-brain-relay.v1.m
 import { handlePlatform } from './shared/platform/platform-worker.v1.mjs';
 import { handleSharedApps } from './shared/platform/shared-apps.v1.mjs';
 import { handleCountdownAttendance } from './events/countdown/counter-api.v1.mjs';
+import { handleCountdownSite, closedResponse } from './events/countdown/site-api.v1.mjs';
 /*
   CLC DX04 總控台 - 轉送 Worker（Cloudflare Pages Advanced mode）
   讓各分站掛在 DX04 同一個網域底下，共用登入及站內導覽：
@@ -723,6 +724,7 @@ export default {
       });
     }
 
+    if (url.pathname === '/api/countdown-site/v1') return handleCountdownSite(request, env);
     if (url.pathname === '/api/countdown-attendance/v1') return handleCountdownAttendance(request, env);
 
     // Public countdown is served directly (including the original singular
@@ -733,6 +735,8 @@ export default {
       let path = url.pathname.replace(/^\/event\/countdown/, '/events/countdown');
       const doc = /^\/events\/countdown(?:\/(?:program|counter))?(?:\/(?:index\.html)?)?$/.test(path);
       if (doc) path = path.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
+      const closed = await closedResponse(request, env, path, doc);
+      if (closed) return closed;
       const target = new URL(path + url.search, url);
       const res = await env.ASSETS.fetch(new Request(target.href, request));
       if (!doc) return res;
