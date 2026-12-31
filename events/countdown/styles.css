@@ -112,3 +112,5 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}bu
 .counter-page .counter-readout small{margin-top:4px}
 @media(max-height:500px) and (orientation:landscape){.counter-page .counter-readout output{max-height:none}.counter-page .counter-readout{padding:0}}
 @media(max-height:500px) and (orientation:landscape){.counter-page .counter-readout output:is([data-digits="1"],[data-digits="2"],[data-digits="3"]){font-size:min(44cqw,32vh)}.counter-page .counter-readout output[data-digits="4"]{font-size:min(36cqw,32vh)}}
+.hero .counter-link{gap:0;font-size:14px;padding:6px 10px}.hero .counter-link strong{font-size:20px}
+@media(max-width:560px){.hero:has(.counter-link) h1{font-size:clamp(17px,calc((100vw - 140px) / 9.5),30px)}.hero .counter-link{padding:6px 7px;font-size:12px}.hero .counter-link strong{font-size:19px}}
