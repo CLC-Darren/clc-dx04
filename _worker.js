@@ -722,10 +722,32 @@ export default {
       });
     }
 
+    // Public countdown is served directly (including the original singular
+    // /event/ link). Never hand these known paths to DX's general page wrapper.
+    if (/^\/events?\/countdown(?:\/|$)/.test(url.pathname) &&
+        (request.method === 'GET' || request.method === 'HEAD')) {
+      if (!env.ASSETS?.fetch) return new Response('Not found', { status: 404 });
+      let path = url.pathname.replace(/^\/event\/countdown/, '/events/countdown');
+      const doc = /^\/events\/countdown(?:\/program)?(?:\/(?:index\.html)?)?$/.test(path);
+      if (doc) path = path.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
+      const target = new URL(path + url.search, url);
+      const res = await env.ASSETS.fetch(new Request(target.href, request));
+      if (!doc) return res;
+      const headers = new Headers(res.headers);
+      headers.set('Cache-Control', 'no-store, max-age=0');
+      headers.set('X-CLC-Public-Event', 'countdown');
+      if (request.method === 'HEAD') return new Response(null, { status: res.status, headers });
+      if (res.status !== 200) return new Response('活動頁暫時無法載入，請重新整理。', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+      const content = await res.text();
+      // A Pages SPA fallback or stale root cached page must never show DX's site card.
+      if (!content.includes('<meta name="clc-public-event" content="countdown">'))
+        return new Response('活動頁暫時無法載入，請重新整理。', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+      headers.delete('Content-Length');
+      headers.delete('Content-Encoding');
+      return new Response(content, { status: 200, headers });
+    }
+
     if (request.method === 'GET' || request.method === 'HEAD') {
-      if (/^\/event\/countdown(?:\/(?:index\.html)?)?$/.test(url.pathname)) {
-        return Response.redirect(new URL('/events/countdown/' + url.search, url), 302);
-      }
       if (url.pathname === '/site') {
         return Response.redirect(new URL('/events/christmas-2026/', url), 302);
       }
