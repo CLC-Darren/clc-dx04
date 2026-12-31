@@ -136,3 +136,5 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}bu
 .newyear-big{font-size:min(62vw,52vh);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
 .newyear.is-welcome .newyear-big{font-size:min(17vw,22vh);line-height:1.2;color:#ffe19b}
 .newyear-close{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;width:48px;height:48px;border:1px solid #fff8e866;border-radius:50%;background:none;color:#fff8e8;font-size:20px}
+.poster-wrap{position:relative;width:100%;max-width:960px;margin:auto}
+.poster-clock{position:absolute;top:6px;right:8px;padding:2px 9px;border-radius:9px;background:#fffdf6d9;color:#a31621;font-size:clamp(22px,6.5vw,40px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.25}
