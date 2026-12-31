@@ -29,6 +29,7 @@ function trimClients(clients,keep){
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 export async function handleCountdownAttendance(request,env){
   const url=new URL(request.url),origin=request.headers.get('Origin');
+  if(url.origin!=='https://clc-dx04.pages.dev')return response(request,403,{error:'canonical-api-required'});
   if(origin&&!ORIGINS.has(origin))return response(request,403,{error:'origin-not-allowed'});
   if(request.method==='OPTIONS')return response(request,204,null);
   if(request.method!=='GET'&&request.method!=='POST')return response(request,405,{error:'method-not-allowed'});
@@ -41,6 +42,7 @@ export async function handleCountdownAttendance(request,env){
     }
     // Only this public event counter can be adjusted. No cookies or ambient privileges.
     if(!ORIGINS.has(origin)||!request.headers.get('Content-Type')?.startsWith('application/json'))return response(request,403,{error:'origin-not-allowed'});
+    if(Number(request.headers.get('Content-Length'))>512)return response(request,413,{error:'payload-too-large'});
     const raw=await request.text();
     if(raw.length>512)return response(request,413,{error:'payload-too-large'});
     let body;try{body=JSON.parse(raw);}catch(_){return response(request,400,{error:'invalid-json'});}
