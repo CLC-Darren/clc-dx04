@@ -100,3 +100,15 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}bu
 }
 .counter-page button,.counter-page dialog{-webkit-tap-highlight-color:transparent}
 @media(max-width:560px){.hero:has(.counter-link) h1{font-size:clamp(17px,5.1vw,28px);white-space:nowrap}.hero:has(.counter-link) p:last-child{font-size:12px}.hero .counter-link{padding:6px 7px;gap:4px}.hero .counter-link strong{font-size:15px}}
+/* Counter readout: large number with the unit on its baseline. */
+.counter-page .counter-readout{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;column-gap:8px;width:100%;container-type:inline-size;padding:clamp(4px,1.5vh,16px) 0}
+.counter-page .counter-readout h1,.counter-page .counter-readout small{flex-basis:100%}
+.counter-page .counter-readout output{font-size:min(44cqw,22vh);line-height:1;letter-spacing:-.03em;white-space:nowrap}
+.counter-page .counter-readout output[data-digits="4"]{font-size:min(36cqw,22vh)}
+.counter-page .counter-readout output[data-digits="5"]{font-size:min(29cqw,22vh)}
+.counter-page .counter-readout output[data-digits="6"]{font-size:min(24cqw,22vh)}
+.counter-page .counter-readout output[data-digits="7"]{font-size:min(21cqw,22vh)}
+.counter-page .counter-readout p{font-size:22px;color:var(--muted)}
+.counter-page .counter-readout small{margin-top:4px}
+@media(max-height:500px) and (orientation:landscape){.counter-page .counter-readout output{max-height:none}.counter-page .counter-readout{padding:0}}
+@media(max-height:500px) and (orientation:landscape){.counter-page .counter-readout output:is([data-digits="1"],[data-digits="2"],[data-digits="3"],[data-digits="4"]){font-size:min(30cqw,32vh)}}
