@@ -60,3 +60,5 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}bu
 @media print{.counter-link{display:none}}
 
 .counter-readout output[data-digits="6"],.counter-readout output[data-digits="7"]{font-size:clamp(42px,17vw,92px)}
+
+.counter-add:disabled,.counter-quick button:disabled,.counter-custom button:disabled{opacity:.45;cursor:default}.counter-add:disabled:active{transform:none;background:var(--hero)}
