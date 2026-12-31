@@ -23,16 +23,57 @@ const norm = s => shared ? shared.norm(s) : s.trim().normalize('NFKC');
 function el(tag, cls, value) {
   const n = document.createElement(tag); if (cls) n.className = cls; if (value !== undefined) n.textContent = value; return n;
 }
+// The source often contains given names only. Adapt short names/full-name queries to
+// the shared engine without changing the shared module or guessing identities.
+const CJK = /^[\u3400-\u9fff]+$/;
 function getMatches(q) {
-  if (!norm(q)) return [];
-  if (!engine) return people.filter(p => p.names.some(n => norm(n).includes(norm(q)))).map(item=>({item,score:1000}));
-  return engine.search(q, people, { names:namesOf, min: q.trim().length === 1 ? 700 : 410, limit: 16 });
+  const key = norm(q.replace(/(?:牧師|長老|傳道|老師|弟兄|姊妹|姐妹|同工)$/u,'')) || norm(q);
+  if (!key) return [];
+  const ranked = new Map();
+  function add(item, score, kind) {
+    const old = ranked.get(item.id);
+    if (!old || score > old.score) ranked.set(item.id, { item, score, kind });
+  }
+  for (const item of people) {
+    const aliases = item.names.map(norm);
+    if (aliases.includes(norm(q)) || aliases.includes(key)) add(item, 1000, 'exact');
+    else if (aliases.some(n=>n.includes(key))) add(item, 920, 'contains');
+    // A full name may include a surname not printed in the PDF.
+    if (CJK.test(key) && CJK.test(item.id) && key.length===item.id.length+1 && key.endsWith(item.id)) add(item, 965, 'given');
+  }
+  if (engine) {
+    for (const hit of engine.search(key, people, {names:namesOf, min:key.length===1 ? 520 : 150})) {
+      add(hit.item, hit.score, engine.match(key,hit.name).kind || 'similar');
+    }
+    if (CJK.test(key) && key.length>=3 && key.length<=4) {
+      const suffix=key.slice(1);
+      for (const hit of engine.search(suffix, people, {names:namesOf,min:540})) {
+        if (hit.item.id.length===suffix.length) add(hit.item, Math.min(hit.score-70,880), 'given');
+      }
+    }
+  }
+  // Two-character names with one typo are poorly served by a long-title bigram
+  // scorer. Offer these low-confidence candidates for explicit confirmation.
+  if (CJK.test(key) && key.length>=2 && key.length<=4) {
+    for (const item of people) {
+      const name=item.id;
+      if (!CJK.test(name) || name.length<2 || name.length>3) continue;
+      const short=key.length===name.length+1 ? key.slice(1) : key;
+      if (short.length!==name.length) continue;
+      const same=[...short].filter((c,i)=>c===name[i]).length;
+      const reversed=short.length===2 && [...short].reverse().join('')===name;
+      if (reversed) add(item,560,'similar');
+      else if (same===name.length-1) add(item,390,'similar');
+    }
+  }
+  return [...ranked.values()].sort((a,b)=>b.score-a.score||a.item.id.localeCompare(b.item.id,'zh-Hant')).slice(0,16);
 }
 function updateSearch() {
-  const q = query.value.trim();
-  candidates = getMatches(q);
-  const exact = candidates.filter(c => c.item.names.some(n => norm(n) === norm(q)));
-  selected = exact.length === 1 ? exact[0].item.id : candidates.length === 1 ? candidates[0].item.id : null;
+  candidates = getMatches(query.value.trim());
+  const best=candidates[0], next=candidates[1];
+  // Exact/unique strong results show the person's cards immediately. Ambiguous
+  // near-matches remain selectable so similar people are not conflated.
+  selected = best && (best.score===1000 || best.score>=920 && (!next || next.score<best.score) || best.score>=750 && (!next || best.score-next.score>=80)) && (!next || best.score!==next.score) ? best.item.id : null;
   render();
 }
 function rosterNode(row, onlySelected = false) {
@@ -101,12 +142,14 @@ function render() {
   $('personal').setAttribute('aria-pressed', String(mode === 'personal')); $('all').setAttribute('aria-pressed', String(mode === 'all'));
   $('clear').hidden = !query.value;
   matches.replaceChildren(); matches.hidden = !query.value.trim() || !candidates.length;
-  candidates.forEach(({item}) => {
-    const b = el('button','match',item.id); b.type='button'; b.setAttribute('aria-pressed',String(selected===item.id));
+  if(candidates.length) matches.append(el('p','results-label','模糊搜尋結果 · 請選擇姓名'));
+  const reasons={exact:'完全符合',contains:'部分符合',given:'姓名相近',sound:'同音',accent:'近音',similar:'相近'};
+  candidates.forEach(({item,kind}) => {
+    const b = el('button','match',item.id); if(kind && kind!=='exact') b.append(el('span','match-reason',reasons[kind] || '相近')); b.type='button'; b.setAttribute('aria-pressed',String(selected===item.id));
     b.onclick = () => { selected=item.id; render(); }; matches.append(b);
   });
   const ownCount = selected ? rows.filter(r=>r.people.some(p=>p.id===selected)).length : 0;
-  status.textContent = selected ? selected+' · '+ownCount+' 項服事'+(mode==='all'?'（已高亮）':'') : query.value.trim() ? candidates.length ? '找到 '+candidates.length+' 位，請確認姓名' : '查無相符姓名' : '可輸入部分姓名、同音字或拼音';
+  status.textContent = selected ? selected+' · '+ownCount+' 項服事'+(mode==='all'?'（已高亮）':'') : query.value.trim() ? candidates.length ? '找到 '+candidates.length+' 位相近姓名，請選擇本人' : '查無相符姓名' : '支援模糊搜尋：部分字、錯字、同音字及拼音';
   results.replaceChildren(); if(mode==='all') renderAll(); else renderPersonal();
 }
 query.addEventListener('input',()=>{mode=query.value.trim()?'personal':'all'; updateSearch();});
@@ -114,6 +157,14 @@ $('clear').addEventListener('click',()=>{query.value='';mode='all';updateSearch(
 $('personal').addEventListener('click',()=>{mode='personal';render();});
 $('all').addEventListener('click',()=>{mode='all';render();});
 query.addEventListener('keydown',e=>{if(e.key==='Enter') {e.preventDefault();if(!selected&&candidates.length) {selected=candidates[0].item.id;render();}}});
+const themeKey='clc-dx04-countdown-theme';
+function setTheme(theme,save=false){
+  const dark=theme==='dark'; document.documentElement.dataset.theme=dark?'dark':'light';
+  $('themeToggle').setAttribute('aria-pressed',String(dark)); $('themeToggle').setAttribute('aria-label',dark?'切換淺色模式':'切換深色模式'); $('themeToggle').title=dark?'切換淺色模式':'切換深色模式'; $('themeLabel').textContent=dark?'淺色':'深色';
+  if(save){try{localStorage.setItem(themeKey,dark?'dark':'light');}catch(_){}}
+}
+let savedTheme='light'; try{savedTheme=localStorage.getItem(themeKey)||'light';}catch(_){}
+setTheme(savedTheme); $('themeToggle').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark',true));
 render();
 if (shared) shared.load('../../shared/search/pinyin-map.v1.json?v=1').then(fz=>{engine=fz;if(query.value.trim()){const keep=selected; candidates=getMatches(query.value);if(keep&&candidates.some(c=>c.item.id===keep)){selected=keep;render();} else updateSearch();}});
 })();

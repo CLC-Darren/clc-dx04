@@ -723,6 +723,9 @@ export default {
     }
 
     if (request.method === 'GET' || request.method === 'HEAD') {
+      if (/^\/event\/countdown(?:\/(?:index\.html)?)?$/.test(url.pathname)) {
+        return Response.redirect(new URL('/events/countdown/' + url.search, url), 302);
+      }
       if (url.pathname === '/site') {
         return Response.redirect(new URL('/events/christmas-2026/', url), 302);
       }
@@ -765,6 +768,8 @@ export default {
         out.headers.set('Access-Control-Allow-Origin', '*');
         return out;
       }
+      // Countdown is an independent public static notice; no DX Vault/Welcome injection.
+      if (/^\/events\/countdown(?:\/|$)/.test(url.pathname)) return res;
       if (url.pathname === '/events/christmas-2026' || url.pathname.startsWith('/events/christmas-2026/')) return injectVault(res, true); // 公開聖誕頁登出後留在原頁，不跳平台歡迎頁
       if (url.pathname === '/events/CNY-lunch' || url.pathname.startsWith('/events/CNY-lunch/')) return injectVault(res); // 私人除夕工作站沿用 DX 入口登入保管箱
       if (url.pathname === '/clc-serve/baptism' || url.pathname.startsWith('/clc-serve/baptism/')) return injectVault(res); // 受洗頁是 DX 底下的 App：要吃 DX 的登入保管箱（只往下帶，登出不往上）
