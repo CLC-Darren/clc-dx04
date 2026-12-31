@@ -18,7 +18,7 @@ const rows = sections.flatMap((section, i) => section.rows.map((row, j) => {
 }));
 const people = [...peopleMap.values()], namesOf = item => item.names;
 const shared = window.CLCFuzzy;
-let engine = shared?.create(), mode = 'all', selected = null, candidates = [], dropdownOpen = false, activeIndex = 0;
+let engine = shared?.create(), mode = 'all', selected = null, duties = [], candidates = [], dropdownOpen = false, activeIndex = 0;
 const norm = s => shared ? shared.norm(s) : s.trim().normalize('NFKC');
 function el(tag, cls, value) {
   const n = document.createElement(tag); if (cls) n.className = cls; if (value !== undefined) n.textContent = value; return n;
@@ -68,8 +68,17 @@ function getMatches(q) {
   }
   return [...ranked.values()].sort((a,b)=>b.score-a.score||a.item.id.localeCompare(b.item.id,'zh-Hant')).slice(0,16);
 }
+// Duty keywords (招待、垃圾…): match what each row says, not who serves it.
+function getDuties(q) {
+  const key = norm(q);
+  return key ? rows.filter(r=>[r.section.title,r.title,r.time,r.place,r.task,r.flag||''].some(v=>norm(v).includes(key))) : [];
+}
 function updateSearch(open=true) {
   candidates = getMatches(query.value.trim());
+  duties = getDuties(query.value.trim());
+  // A duty word wins over loose look-alike names; a real (partial) name wins over duty text.
+  if (duties.length && !candidates.some(hit=>hit.score>=900)) candidates = [];
+  else if (candidates.length) duties = [];
   const exact=candidates.filter(hit=>hit.score===1000&&hit.kind==='exact');
   selected = exact.length===1 ? exact[0].item.id : null;
   dropdownOpen = open && !selected && candidates.length>0;
@@ -160,19 +169,26 @@ function timeOrder(row) {
 }
 function renderPersonal() {
   $('jumps').hidden = true;
+  if (!selected && duties.length) {
+    results.append(el('h2','count','「'+query.value.trim()+'」相關服事 · '+duties.length+' 項'));
+    appendCards(duties, false); return;
+  }
   if (!selected) {
-    results.append(el('p','empty',!query.value.trim() ? '輸入姓名，即可查看你的服事。' : candidates.length ? '請點選上方符合的姓名，查看專屬服事。' : '找不到符合的姓名，請檢查名字或試著輸入部分文字。'));
+    results.append(el('p','empty',!query.value.trim() ? '輸入姓名或服事，即可查詢。' : candidates.length ? '請點選上方符合的姓名，查看專屬服事。' : '找不到符合的姓名或服事，請試著輸入部分文字。'));
     return;
   }
   const own = rows.filter(r=>r.people.some(p => p.id === selected)).sort((a,b)=>timeOrder(a)-timeOrder(b)||a.sectionIndex-b.sectionIndex||a.order-b.order);
   results.append(el('h2','count',selected+' 的服事 · '+own.length+' 項'));
+  appendCards(own, true);
+}
+function appendCards(list, onlySelected) {
   const grid = el('div','cards');
-  own.forEach(row => {
+  list.forEach(row => {
     const card = el('article','card'), h = el('div');
     h.append(el('p','category',row.section.title),el('h3','',row.title));
     if (row.flag) h.append(el('span','tag',row.flag));
     const dl = el('dl'); dl.append(el('dt','','時間'),el('dd','',row.time||'—'),el('dt','','位置'),el('dd','',row.place||'—'),el('dt','','同工'));
-    const dd = el('dd'); dd.append(rosterNode(row, true)); dl.append(dd);
+    const dd = el('dd'); dd.append(rosterNode(row, onlySelected)); dl.append(dd);
     const detail=el('p','detail');detail.append(emphasisNode(row.task));card.append(h,dl,detail);
     if (row.section.notes.length) {const details=el('details'),summary=el('summary','','查看此組共同提醒');details.append(summary,noteList(row.section));card.append(details);}
     grid.append(card);
@@ -184,7 +200,7 @@ function render() {
   $('clear').hidden = !query.value;
   renderDropdown();
   const ownCount = selected ? rows.filter(r=>r.people.some(p=>p.id===selected)).length : 0;
-  status.textContent = selected ? selected+' · '+ownCount+' 項服事'+(mode==='all'?'（已高亮）':'') : query.value.trim() ? candidates.length ? '找到 '+candidates.length+' 位相近姓名，請選擇本人' : '查無相符姓名' : '';
+  status.textContent = selected ? selected+' · '+ownCount+' 項服事'+(mode==='all'?'（已高亮）':'') : query.value.trim() ? candidates.length ? '找到 '+candidates.length+' 位相近姓名，請選擇本人' : duties.length ? '找到 '+duties.length+' 項服事' : '查無相符結果' : '';
   results.replaceChildren(); if(mode==='all') renderAll(); else renderPersonal();
 }
 query.addEventListener('input',()=>{mode=query.value.trim()?'personal':'all'; updateSearch();});
