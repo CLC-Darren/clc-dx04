@@ -184,7 +184,7 @@ function render() {
   $('clear').hidden = !query.value;
   renderDropdown();
   const ownCount = selected ? rows.filter(r=>r.people.some(p=>p.id===selected)).length : 0;
-  status.textContent = selected ? selected+' · '+ownCount+' 項服事'+(mode==='all'?'（已高亮）':'') : query.value.trim() ? candidates.length ? '找到 '+candidates.length+' 位相近姓名，請選擇本人' : '查無相符姓名' : '支援模糊搜尋：部分字、錯字、同音字及拼音';
+  status.textContent = selected ? selected+' · '+ownCount+' 項服事'+(mode==='all'?'（已高亮）':'') : query.value.trim() ? candidates.length ? '找到 '+candidates.length+' 位相近姓名，請選擇本人' : '查無相符姓名' : '';
   results.replaceChildren(); if(mode==='all') renderAll(); else renderPersonal();
 }
 query.addEventListener('input',()=>{mode=query.value.trim()?'personal':'all'; updateSearch();});
