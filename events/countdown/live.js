@@ -55,3 +55,16 @@ document.addEventListener('visibilitychange', tick);
 if (!onProgram && bar) fetch('program/', { cache: 'no-cache' }).then(r => r.ok ? r.text() : Promise.reject())
   .then(html => { items = read(new DOMParser().parseFromString(html, 'text/html')); tick(); }).catch(() => {});
 })();
+
+// Taipei clock in the top-right of the key visual.
+(() => {
+'use strict';
+const poster = document.querySelector('.poster');
+if (!poster) return;
+const wrap = document.createElement('div'), clock = document.createElement('time');
+wrap.className = 'poster-wrap'; clock.className = 'poster-clock';
+poster.before(wrap); wrap.append(poster, clock);
+const format = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+const draw = () => { const text = format.format(new Date()); if (clock.textContent !== text) clock.textContent = text; };
+draw(); setInterval(draw, 200);
+})();
