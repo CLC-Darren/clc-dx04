@@ -111,4 +111,4 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}bu
 .counter-page .counter-readout p{font-size:22px;color:var(--muted)}
 .counter-page .counter-readout small{margin-top:4px}
 @media(max-height:500px) and (orientation:landscape){.counter-page .counter-readout output{max-height:none}.counter-page .counter-readout{padding:0}}
-@media(max-height:500px) and (orientation:landscape){.counter-page .counter-readout output:is([data-digits="1"],[data-digits="2"],[data-digits="3"],[data-digits="4"]){font-size:min(30cqw,32vh)}}
+@media(max-height:500px) and (orientation:landscape){.counter-page .counter-readout output:is([data-digits="1"],[data-digits="2"],[data-digits="3"]){font-size:min(44cqw,32vh)}.counter-page .counter-readout output[data-digits="4"]{font-size:min(36cqw,32vh)}}
