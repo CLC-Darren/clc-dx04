@@ -2,12 +2,12 @@
 // Not access control: the PIN is in this public source and the attendance API stays open.
 (() => {
 'use strict';
-const PIN='1231', KEY='clc-dx04-countdown-unlocked';
+const PIN='1231';
 const lock=document.getElementById('counterLock');
 if(!lock)return;
 const card=lock.querySelector('.np-card'), msg=lock.querySelector('.np-msg'), dots=lock.querySelector('.np-dots');
 let pin='';
-const open=()=>{document.body.classList.remove('is-locked');removeEventListener('keydown',keys,true);try{sessionStorage.setItem(KEY,'1');}catch(_){}};
+const open=()=>{document.body.classList.remove('is-locked');removeEventListener('keydown',keys,true);};
 const show=()=>{dots.textContent='●'.repeat(pin.length)+'○'.repeat(PIN.length-pin.length);};
 const clear=()=>{pin='';show();};
 function submit(){
@@ -26,6 +26,8 @@ function keys(e){
   else if(e.key==='Backspace'){e.preventDefault();pin=pin.slice(0,-1);show();}
   else if(e.key==='Escape'){e.preventDefault();clear();msg.textContent='';}
 }
-let unlocked=false;try{unlocked=sessionStorage.getItem(KEY)==='1';}catch(_){}
-if(unlocked)open();else{addEventListener('keydown',keys,true);show();}
+// Locked on every entry, including a page restored by back/forward.
+function relock(){clear();msg.textContent='';document.getElementById('counterSheet')?.close();document.body.classList.add('is-locked');addEventListener('keydown',keys,true);}
+addEventListener('pagehide',relock);
+relock();
 })();
