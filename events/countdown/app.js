@@ -18,7 +18,7 @@ const rows = sections.flatMap((section, i) => section.rows.map((row, j) => {
 }));
 const people = [...peopleMap.values()], namesOf = item => item.names;
 const shared = window.CLCFuzzy;
-let engine = shared?.create(), mode = 'all', selected = null, candidates = [];
+let engine = shared?.create(), mode = 'all', selected = null, candidates = [], dropdownOpen = false, activeIndex = 0;
 const norm = s => shared ? shared.norm(s) : s.trim().normalize('NFKC');
 function el(tag, cls, value) {
   const n = document.createElement(tag); if (cls) n.className = cls; if (value !== undefined) n.textContent = value; return n;
@@ -68,13 +68,32 @@ function getMatches(q) {
   }
   return [...ranked.values()].sort((a,b)=>b.score-a.score||a.item.id.localeCompare(b.item.id,'zh-Hant')).slice(0,16);
 }
-function updateSearch() {
+function updateSearch(open=true) {
   candidates = getMatches(query.value.trim());
-  const best=candidates[0], next=candidates[1];
-  // Exact/unique strong results show the person's cards immediately. Ambiguous
-  // near-matches remain selectable so similar people are not conflated.
-  selected = best && (best.score===1000 || best.score>=920 && (!next || next.score<best.score) || best.score>=750 && (!next || best.score-next.score>=80)) && (!next || best.score!==next.score) ? best.item.id : null;
+  const exact=candidates.filter(hit=>hit.score===1000&&hit.kind==='exact');
+  selected = exact.length===1 ? exact[0].item.id : null;
+  dropdownOpen = open && !selected && candidates.length>0;
+  activeIndex=0;
   render();
+}
+function chooseCandidate(item) {
+  query.value=item.id;
+  selected=item.id; dropdownOpen=false; activeIndex=0;
+  mode='personal'; render(); query.focus();
+}
+function renderDropdown() {
+  const show=dropdownOpen&&!selected&&Boolean(query.value.trim())&&candidates.length>0;
+  query.setAttribute('aria-expanded',String(show));
+  matches.replaceChildren(); matches.hidden=!show;
+  if(!show){query.removeAttribute('aria-activedescendant');return;}
+  const reasons={exact:'完全符合',contains:'部分符合',given:'姓名相近',sound:'同音',accent:'近音',similar:'相近'};
+  candidates.forEach(({item,kind},i)=>{
+    const b=el('button','match'+(i===activeIndex?' active':''),item.id);
+    b.type='button'; b.id='countdown-option-'+i; b.setAttribute('role','option'); b.setAttribute('aria-selected',String(i===activeIndex)); b.tabIndex=-1;
+    if(kind!=='exact')b.append(el('span','match-reason',reasons[kind]||'相近'));
+    b.onclick=()=>chooseCandidate(item); matches.append(b);
+  });
+  query.setAttribute('aria-activedescendant','countdown-option-'+activeIndex);
 }
 function rosterNode(row, onlySelected = false) {
   const n = el('div', 'people');
@@ -163,22 +182,28 @@ function renderPersonal() {
 function render() {
   $('personal').setAttribute('aria-pressed', String(mode === 'personal')); $('all').setAttribute('aria-pressed', String(mode === 'all'));
   $('clear').hidden = !query.value;
-  matches.replaceChildren(); matches.hidden = !query.value.trim() || !candidates.length;
-  if(candidates.length) matches.append(el('p','results-label','模糊搜尋結果 · 請選擇姓名'));
-  const reasons={exact:'完全符合',contains:'部分符合',given:'姓名相近',sound:'同音',accent:'近音',similar:'相近'};
-  candidates.forEach(({item,kind}) => {
-    const b = el('button','match',item.id); if(kind && kind!=='exact') b.append(el('span','match-reason',reasons[kind] || '相近')); b.type='button'; b.setAttribute('aria-pressed',String(selected===item.id));
-    b.onclick = () => { selected=item.id; render(); }; matches.append(b);
-  });
+  renderDropdown();
   const ownCount = selected ? rows.filter(r=>r.people.some(p=>p.id===selected)).length : 0;
   status.textContent = selected ? selected+' · '+ownCount+' 項服事'+(mode==='all'?'（已高亮）':'') : query.value.trim() ? candidates.length ? '找到 '+candidates.length+' 位相近姓名，請選擇本人' : '查無相符姓名' : '支援模糊搜尋：部分字、錯字、同音字及拼音';
   results.replaceChildren(); if(mode==='all') renderAll(); else renderPersonal();
 }
 query.addEventListener('input',()=>{mode=query.value.trim()?'personal':'all'; updateSearch();});
 $('clear').addEventListener('click',()=>{query.value='';mode='all';updateSearch();query.focus();});
-$('personal').addEventListener('click',()=>{mode='personal';render();});
-$('all').addEventListener('click',()=>{mode='all';render();});
-query.addEventListener('keydown',e=>{if(e.key==='Enter') {e.preventDefault();if(!selected&&candidates.length) {selected=candidates[0].item.id;render();}}});
+$('personal').addEventListener('click',()=>{mode='personal';dropdownOpen=false;render();});
+$('all').addEventListener('click',()=>{mode='all';dropdownOpen=false;render();});
+query.addEventListener('focus',()=>{if(query.value.trim()&&!selected&&candidates.length){dropdownOpen=true;renderDropdown();}});
+query.addEventListener('click',()=>{if(query.value.trim()&&!selected&&candidates.length&&!dropdownOpen){dropdownOpen=true;renderDropdown();}});
+query.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&dropdownOpen){e.preventDefault();dropdownOpen=false;renderDropdown();return;}
+  if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!selected&&candidates.length){
+    e.preventDefault(); if(!dropdownOpen){dropdownOpen=true;activeIndex=0;} else activeIndex=(activeIndex+(e.key==='ArrowDown'?1:-1)+candidates.length)%candidates.length;
+    renderDropdown(); document.getElementById('countdown-option-'+activeIndex)?.scrollIntoView({block:'nearest'}); return;
+  }
+  if(e.key==='Enter'&&!selected&&candidates.length){e.preventDefault();chooseCandidate(candidates[activeIndex]?.item||candidates[0].item);}
+  if(e.key==='Tab'&&dropdownOpen){dropdownOpen=false;renderDropdown();}
+});
+document.addEventListener('pointerdown',e=>{if(dropdownOpen&&!query.parentElement.contains(e.target)){dropdownOpen=false;renderDropdown();}});
+
 render();
-if (shared) shared.load('../../shared/search/pinyin-map.v1.json?v=1').then(fz=>{engine=fz;if(query.value.trim()){const keep=selected; candidates=getMatches(query.value);if(keep&&candidates.some(c=>c.item.id===keep)){selected=keep;render();} else updateSearch();}});
+if (shared) shared.load('../../shared/search/pinyin-map.v1.json?v=1').then(fz=>{engine=fz;if(query.value.trim())updateSearch(document.activeElement===query||dropdownOpen);});
 })();
