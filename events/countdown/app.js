@@ -85,9 +85,31 @@ function rosterNode(row, onlySelected = false) {
   }
   return n;
 }
+// Emphasis on source-noted/key logistical reminders. Keep it separate from
+// the user's selected-name highlight and preserve the original text.
+const emphasis = [
+ '19:00','19:15','19:30','19:45','20:30','21:40','22:00','22:30',
+ '紅色圍巾','紅色配件','計數器清點人數','安全／電梯卡','不能服事',
+ '時段衝突提醒','有書房服事','第二堂有敬拜服事','第二堂敬拜服事',
+ '前三排撤椅','預留一個上台走道','預留上台走道','有轉播服事',
+ '不必清理','不用桌巾','穿背心、配戴對講機及耳機','交接班',
+ '最後關門及檢查','最後檢查確認','拿去 B5 丟','後方廁所及小女生的安全'
+];
+function emphasisNode(text) {
+  const node=el('span');
+  const marks=emphasis.filter(s=>text.includes(s)).sort((a,b)=>b.length-a.length);
+  for(let at=0;at<text.length;){
+    let hit=null,pos=text.length;
+    for(const mark of marks){const i=text.indexOf(mark,at);if(i>=0 && i<pos){hit=mark;pos=i;}}
+    if(pos>at)node.append(document.createTextNode(text.slice(at,pos)));
+    if(!hit)break;
+    node.append(el('mark','source-highlight',hit)); at=pos+hit.length;
+  }
+  return node;
+}
 function noteList(section) {
   const list = el('ul');
-  section.notes.forEach(note => list.append(el('li','',note))); return list;
+  section.notes.forEach(note => {const li=el('li');li.append(emphasisNode(note));list.append(li);}); return list;
 }
 function putCell(tr, label, value, cls) {
   const td = el('td', cls); td.dataset.label = label; td.append(typeof value === 'string' ? document.createTextNode(value) : value); tr.append(td);
@@ -104,7 +126,7 @@ function renderAll() {
     rows.filter(r => r.sectionIndex === i).forEach(row => {
       const tr = el('tr',row.people.some(p => p.id === selected) ? 'is-hit' : '');
       const duty = el('div','duty',row.title); if (row.flag) duty.append(el('div','tag',row.flag));
-      putCell(tr,'服事',duty); putCell(tr,'時間',row.time || '—'); putCell(tr,'位置',row.place || '—'); putCell(tr,'同工',rosterNode(row)); putCell(tr,'任務',row.task);
+      putCell(tr,'服事',duty); putCell(tr,'時間',row.time || '—'); putCell(tr,'位置',row.place || '—'); putCell(tr,'同工',rosterNode(row)); putCell(tr,'任務',emphasisNode(row.task));
       tbody.append(tr);
     });
     shell.append(table); block.append(shell); results.append(block);
@@ -132,7 +154,7 @@ function renderPersonal() {
     if (row.flag) h.append(el('span','tag',row.flag));
     const dl = el('dl'); dl.append(el('dt','','時間'),el('dd','',row.time||'—'),el('dt','','位置'),el('dd','',row.place||'—'),el('dt','','同工'));
     const dd = el('dd'); dd.append(rosterNode(row, true)); dl.append(dd);
-    card.append(h,dl,el('p','detail',row.task));
+    const detail=el('p','detail');detail.append(emphasisNode(row.task));card.append(h,dl,detail);
     if (row.section.notes.length) {const details=el('details'),summary=el('summary','','查看此組共同提醒');details.append(summary,noteList(row.section));card.append(details);}
     grid.append(card);
   });
@@ -157,14 +179,6 @@ $('clear').addEventListener('click',()=>{query.value='';mode='all';updateSearch(
 $('personal').addEventListener('click',()=>{mode='personal';render();});
 $('all').addEventListener('click',()=>{mode='all';render();});
 query.addEventListener('keydown',e=>{if(e.key==='Enter') {e.preventDefault();if(!selected&&candidates.length) {selected=candidates[0].item.id;render();}}});
-const themeKey='clc-dx04-countdown-theme';
-function setTheme(theme,save=false){
-  const dark=theme==='dark'; document.documentElement.dataset.theme=dark?'dark':'light';
-  $('themeToggle').setAttribute('aria-pressed',String(dark)); $('themeToggle').setAttribute('aria-label',dark?'切換淺色模式':'切換深色模式'); $('themeToggle').title=dark?'切換淺色模式':'切換深色模式'; $('themeLabel').textContent=dark?'淺色':'深色';
-  if(save){try{localStorage.setItem(themeKey,dark?'dark':'light');}catch(_){}}
-}
-let savedTheme='light'; try{savedTheme=localStorage.getItem(themeKey)||'light';}catch(_){}
-setTheme(savedTheme); $('themeToggle').addEventListener('click',()=>setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark',true));
 render();
 if (shared) shared.load('../../shared/search/pinyin-map.v1.json?v=1').then(fz=>{engine=fz;if(query.value.trim()){const keep=selected; candidates=getMatches(query.value);if(keep&&candidates.some(c=>c.item.id===keep)){selected=keep;render();} else updateSearch();}});
 })();
