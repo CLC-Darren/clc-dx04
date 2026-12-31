@@ -96,7 +96,7 @@ function swipe(el,dir,callback){
   el.addEventListener('touchend',e=>{const end=e.changedTouches[0]?.clientY;if(y!==null&&Number.isFinite(end)&&(end-y)*dir>38)callback();y=null;},{passive:true});
   el.addEventListener('touchcancel',()=>{y=null;},{passive:true});
 }
-swipe(more,-1,open);swipe($('counterClose'),1,close);
+swipe(more,1,open);swipe($('counterClose'),-1,close);
 document.querySelectorAll('[data-counter-delta]').forEach(el=>el.addEventListener('click',()=>{if(!enqueue('adjust',Number(el.dataset.counterDelta)))say('請等待同步或確認人數範圍');}));
 $('counterCustom').addEventListener('submit',e=>{
   e.preventDefault();const input=$('counterAmount'), n=input.valueAsNumber;
