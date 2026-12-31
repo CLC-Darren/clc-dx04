@@ -3,6 +3,7 @@ import { parseReminderCommand } from './shared/reminders/brain-command.mjs';
 import { relay as secondBrainRelay } from './shared/auth/second-brain-relay.v1.mjs';
 import { handlePlatform } from './shared/platform/platform-worker.v1.mjs';
 import { handleSharedApps } from './shared/platform/shared-apps.v1.mjs';
+import { handleCountdownAttendance } from './events/countdown/counter-api.v1.mjs';
 /*
   CLC DX04 總控台 - 轉送 Worker（Cloudflare Pages Advanced mode）
   讓各分站掛在 DX04 同一個網域底下，共用登入及站內導覽：
@@ -721,6 +722,8 @@ export default {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
       });
     }
+
+    if (url.pathname === '/api/countdown-attendance/v1') return handleCountdownAttendance(request, env);
 
     // Public countdown is served directly (including the original singular
     // /event/ link). Never hand these known paths to DX's general page wrapper.

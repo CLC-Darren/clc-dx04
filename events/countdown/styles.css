@@ -60,3 +60,16 @@ button,input{font:inherit;color:inherit}button{cursor:pointer;min-height:44px}bu
 @media print{.counter-link{display:none}}
 
 .counter-readout output[data-digits="6"],.counter-readout output[data-digits="7"]{font-size:clamp(42px,17vw,92px)}
+
+.counter-add:disabled,.counter-quick button:disabled,.counter-custom button:disabled{opacity:.45;cursor:default}.counter-add:disabled:active{transform:none;background:var(--hero)}
+/* Counter keypad (from Nexus pin-ui). */
+.counter-lock{display:none}.is-locked .counter-main,.is-locked .counter-sheet{display:none}
+.is-locked .counter-lock{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.counter-lock h1{font-size:22px}.np-dots{font-size:22px;letter-spacing:.4em}.np-msg{min-height:1.5em;color:var(--accent);font-size:15px}
+.np-card{display:grid;grid-template-columns:repeat(3,72px);gap:14px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.np-card button{display:grid;place-items:center;width:72px;height:72px;padding:0;border:1px solid var(--border);border-radius:50%;background:var(--surface);font-size:28px;line-height:1;-webkit-tap-highlight-color:transparent}
+.np-card button.np-act{border-color:transparent;background:none;color:var(--muted)}
+.np-card button.np-key:active,.np-card button.np-key.np-down{background:var(--selected);border-color:var(--accent);transform:scale(.92)}
+.np-card svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.np-shake{animation:np-shake .36s}@keyframes np-shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}@media(prefers-reduced-motion:reduce){.np-shake{animation:none}}
+@media(max-height:560px){.np-card{grid-template-columns:repeat(3,54px);gap:8px}.np-card button{width:54px;height:54px;font-size:22px}}
