@@ -728,7 +728,7 @@ export default {
         (request.method === 'GET' || request.method === 'HEAD')) {
       if (!env.ASSETS?.fetch) return new Response('Not found', { status: 404 });
       let path = url.pathname.replace(/^\/event\/countdown/, '/events/countdown');
-      const doc = /^\/events\/countdown(?:\/program)?(?:\/(?:index\.html)?)?$/.test(path);
+      const doc = /^\/events\/countdown(?:\/(?:program|counter))?(?:\/(?:index\.html)?)?$/.test(path);
       if (doc) path = path.replace(/\/index\.html$/, '/').replace(/\/?$/, '/');
       const target = new URL(path + url.search, url);
       const res = await env.ASSETS.fetch(new Request(target.href, request));
