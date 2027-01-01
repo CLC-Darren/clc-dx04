@@ -239,4 +239,38 @@ if (typeof module !== 'undefined') module.exports = {createOfflineReading};
   }
   addEventListener('online',state);addEventListener('offline',state);start();
 })();
+</script><script>
+(() => {
+  const base = new URL('../', location.href);
+  let revision = 0;
+  async function refreshCopies() {
+    const current = ++revision;
+    const keys = await caches.keys();
+    for (const link of document.querySelectorAll('main a[href]')) {
+      const url = new URL(link.href);
+      if (url.origin !== base.origin || !url.href.startsWith(base.href) || url.href === base.href) continue;
+      const child = !!link.closest('section[aria-label="子站離線閱讀"]');
+      const scope = child ? new URL('../', url) : base;
+      const key = 'clc-offline-' + scope.pathname + '-5-integration';
+      const path = url.pathname.slice(scope.pathname.length);
+      const pages = keys.includes(key)
+        ? await createOfflineReading([{path, kind:'page', label:link.textContent}], scope, key).availablePages()
+        : [];
+      if (revision !== current) return;
+      let note = link.nextElementSibling;
+      if (!note?.matches('[data-copy]')) {
+        note = document.createElement('small');
+        note.dataset.copy = '';
+        link.after(note);
+      }
+      note.textContent = pages.length
+        ? '（入口已儲存 · ' + new Date(pages[0].updatedAt).toLocaleString('zh-TW') + '）'
+        : '（尚無有效入口副本）';
+    }
+  }
+  const refresh = () => refreshCopies().catch(() => {});
+  new MutationObserver(refresh).observe(document.getElementById('status'), {childList:true});
+  addEventListener('pageshow', refresh);
+  addEventListener('focus', refresh);
+})();
 </script></body></html>

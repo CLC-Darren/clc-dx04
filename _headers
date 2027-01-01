@@ -10,3 +10,16 @@
 # Native PWA launch metadata: revalidate without touching login or entry animations.
 /manifest.json
   Cache-Control: no-cache, max-age=0, must-revalidate
+
+# Only immutable, versioned Firebase browser builds.
+/js/vendor/firebase-app-compat.10.8.0.js
+  Cache-Control: public, max-age=31536000, immutable
+/js/vendor/firebase-auth-compat.10.8.0.js
+  Cache-Control: public, max-age=31536000, immutable
+/js/vendor/firebase-firestore-compat.10.8.0.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/js/vendor/gridstack-10.3.1/*
+  Cache-Control: public, max-age=31536000, immutable
+/js/vendor/tailwind-3.4.17.js
+  Cache-Control: public, max-age=31536000, immutable

@@ -2,6 +2,13 @@
 <html lang="zh-TW" class="dark dx-locked">
 <head>
   <script id="clc-track-go">/* 手機與電腦、能換站的人開 DX／YA／SR 首頁：頁面最前面就換到換站軌道 /sites/（clc-sso.js 記的 clc_track_ok；2026-12-01 Henry 定案；包在函式裡，不留全域變數——曾因 var p 和 LF open.html 的 const p 撞名，QT、查經開不出來） */(function(){try{var C=window.CLCPath,V=function(x){return C?C.v(x):x};if(top===self&&!new URLSearchParams(location.search).has('welcome')&&!new URLSearchParams(location.search).has('sleep')&&!new URLSearchParams(location.search).has('clcInside')&&(!window.CLCVault||(['dx','lf'].includes(window.CLCVault.entry)&&window.CLCVault.has('firebase:authUser:AIzaSyDbLv-XgOD7Q3J_wl81eXOuK9rqNAdzxM8:[DEFAULT]')))&&/^\/(?:(?:ya|sr)\/)?(?:index\.html)?$/.test(V(location.pathname))&&localStorage.getItem('clc_track_ok')==='1'){var p=V(location.pathname),h=new URLSearchParams(location.search).get('lfhome');location.replace((C?C.r('/sites/'):'/sites/')+'?site='+(p.indexOf('/ya/')===0?'ya':p.indexOf('/sr/')===0?'sr':'dx')+(h?'&lfhome='+encodeURIComponent(h):''))}}catch(e){}})()</script>
+  <link rel="preload" as="script" href="js/vendor/tailwind-3.4.17.js">
+  <link rel="preload" as="script" href="/js/vendor/firebase-app-compat.10.8.0.js">
+  <link rel="preload" as="script" href="/js/vendor/firebase-auth-compat.10.8.0.js">
+  <link rel="preload" as="script" href="/js/vendor/firebase-firestore-compat.10.8.0.js">
+  <link rel="stylesheet" href="js/vendor/gridstack-10.3.1/gridstack.min.css">
+  <link rel="stylesheet" href="js/vendor/gridstack-10.3.1/gridstack-extra.min.css">
+  <script defer src="js/vendor/gridstack-10.3.1/gridstack-all.js"></script>
   <link rel="stylesheet" href="/login-gate.css?v=20261119-verse-wait">
   <link rel="stylesheet" href="/light-theme.css?v=4">
   <script src="/verse-wait.js?v=20261209-entry2"></script>
@@ -66,11 +73,11 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
   <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="js/vendor/tailwind-3.4.17.js"></script>
   <!-- Firebase（登入與權限，版本與 YA 相同） -->
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="/js/vendor/firebase-app-compat.10.8.0.js"></script>
+  <script src="/js/vendor/firebase-auth-compat.10.8.0.js"></script>
+  <script src="/js/vendor/firebase-firestore-compat.10.8.0.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -778,7 +785,7 @@
       rafId = requestAnimationFrame(loop);
     })();
   </script>
-  <script src="https://clc-dx04.pages.dev/open-external.js?v=1"></script><!-- LINE／FB／IG 內建瀏覽器改用預設瀏覽器開啟 -->
+  <script src="open-external.js?v=1"></script><!-- LINE／FB／IG 內建瀏覽器改用預設瀏覽器開啟 -->
 </head>
 <body class="bg-slate-50 text-slate-800 dark:bg-[#090A0F] dark:text-slate-100 min-h-screen flex flex-col justify-between selection:bg-[#007E8A] selection:text-white">
 
@@ -940,10 +947,17 @@
 
   <footer class="border-t border-slate-200 dark:border-white/10 py-3.5 text-center text-[10px] md:text-xs text-slate-500 dark:text-brand-muted">
     <p>© 2026 CLC. Powered by Cloudflare &amp; GitHub.</p>
+    <button id="desk-sync-open" type="button" class="underline" hidden onclick="DeskSync.open()">離線桌面</button>
     <p><a href="offline/" class="underline">離線閱讀</a></p>
   </footer>
 
+  <script defer src="js/desk-merge.js?v=1"></script>
+  <script defer src="js/desk-sync.js?v=1" data-site="dx"></script>
   <script src="clc-sso.js?v=20261230-retained-frame1&snapshot=1"></script>
+  <script>
+    performance.mark('dx-auth-start');
+    window.addEventListener('clc-admin-changed', () => performance.mark('dx-role-ready'));
+  </script>
   <script src="header.js?v=20261227-app-ptr"></script>
   <script type="text/plain" data-dx-private>
   (() => {
@@ -1051,10 +1065,45 @@
     window.addEventListener('clc-admin-changed', () => tb.refresh());
 
     // ---------- 讀取（登入後） ----------
+    let verifiedUser, verifiedAt = 0, offlineApps;
+    function saveOfflineApps() {
+      if (!verifiedUser || !offlineApps || !verifiedAt) return;
+      try { window.DeskSync?.saveApps(verifiedUser,offlineApps,verifiedAt); } catch {}
+    }
+    async function verifyOfflineDesk() {
+      const user = window.auth?.currentUser;
+      if (!user?.emailVerified || !window.canViewAdmin) {
+        if (verifiedUser) window.DeskSync?.clear(verifiedUser.uid);
+        verifiedUser = null; verifiedAt = 0;
+        return;
+      }
+      if (!window.DeskSync || !navigator.onLine || (verifiedUser === user && verifiedAt && Date.now()-verifiedAt<3600000)) return;
+      try {
+        await user.getIdToken(true);
+        if (window.auth.currentUser !== user || !window.canViewAdmin) return;
+        if (!isAdmin()) {
+          const record = (await window.db.collection('admin_users').doc(user.email.toLowerCase()).get({source:'server'})).data();
+          if (!record || !['admin','viewer'].includes(record.role) || record.active === false ||
+              (record.email && record.email !== user.email.toLowerCase())) return;
+        }
+        if (window.auth.currentUser !== user || !window.canViewAdmin) return;
+        verifiedUser = user; verifiedAt = Date.now();
+        window.DeskSync?.start(window.auth,window.db,user,'dx',verifiedAt,isAdmin());
+        saveOfflineApps();
+      } catch {}
+    }
+    window.addEventListener('clc-admin-changed',verifyOfflineDesk);
+    window.addEventListener('online',verifyOfflineDesk);
+    window.addEventListener('focus',verifyOfflineDesk);
+    window.addEventListener('DOMContentLoaded',verifyOfflineDesk);
+    verifyOfflineDesk();
     let unsubs = [];
     function start(user) {
       const next = user ? user.uid : '';
       if (next === uid) return;
+      if (uid && uid !== next) {
+        window.DeskSync?.clear(uid); verifiedUser=null; verifiedAt=0;
+      }
       unsubs.forEach(f => f()); unsubs = []; uid = next;
       kit.start(uid && window.db ? 'dx' : '');
       if (!uid || !window.db) return;
@@ -1669,7 +1718,7 @@
       // App list refresh after the existing auth gate; keep the rendered desktop interactive.
       const finish = () => {};
       try {
-        window.db.collection('dx04_settings').doc('apps').onSnapshot(snap => {
+        window.db.collection('dx04_settings').doc('apps').onSnapshot({includeMetadataChanges:true},snap => {
           finish?.();
           const items = snap.exists && Array.isArray(snap.data().items) ? snap.data().items : DEFAULT_APPS;
           arcadeSeedState=Array.isArray(snap.data()?.arcadeSeeded)?snap.data().arcadeSeeded:[];
@@ -1678,6 +1727,10 @@
           countdownSnapshot = items;
           const valid = items.filter(validItem);
           apps = valid.filter(inArea);
+          if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) {
+            offlineApps = homeApps(apps).map(a=>({id:a.id,name:a.name,href:directAppUrl(a)}));
+            saveOfflineApps();
+          }
           seedArcadeApps();
           seedWeeklyPpt();
           seedCnyLunch();
