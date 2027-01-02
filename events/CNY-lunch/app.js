@@ -24,15 +24,15 @@ async function inheritDxLogin(){
 }
 const $=id=>document.getElementById(id),clone=v=>JSON.parse(JSON.stringify(v)),cash=n=>'NT$'+Math.round(n).toLocaleString('zh-TW'),money=n=>'$'+Math.round(n).toLocaleString('zh-TW'),shortDate=d=>String(d||'').replace(/^\d{4}\//,'').replace(/（/g,'(').replace(/）/g,')');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const details=[['title','活動名稱'],['date','活動日期'],['time','時間'],['place','地點'],['address','地址'],['contact','報名窗口'],['deadline','報名截止（暫訂）'],['fee','報名費／人','number'],['intro','邀請文字']];
+const details=[['title','活動名稱'],['date','活動日期'],['time','時間'],['place','地點'],['address','地址'],['contact','報名窗口'],['deadline','報名截止（暫訂）'],['returnDeadline','區長名單回傳日期'],['fee','報名費／人','number'],['intro','邀請文字']];
 const budgets=[['tables10','10 人桌數','number'],['tables12','12 人桌數','number'],['price','10 人桌原價','number'],['service','服務費 %','number'],['redAmount','紅包單價','number'],['redCount','預計紅包份數','number'],['expectedCount','預計報名人數','number'],['feePerPerson','每人收費','number']];
 const venues=[['phone','餐廳電話'],['tax','統編'],['payment','訂席付款備註'],['lunch','用餐場次']];
-const template={version:1,info:{title:'除夕圍爐慶團圓',date:'2027/2/5（五）',time:'中午 12:00',place:'板橋彭園（江子翠三號出口）',address:'新北市板橋區雙十路二段239號4樓',contact:'請洽 林漢威傳道',deadline:'1/15（五）',fee:1000,intro:'除夕，是團圓的日子。若今年您家人不在身邊，教會想邀請您一起圍爐過年！'},budget:{tables10:1,tables12:0,price:19800,service:10,redAmount:200,redCount:0,expectedCount:0,feePerPerson:1000},venue:{phone:'02-2250-7568',tax:'',payment:'',lunch:'中午'},menu:'桔祥如意賀新年\n迎春龍蝦美三拼（炙燒烏魚子、涼拌海蜇絲）\n元盅御膳排翅盅\n黃金萬兩玉米雞\n經典富貴烤雙方\n極品宮廷花雕大蝦\n北歐香草肋排佐野菜\n賀歲蒲燒鰻魚糯米飯\n鮮露清蒸龍虎斑\n黑蒜蛤蜊燉全雞\n羊羊得意蜜甜點\n十全十美蒟蒻醋',years:{2025:[],2026:[],2027:[]},notes:{letter:'',sms:'',line:'',restaurant:''},copies:{}};
+const template={version:1,info:{title:'除夕圍爐慶團圓',date:'2027/2/5（五）',time:'中午 12:00',place:'板橋彭園（江子翠三號出口）',address:'新北市板橋區雙十路二段239號4樓',contact:'請洽 林漢威牧師',deadline:'1/15（五）',returnDeadline:'1/22',fee:1000,intro:'除夕，是團圓的日子。若今年您家人不在身邊，教會想邀請您一起圍爐過年！'},budget:{tables10:1,tables12:0,price:19800,service:10,redAmount:200,redCount:0,expectedCount:0,feePerPerson:1000},venue:{phone:'02-2250-7568',tax:'',payment:'',lunch:'中午'},menu:'桔祥如意賀新年\n迎春龍蝦美三拼（炙燒烏魚子、涼拌海蜇絲）\n元盅御膳排翅盅\n黃金萬兩玉米雞\n經典富貴烤雙方\n極品宮廷花雕大蝦\n北歐香草肋排佐野菜\n賀歲蒲燒鰻魚糯米飯\n鮮露清蒸龍虎斑\n黑蒜蛤蜊燉全雞\n羊羊得意蜜甜點\n十全十美蒟蒻醋',years:{2025:[],2026:[],2027:[]},notes:{letter:'',sms:'',line:'',restaurant:''},copies:{}};
 let data=null,ref=null,user=null,revision=0,dirty=false,busy=false,epoch=0;const year=()=>$('year').value;
 function status(s){$('status').textContent=s}
 function changed(){dirty=true;$('save').disabled=busy;status('尚未儲存');}
 function fieldHTML(items,obj){return items.map(([k,label,type])=>'<label>'+label+'<input data-field="'+k+'" type="'+(type||'text')+'" '+(type==='number'?'min="0" step="1"':'')+' value="'+esc(obj[k])+'"></label>').join('')}
-function bindFields(id,items,key){const el=$(id);el.innerHTML=fieldHTML(items,data[key]);el.oninput=e=>{const k=e.target.dataset.field;if(!k)return;data[key][k]=e.target.type==='number'?Math.max(0,Number(e.target.value)||0):e.target.value;changed();renderStats();syncLetterValues();if(key==='info'&&posterEditing)posterControls();drawPoster()}}
+function bindFields(id,items,key){const el=$(id);el.innerHTML=fieldHTML(items,data[key]);el.oninput=e=>{const k=e.target.dataset.field;if(!k)return;data[key][k]=e.target.type==='number'?Math.max(0,Number(e.target.value)||0):e.target.value;changed();renderStats();syncLetterValues();if(key==='info')syncLineValues();if(key==='info'&&posterEditing)posterControls();drawPoster()}}
 function rows(){return data.years[year()]??(data.years[year()]=[])}
 function active(y){return (data.years[y]||[]).filter(r=>r.name&&r.status==='報名')}
 function budget(){
@@ -144,12 +144,129 @@ function syncLetterValues(){
     data.copies.letter=ed.innerText;
   }
 }
+// The LINE announcement is editable HTML with live activity-info fields.
+function lineYear(info){return Number(String(info.date||'').match(/^(\d{4})[/-]/)?.[1])||new Date().getFullYear()}
+function lineDate(value,eventYear){
+  const s=String(value??'').trim(),m=s.match(/^(?:(\d{4})[/-])?(\d{1,2})[/-](\d{1,2})(?:\s*[（(][日一二三四五六][）)])?$/);
+  if(!m)return shortDate(s);
+  const y=Number(m[1]||eventYear),month=Number(m[2]),day=Number(m[3]),date=new Date(Date.UTC(y,month-1,day));
+  if(date.getUTCFullYear()!==y||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return shortDate(s);
+  return month+'/'+day+'('+'日一二三四五六'[date.getUTCDay()]+')';
+}
+function lineValues(){
+  const i=data.info,y=lineYear(i);
+  return {heading:'【'+y+' '+String(i.title||'').replace(/^\d{4}\s*/,'')+'】',date:lineDate(i.date,y),time:String(i.time||''),place:String(i.place||''),address:String(i.address||''),fee:Number(i.fee||0).toLocaleString('zh-TW')+'元',contact:String(i.contact||''),deadline:lineDate(i.deadline,y),returnDeadline:lineDate(i.returnDeadline,y),returnContact:String(i.contact||'').replace(/^請洽\s*/,'').trim()};
+}
+function lineAnnouncementRows(){
+  const v=lineValues(),s=k=>'<span data-line-sync="'+k+'">'+esc(v[k])+'</span>';
+  return [
+    s('heading'),
+    '@All 區長們平安！',
+    '',
+    s('date')+'除夕，教會邀請過年期間家人不在身邊的弟兄姐妹一起來圍爐！',
+    '',
+    '時間：'+s('date')+' '+s('time'),
+    '地點：'+s('place'),
+    s('address'),
+    '費用：'+s('fee'),
+    '報名：'+s('contact'),
+    '截止日：'+s('deadline'),
+    '',
+    '各牧區內若有過年期間家人不在身邊的弟兄姊妹，',
+    '請區長協助將以上資訊私下傳給他們！',
+    '',
+    '若有需要報名者請區長於 '+s('returnDeadline')+' 將名單回傳'+s('returnContact')+'，費用後補即可，謝謝!'
+  ];
+}
+function buildLineHTML(){return lineAnnouncementRows().map(s=>'<div>'+(s||'<br>')+'</div>').join('')}
+function cleanLineHTML(html){
+  const source=document.createElement('template'),target=document.createElement('div');
+  source.innerHTML=String(html??'');
+  const allowed=new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','SPAN','FONT','UL','OL','LI','H1','H2','H3','BLOCKQUOTE']);
+  const styles=['font-family','font-size','font-weight','font-style','text-decoration','text-align','color','background-color'];
+  const keys=lineValues();
+  function append(node,parent){
+    if(node.nodeType===3){parent.append(document.createTextNode(node.nodeValue));return}
+    if(node.nodeType!==1)return;
+    if(!allowed.has(node.tagName)){if(!['SCRIPT','STYLE','IFRAME','OBJECT','SVG','MATH'].includes(node.tagName))for(const child of node.childNodes)append(child,parent);return}
+    const el=document.createElement(node.tagName.toLowerCase());
+    const sync=node.getAttribute('data-line-sync');
+    if(sync&&Object.hasOwn(keys,sync))el.setAttribute('data-line-sync',sync);
+    for(const name of styles){const val=node.style.getPropertyValue(name);if(val)el.style.setProperty(name,val)}
+    if(node.tagName==='FONT')for(const attr of ['face','color','size']){const val=node.getAttribute(attr);if(val)el.setAttribute(attr,val)}
+    for(const child of node.childNodes)append(child,el);
+    parent.append(el);
+  }
+  for(const child of source.content.childNodes)append(child,target);
+  return target.innerHTML;
+}
+function captureLine(){
+  const ed=$('lineEditor');if(!data||!ed)return;
+  data.copies.lineHtml=ed.innerHTML;data.copies.line=ed.innerText;
+}
+function syncLineValues(){
+  const ed=$('lineEditor');if(!data||!ed)return;
+  const v=lineValues();
+  for(const el of ed.querySelectorAll('[data-line-sync]')){
+    const k=el.dataset.lineSync;if(Object.hasOwn(v,k)&&el.textContent!==v[k]){
+      // Leave the user's enclosing formatting in place when a linked value changes.
+      const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const first=walker.nextNode();
+      if(first){first.nodeValue=v[k];let next;while((next=walker.nextNode()))next.nodeValue=''}
+      else el.textContent=v[k];
+    }
+  }
+  captureLine();
+}
+function renderLineEditor(){
+  const ed=$('lineEditor');
+  lineSelection=null;
+  ed.innerHTML=typeof data.copies.lineHtml==='string'?cleanLineHTML(data.copies.lineHtml):buildLineHTML();
+  syncLineValues();
+}
+let lineSelection=null;
+document.addEventListener('selectionchange',()=>{
+  const ed=$('lineEditor'),sel=window.getSelection();
+  if(sel?.rangeCount&&ed.contains(sel.getRangeAt(0).commonAncestorContainer))lineSelection=sel.getRangeAt(0).cloneRange();
+});
+function lineCommand(cmd,value=null){
+  if(!data)return;
+  const ed=$('lineEditor');ed.focus();
+  if(lineSelection&&ed.contains(lineSelection.commonAncestorContainer)){
+    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(lineSelection);
+  }
+  document.execCommand(cmd,false,value);captureLine();changed();
+}
+$('lineEditor').addEventListener('input',()=>{if(data){captureLine();changed()}});
+$('lineEditor').addEventListener('paste',e=>{
+  if(!data)return;
+  e.preventDefault();document.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'');captureLine();changed();
+});
+$('lineEditor').addEventListener('drop',e=>e.preventDefault());
+$('lineToolbar').addEventListener('pointerdown',e=>{if(e.target.closest('button[data-cmd]'))e.preventDefault()});
+$('lineToolbar').addEventListener('click',e=>{const b=e.target.closest('button[data-cmd]');if(b)lineCommand(b.dataset.cmd)});
+$('lineFont').onchange=e=>{if(e.target.value){lineCommand('fontName',e.target.value);e.target.value=''}};
+$('lineSize').onchange=e=>{if(e.target.value){lineCommand('fontSize',e.target.value);e.target.value=''}};
+$('lineColor').oninput=e=>lineCommand('foreColor',e.target.value);
+$('copyLine').onclick=async()=>{
+  if(!data)return;
+  try{syncLineValues();await navigator.clipboard.writeText($('lineEditor').innerText);status('已複製 LINE 發布訊息')}
+  catch{status('複製失敗，請選取文字手動複製')}
+};
+$('resetLine').onclick=()=>{
+  if(data&&confirm('依目前活動資訊恢復 LINE 預設文案？手動編輯的文字與格式將被取代。')){
+    data.copies.lineHtml=buildLineHTML();renderLineEditor();changed();
+  }
+};
+for(const id of ['lineEditor','lineToolbar']){
+  for(const evt of ['pointerdown','mousedown','click','keydown','keyup'])$(id).addEventListener(evt,e=>e.stopPropagation());
+}
+
 function copies(){
   const i=data.info,b=data.budget,c=budget();
   const sd=shortDate(i.date);
   return {
     sms:'【'+i.date+' '+i.title+'】\n新年快樂！教會邀請您 '+i.date+' '+i.time+' 在「'+i.place+'」一同用餐慶團圓！\n地址：'+i.address+'\n願上帝賜福您！',
-    line:'【2027 '+i.title+'】\n區長們平安！\n'+i.intro+'\n時間：'+i.date+' '+i.time+'\n地點：'+i.place+'\n'+i.address+'\n費用：'+cash(i.fee)+'\n報名：'+i.contact+'\n截止日：'+i.deadline+'\n各牧區內若有過年期間家人不在身邊的弟兄姊妹，請區長協助將資訊私下傳給他們。當天教會會發一份小紅包，若有需要報名者請於截止日前回傳名單，謝謝！',
+    lineHtml:buildLineHTML(),
     letterSubject:buildLetterSubject(),
     letter:'Dear 牧師,\n\n2027 除夕圍爐日期為 '+sd+' 中午，\n目前暫訂'+b.tables10+'桌10人桌 (教會、社區共'+c.totalTables+'桌)，\n總預算為 '+money(c.grossTotal)+'，視報名狀況再行調整。\n\n日期：'+sd+'\n時間：'+i.time+'\n地點：'+i.place+' ('+i.address+')\n預估費用：\n1. 餐廳：[每桌 '+money(b.price)+' + 服務費'+b.service+'%] x'+c.totalTables+'桌 = '+money(c.meal)+'\n2. 紅包：每人 '+money(b.redAmount)+'全聯禮券 x'+b.redCount+'包 = '+money(c.gift)+'\n3. 報名費：每人 '+money(c.feePerPerson)+' x'+c.expectedCount+'人 = '+money(c.expectedIncome)+'元\n(社區桌不收費、教會弟兄姊妹報名費'+money(c.feePerPerson)+')\n4. 教會預計墊款：'+money(c.subsidy)+' (由教會愛心奉獻支出)\n\n以上煩請牧師確認，感謝！',
     letterHtml:buildLetterHTML()
@@ -157,8 +274,9 @@ function copies(){
 }
 function textFields(id,obj,labels){const root=$(id);root.innerHTML=Object.entries(labels).map(([k,label])=>'<label>'+label+'<textarea data-key="'+k+'" rows="7">'+esc(obj[k]||'')+'</textarea><button type="button" class="secondary" data-copy="'+k+'">複製</button></label>').join('');root.oninput=e=>{const k=e.target.dataset.key;if(k){obj[k]=e.target.value;changed()}};root.onclick=async e=>{const k=e.target.dataset.copy;if(!k)return;try{await navigator.clipboard.writeText(obj[k]||'');status('已複製 '+labels[k])}catch{status('複製失敗，請選取文字手動複製')}}}
 function renderCopies(){
-  if(!data.copies.sms&&!data.copies.line){const fresh=copies();data.copies.sms=fresh.sms;data.copies.line=fresh.line}
-  textFields('copyFields',data.copies,{sms:'通知簡訊（活動前三天）',line:'LINE 區長群組'});
+  if(!data.copies.sms){data.copies.sms=copies().sms}
+  textFields('copyFields',data.copies,{sms:'通知簡訊（活動前三天）'});
+  renderLineEditor();
   const ed=$('letterEditor');
   if(ed){
     const isOldFormat=data.copies.letterHtml&&(!data.copies.letterHtml.includes('data-sync="grossTotal"')||!data.copies.letterHtml.includes('全聯禮券'));
@@ -377,7 +495,7 @@ $('posterTextFields').oninput=e=>{
   data.info[key]=key==='fee'?Math.max(0,Number(e.target.value)||0):e.target.value;
   const field=$('details').querySelector('[data-field="'+key+'"]');
   if(field)field.value=data.info[key];
-  changed();renderStats();syncLetterValues();drawPoster();
+  changed();renderStats();syncLetterValues();syncLineValues();drawPoster();
 };
 $('posterReset').onclick=()=>{
   if(!data||!confirm('將 EDM 的所有文字位置及大小恢復預設？文字內容不會更動。'))return;
