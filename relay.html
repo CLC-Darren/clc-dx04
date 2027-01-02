@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>開啟中…</title>
+<p id="m">開啟中…</p>
+<script>
+  // 實驗用中繼頁：放在沒有安裝 PWA 的網域，再於同一分頁轉到目的地。只轉到自家網址。
+  (function () {
+    var ALLOW = ['https://linfamily.pages.dev', 'https://clc-dx04.pages.dev'];
+    try {
+      var u = new URL(location.hash.slice(1));
+      if (ALLOW.indexOf(u.origin) !== -1) { location.replace(u.href); return; }
+    } catch (_) {}
+    document.getElementById('m').textContent = '這個網址不能開啟。';
+  })();
+</script>
