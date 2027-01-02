@@ -132,6 +132,12 @@
     .app-slot.is-admin:hover { border-color:#007E8A; color:#007E8A; }
     .app-pressing { transform:scale(.92) !important; transition:transform .5s; }
     .app-dialog::backdrop { background:rgba(0,0,0,.6); }
+    /* 編輯 App 視窗字級同 LF：固定 px，不跟著桌面版 19px 根字級放大 */
+    #appDialog h2 { font-size:18px; line-height:1.4; }
+    #appDialog label, #appDialog .dk-open-mode, #appStatus, #appFormError { font-size:13px; line-height:1.5; }
+    #appDialog input, #appDialog select, #appDialog textarea { font-size:15px; }
+    #appDialog form { padding:22px; gap:12px; }
+    #appDialog button[type=button], #appDialog button[type=submit] { height:42px; padding:0 18px; border-radius:12px; font-size:15px; }
     .app-input { height:44px; padding:0 14px; border-radius:12px; font-weight:400; font-size:15px; background:#f1f5f9; border:1px solid #e2e8f0; color:inherit; outline:none; }
     .dark .app-input { background:rgba(255,255,255,.04); border-color:rgba(255,255,255,.1); }
     .app-input:focus { border-color:#007E8A; }
