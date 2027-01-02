@@ -34,3 +34,6 @@ main{position:relative;z-index:1;isolation:isolate}
 #posterEditor .note{margin-bottom:0}
 #poster.poster-editing{cursor:grab;touch-action:none}
 #poster.poster-editing:active{cursor:grabbing}
+
+#lineEditor{min-height:320px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.65}
+#lineBox .actions{flex-wrap:wrap}
