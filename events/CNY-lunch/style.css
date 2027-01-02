@@ -35,5 +35,7 @@ main{position:relative;z-index:1;isolation:isolate}
 #poster.poster-editing{cursor:grab;touch-action:none}
 #poster.poster-editing:active{cursor:grabbing}
 
-#lineEditor{min-height:320px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.65}
-#lineBox .actions{flex-wrap:wrap}
+#lineEditor,#neighborhoodLineEditor{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.65}
+#lineEditor{min-height:320px}
+#neighborhoodLineEditor{min-height:160px}
+#lineBox .actions,#neighborhoodLineBox .actions{flex-wrap:wrap}
