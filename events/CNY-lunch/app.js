@@ -153,9 +153,13 @@ function lineDate(value,eventYear){
   if(date.getUTCFullYear()!==y||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return shortDate(s);
   return month+'/'+day+'('+'日一二三四五六'[date.getUTCDay()]+')';
 }
+function neighborhoodPlace(place){
+  const text=String(place||'').trim(),parts=text.match(/^(.*?)\s*[（(]([^）)]+)[）)]\s*$/);
+  return parts?'『'+parts[1].trim()+'』('+parts[2].trim()+(/出口/.test(parts[2])?'過來的那個':'')+')':'『'+text+'』';
+}
 function lineValues(){
   const i=data.info,y=lineYear(i);
-  return {heading:'【'+y+' '+String(i.title||'').replace(/^\d{4}\s*/,'')+'】',date:lineDate(i.date,y),time:String(i.time||''),place:String(i.place||''),address:String(i.address||''),fee:Number(i.fee||0).toLocaleString('zh-TW')+'元',contact:String(i.contact||''),deadline:lineDate(i.deadline,y),returnDeadline:lineDate(i.returnDeadline,y),returnContact:String(i.contact||'').replace(/^請洽\s*/,'').trim()};
+  return {heading:'【'+y+' '+String(i.title||'').replace(/^\d{4}\s*/,'')+'】',date:lineDate(i.date,y),time:String(i.time||''),place:String(i.place||''),address:String(i.address||''),fee:Number(i.fee||0).toLocaleString('zh-TW')+'元',contact:String(i.contact||''),deadline:lineDate(i.deadline,y),returnDeadline:lineDate(i.returnDeadline,y),returnContact:String(i.contact||'').replace(/^請洽\s*/,'').trim(),neighborhoodPlace:neighborhoodPlace(i.place)};
 }
 function lineAnnouncementRows(){
   const v=lineValues(),s=k=>'<span data-line-sync="'+k+'">'+esc(v[k])+'</span>';
@@ -179,7 +183,16 @@ function lineAnnouncementRows(){
   ];
 }
 function buildLineHTML(){return lineAnnouncementRows().map(s=>'<div>'+(s||'<br>')+'</div>').join('')}
+function buildNeighborhoodLineHTML(){
+  const v=lineValues(),s=k=>'<span data-line-sync="'+k+'">'+esc(v[k])+'</span>';
+  return [
+    '平安~今年教會也有除夕圍爐喔！'+s('date')+' '+s('time')+' 想邀請您和社區9位弱勢的鄰舍(含您一桌共10位)，一起在 '+s('neighborhoodPlace')+'一同用餐！',
+    '',
+    '餐費用一樣由教會奉獻，並會為出席的家人預備每人一個小紅包喔！'
+  ].map(s=>'<div>'+(s||'<br>')+'</div>').join('');
+}
 function cleanLineHTML(html){
+
   const source=document.createElement('template'),target=document.createElement('div');
   source.innerHTML=String(html??'');
   const allowed=new Set(['DIV','P','BR','B','STRONG','I','EM','U','S','STRIKE','SPAN','FONT','UL','OL','LI','H1','H2','H3','BLOCKQUOTE']);
@@ -200,65 +213,77 @@ function cleanLineHTML(html){
   for(const child of source.content.childNodes)append(child,target);
   return target.innerHTML;
 }
-function captureLine(){
-  const ed=$('lineEditor');if(!data||!ed)return;
-  data.copies.lineHtml=ed.innerHTML;data.copies.line=ed.innerText;
+// Both LINE editors share the same controls, link handling, and persistence.
+const lineEditors=[
+  {editor:'lineEditor',toolbar:'lineToolbar',font:'lineFont',size:'lineSize',color:'lineColor',copy:'copyLine',reset:'resetLine',htmlKey:'lineHtml',textKey:'line',build:buildLineHTML,label:'區長 LINE 發布訊息',selection:null},
+  {editor:'neighborhoodLineEditor',toolbar:'neighborhoodLineToolbar',font:'neighborhoodLineFont',size:'neighborhoodLineSize',color:'neighborhoodLineColor',copy:'copyNeighborhoodLine',reset:'resetNeighborhoodLine',htmlKey:'neighborhoodLineHtml',textKey:'neighborhoodLine',build:buildNeighborhoodLineHTML,label:'里長 LINE 邀請訊息',selection:null}
+];
+function captureLine(config){
+  const ed=$(config.editor);if(!data||!ed)return;
+  data.copies[config.htmlKey]=ed.innerHTML;data.copies[config.textKey]=ed.innerText;
 }
-function syncLineValues(){
-  const ed=$('lineEditor');if(!data||!ed)return;
+function syncLineValues(config){
+  if(!data)return;
   const v=lineValues();
-  for(const el of ed.querySelectorAll('[data-line-sync]')){
-    const k=el.dataset.lineSync;if(Object.hasOwn(v,k)&&el.textContent!==v[k]){
-      // Leave the user's enclosing formatting in place when a linked value changes.
-      const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const first=walker.nextNode();
-      if(first){first.nodeValue=v[k];let next;while((next=walker.nextNode()))next.nodeValue=''}
-      else el.textContent=v[k];
+  for(const item of config?[config]:lineEditors){
+    const ed=$(item.editor);if(!ed)continue;
+    for(const el of ed.querySelectorAll('[data-line-sync]')){
+      const k=el.dataset.lineSync;if(Object.hasOwn(v,k)&&el.textContent!==v[k]){
+        // Leave the user's enclosing formatting in place when a linked value changes.
+        const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);const first=walker.nextNode();
+        if(first){first.nodeValue=v[k];let next;while((next=walker.nextNode()))next.nodeValue=''}
+        else el.textContent=v[k];
+      }
     }
+    captureLine(item);
   }
-  captureLine();
 }
-function renderLineEditor(){
-  const ed=$('lineEditor');
-  lineSelection=null;
-  ed.innerHTML=typeof data.copies.lineHtml==='string'?cleanLineHTML(data.copies.lineHtml):buildLineHTML();
-  syncLineValues();
+function renderLineEditor(config){
+  for(const item of config?[config]:lineEditors){
+    const ed=$(item.editor);
+    item.selection=null;
+    ed.innerHTML=typeof data.copies[item.htmlKey]==='string'?cleanLineHTML(data.copies[item.htmlKey]):item.build();
+    syncLineValues(item);
+  }
 }
-let lineSelection=null;
 document.addEventListener('selectionchange',()=>{
-  const ed=$('lineEditor'),sel=window.getSelection();
-  if(sel?.rangeCount&&ed.contains(sel.getRangeAt(0).commonAncestorContainer))lineSelection=sel.getRangeAt(0).cloneRange();
+  const sel=window.getSelection();
+  if(!sel?.rangeCount)return;
+  const range=sel.getRangeAt(0);
+  for(const item of lineEditors)if($(item.editor).contains(range.commonAncestorContainer))item.selection=range.cloneRange();
 });
-function lineCommand(cmd,value=null){
+function lineCommand(config,cmd,value=null){
   if(!data)return;
-  const ed=$('lineEditor');ed.focus();
-  if(lineSelection&&ed.contains(lineSelection.commonAncestorContainer)){
-    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(lineSelection);
+  const ed=$(config.editor);ed.focus();
+  if(config.selection&&ed.contains(config.selection.commonAncestorContainer)){
+    const sel=window.getSelection();sel.removeAllRanges();sel.addRange(config.selection);
   }
-  document.execCommand(cmd,false,value);captureLine();changed();
+  document.execCommand(cmd,false,value);captureLine(config);changed();
 }
-$('lineEditor').addEventListener('input',()=>{if(data){captureLine();changed()}});
-$('lineEditor').addEventListener('paste',e=>{
-  if(!data)return;
-  e.preventDefault();document.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'');captureLine();changed();
-});
-$('lineEditor').addEventListener('drop',e=>e.preventDefault());
-$('lineToolbar').addEventListener('pointerdown',e=>{if(e.target.closest('button[data-cmd]'))e.preventDefault()});
-$('lineToolbar').addEventListener('click',e=>{const b=e.target.closest('button[data-cmd]');if(b)lineCommand(b.dataset.cmd)});
-$('lineFont').onchange=e=>{if(e.target.value){lineCommand('fontName',e.target.value);e.target.value=''}};
-$('lineSize').onchange=e=>{if(e.target.value){lineCommand('fontSize',e.target.value);e.target.value=''}};
-$('lineColor').oninput=e=>lineCommand('foreColor',e.target.value);
-$('copyLine').onclick=async()=>{
-  if(!data)return;
-  try{syncLineValues();await navigator.clipboard.writeText($('lineEditor').innerText);status('已複製 LINE 發布訊息')}
-  catch{status('複製失敗，請選取文字手動複製')}
-};
-$('resetLine').onclick=()=>{
-  if(data&&confirm('依目前活動資訊恢復 LINE 預設文案？手動編輯的文字與格式將被取代。')){
-    data.copies.lineHtml=buildLineHTML();renderLineEditor();changed();
-  }
-};
-for(const id of ['lineEditor','lineToolbar']){
-  for(const evt of ['pointerdown','mousedown','click','keydown','keyup'])$(id).addEventListener(evt,e=>e.stopPropagation());
+for(const item of lineEditors){
+  const ed=$(item.editor),toolbar=$(item.toolbar);
+  ed.addEventListener('input',()=>{if(data){captureLine(item);changed()}});
+  ed.addEventListener('paste',e=>{
+    if(!data)return;
+    e.preventDefault();document.execCommand('insertText',false,e.clipboardData?.getData('text/plain')||'');captureLine(item);changed();
+  });
+  ed.addEventListener('drop',e=>e.preventDefault());
+  toolbar.addEventListener('pointerdown',e=>{if(e.target.closest('button[data-cmd]'))e.preventDefault()});
+  toolbar.addEventListener('click',e=>{const b=e.target.closest('button[data-cmd]');if(b)lineCommand(item,b.dataset.cmd)});
+  $(item.font).onchange=e=>{if(e.target.value){lineCommand(item,'fontName',e.target.value);e.target.value=''}};
+  $(item.size).onchange=e=>{if(e.target.value){lineCommand(item,'fontSize',e.target.value);e.target.value=''}};
+  $(item.color).oninput=e=>lineCommand(item,'foreColor',e.target.value);
+  $(item.copy).onclick=async()=>{
+    if(!data)return;
+    try{syncLineValues(item);await navigator.clipboard.writeText(ed.innerText);status('已複製 '+item.label)}
+    catch{status('複製失敗，請選取文字手動複製')}
+  };
+  $(item.reset).onclick=()=>{
+    if(data&&confirm('依目前活動資訊恢復「'+item.label+'」預設文案？手動編輯的文字與格式將被取代。')){
+      data.copies[item.htmlKey]=item.build();renderLineEditor(item);changed();
+    }
+  };
+  for(const el of [ed,toolbar])for(const evt of ['pointerdown','mousedown','click','keydown','keyup'])el.addEventListener(evt,e=>e.stopPropagation());
 }
 
 function copies(){
@@ -267,6 +292,7 @@ function copies(){
   return {
     sms:'【'+i.date+' '+i.title+'】\n新年快樂！教會邀請您 '+i.date+' '+i.time+' 在「'+i.place+'」一同用餐慶團圓！\n地址：'+i.address+'\n願上帝賜福您！',
     lineHtml:buildLineHTML(),
+    neighborhoodLineHtml:buildNeighborhoodLineHTML(),
     letterSubject:buildLetterSubject(),
     letter:'Dear 牧師,\n\n2027 除夕圍爐日期為 '+sd+' 中午，\n目前暫訂'+b.tables10+'桌10人桌 (教會、社區共'+c.totalTables+'桌)，\n總預算為 '+money(c.grossTotal)+'，視報名狀況再行調整。\n\n日期：'+sd+'\n時間：'+i.time+'\n地點：'+i.place+' ('+i.address+')\n預估費用：\n1. 餐廳：[每桌 '+money(b.price)+' + 服務費'+b.service+'%] x'+c.totalTables+'桌 = '+money(c.meal)+'\n2. 紅包：每人 '+money(b.redAmount)+'全聯禮券 x'+b.redCount+'包 = '+money(c.gift)+'\n3. 報名費：每人 '+money(c.feePerPerson)+' x'+c.expectedCount+'人 = '+money(c.expectedIncome)+'元\n(社區桌不收費、教會弟兄姊妹報名費'+money(c.feePerPerson)+')\n4. 教會預計墊款：'+money(c.subsidy)+' (由教會愛心奉獻支出)\n\n以上煩請牧師確認，感謝！',
     letterHtml:buildLetterHTML()
