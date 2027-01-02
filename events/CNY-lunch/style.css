@@ -21,3 +21,16 @@ main{position:relative;z-index:1;isolation:isolate}
 .letter-subject-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .letter-subject-row label{font-weight:650;color:#664b38;font-size:14px;white-space:nowrap}
 .letter-subject-row input{flex:1;min-width:220px}
+
+/* EDM editor: controls are shown only while editing, with touch-friendly drag. */
+#posterEditor{margin-top:14px;background:#faf5e9;border:1px solid var(--line);border-radius:8px;padding:12px}
+.poster-toolbar{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px}
+.poster-toolbar label,.poster-text-fields label{display:flex;flex-direction:column;gap:4px;font-size:16px;color:#664b38;font-weight:650}
+.poster-toolbar label{flex:1 1 110px;min-width:95px}
+.poster-toolbar label:first-child{flex:2 1 150px}
+.poster-text-fields{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.poster-text-fields:empty{display:none}
+.poster-text-fields label{flex:1 1 180px;min-width:0}
+#posterEditor .note{margin-bottom:0}
+#poster.poster-editing{cursor:grab;touch-action:none}
+#poster.poster-editing:active{cursor:grabbing}

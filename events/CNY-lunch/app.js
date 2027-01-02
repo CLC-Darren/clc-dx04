@@ -32,7 +32,7 @@ let data=null,ref=null,user=null,revision=0,dirty=false,busy=false,epoch=0;const
 function status(s){$('status').textContent=s}
 function changed(){dirty=true;$('save').disabled=busy;status('尚未儲存');}
 function fieldHTML(items,obj){return items.map(([k,label,type])=>'<label>'+label+'<input data-field="'+k+'" type="'+(type||'text')+'" '+(type==='number'?'min="0" step="1"':'')+' value="'+esc(obj[k])+'"></label>').join('')}
-function bindFields(id,items,key){const el=$(id);el.innerHTML=fieldHTML(items,data[key]);el.oninput=e=>{const k=e.target.dataset.field;if(!k)return;data[key][k]=e.target.type==='number'?Math.max(0,Number(e.target.value)||0):e.target.value;changed();renderStats();syncLetterValues();drawPoster()}}
+function bindFields(id,items,key){const el=$(id);el.innerHTML=fieldHTML(items,data[key]);el.oninput=e=>{const k=e.target.dataset.field;if(!k)return;data[key][k]=e.target.type==='number'?Math.max(0,Number(e.target.value)||0):e.target.value;changed();renderStats();syncLetterValues();if(key==='info'&&posterEditing)posterControls();drawPoster()}}
 function rows(){return data.years[year()]??(data.years[year()]=[])}
 function active(y){return (data.years[y]||[]).filter(r=>r.name&&r.status==='報名')}
 function budget(){
@@ -241,10 +241,184 @@ $('copyLetter').onclick=async()=>{
 };
 $('refreshCopy').onclick=()=>{if(!confirm('依現有活動資訊重新建立簡訊、LINE 與規劃信件文案，取代目前的內容？'))return;data.copies=copies();changed();renderCopies()};
 $('menu').oninput=()=>{data.menu=$('menu').value;changed()};
-function render(){bindFields('details',details,'info');bindFields('budgetFields',budgets,'budget');bindFields('venueFields',venues,'venue');$('menu').value=data.menu;renderRows();renderCopies();drawPoster()}
-let background=new Image();background.onload=()=>drawPoster();background.src='./hero.png';
-function drawPoster(){if(!data)return;const i=data.info,c=$('poster'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.fillStyle='#a31320';ctx.fillRect(0,0,w,h);if(background.complete&&background.naturalWidth){const scale=Math.max(w/background.naturalWidth,h/background.naturalHeight),bw=background.naturalWidth*scale,bh=background.naturalHeight*scale;ctx.drawImage(background,(w-bw)/2,(h-bh)/2,bw,bh)}const g=ctx.createLinearGradient(0,0,w,0);g.addColorStop(0,'rgba(81,7,12,.85)');g.addColorStop(.58,'rgba(81,7,12,.66)');g.addColorStop(1,'rgba(81,7,12,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.fillStyle='#ead094';ctx.fillRect(74,80,8,108);ctx.font='700 104px "Microsoft JhengHei","Noto Serif TC",serif';ctx.fillText(i.title,105,165,1420);ctx.font='500 48px "Microsoft JhengHei",sans-serif';const wrap=(s,max)=>{let lines=[],line='';for(const ch of s){if(ctx.measureText(line+ch).width>max&&line){lines.push(line);line=ch}else line+=ch}if(line)lines.push(line);return lines};let y=265;for(const line of wrap(i.intro,1140).slice(0,4)){ctx.fillText(line,105,y);y+=64}y=Math.max(y+25,445);ctx.fillStyle='#fff8e5';ctx.font='600 49px "Microsoft JhengHei",sans-serif';for(const line of ['時間：'+i.date+' '+i.time,'地點：'+i.place,'　　　 '+i.address,'報名：'+i.contact,'截止日：'+i.deadline,'費用：'+Number(i.fee).toLocaleString('zh-TW')+' 元']){ctx.fillText(line,105,y,1190);y+=76}ctx.font='600 27px sans-serif';ctx.textAlign='right';ctx.fillStyle='#ffe5b0';ctx.fillText('CHANGE LIFE CHURCH',1840,1022);ctx.textAlign='left'}
-$('download').onclick=()=>{$('poster').toBlob(blob=>{if(!blob)return;download(blob,'2027-除夕圍爐-EDM.png')},'image/png')};
+function render(){posterSetEditing(false);bindFields('details',details,'info');bindFields('budgetFields',budgets,'budget');bindFields('venueFields',venues,'venue');$('menu').value=data.menu;renderRows();renderCopies();drawPoster()}
+// EDM layout uses 1920 × 1080 coordinates shared by the preview and PNG.
+const posterDefaults={
+  title:{x:80,y:63,size:142},
+  intro:{x:82,y:274,size:55},
+  time:{x:85,y:463,size:51},
+  place:{x:85,y:544,size:51},
+  address:{x:152,y:625,size:51},
+  contact:{x:85,y:706,size:51},
+  deadline:{x:85,y:789,size:51},
+  fee:{x:85,y:873,size:51},
+  logo:{x:1662,y:985,size:34}
+};
+const posterFields={title:['title'],intro:['intro'],time:['date','time'],place:['place'],address:['address'],contact:['contact'],deadline:['deadline'],fee:['fee'],logo:[]};
+const posterSans='"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
+const posterSerif='"Noto Serif TC","PMingLiU","Songti TC",serif';
+function posterNumber(value,fallback,min,max){const n=Number(value);return value!==null&&value!==''&&Number.isFinite(n)?Math.min(max,Math.max(min,Math.round(n))):fallback}
+function normalizePosterLayout(raw){
+  const layout={};
+  for(const [key,base] of Object.entries(posterDefaults)){
+    const v=raw?.[key]||{};
+    layout[key]={x:posterNumber(v.x,base.x,0,1919),y:posterNumber(v.y,base.y,0,1079),size:posterNumber(v.size,base.size,16,200)};
+  }
+  return layout;
+}
+function posterLayout(){return data.edmLayout||(data.edmLayout=normalizePosterLayout())}
+let background=new Image(),posterEditing=false,posterSelected='title',posterHits=[],posterDrag=null;
+background.onload=()=>drawPoster();background.src='./hero.png';
+function posterText(key){
+  const i=data.info;
+  switch(key){
+    case 'title':return String(i.title);
+    case 'intro':return String(i.intro).replace('若今年您家人不在身邊','若今年您家人\n不在身邊');
+    case 'time':return '◎時間：'+i.date+' '+i.time;
+    case 'place':return '◎地點：'+i.place;
+    case 'address':return String(i.address);
+    case 'contact':return '◎報名：'+i.contact;
+    case 'deadline':return '◎截止日：'+i.deadline;
+    case 'fee':return '◎費用：'+Number(i.fee).toLocaleString('zh-TW')+'元';
+    default:return '';
+  }
+}
+function posterWrap(ctx,text,width){
+  const lines=[];
+  for(const paragraph of text.split('\n')){
+    let line='';
+    for(const ch of paragraph){
+      if(line&&ctx.measureText(line+ch).width>width){lines.push(line);line=ch}else line+=ch;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+function drawPoster(){
+  if(!data)return;
+  const c=$('poster'),ctx=c.getContext('2d'),w=c.width,h=c.height,layout=posterLayout();
+  ctx.save();ctx.textAlign='left';ctx.textBaseline='alphabetic';ctx.lineJoin='round';
+  ctx.fillStyle='#a31320';ctx.fillRect(0,0,w,h);
+  if(background.complete&&background.naturalWidth){
+    const scale=Math.max(w/background.naturalWidth,h/background.naturalHeight),bw=background.naturalWidth*scale,bh=background.naturalHeight*scale;
+    ctx.drawImage(background,(w-bw)/2,(h-bh)/2,bw,bh);
+  }
+  const g=ctx.createLinearGradient(0,0,w,0);
+  g.addColorStop(0,'rgba(81,7,12,.14)');g.addColorStop(.53,'rgba(81,7,12,.07)');g.addColorStop(1,'rgba(81,7,12,0)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+  posterHits=[];
+  for(const [key,p] of Object.entries(layout)){
+    const {x,y,size}=p;
+    if(key==='logo'){
+      const spaced=(s,spacing)=>Array.from(s).join(spacing);
+      const small=spaced('CHANGE LIFE','\u2009'),large=spaced('CHURCH','\u2009');
+      ctx.fillStyle='#fff8ef';ctx.font='400 '+Math.round(size*.61)+'px Arial,sans-serif';
+      const sw=ctx.measureText(small).width;
+      ctx.fillText(small,x,y+size*.61);
+      ctx.font='700 '+size+'px Arial,sans-serif';
+      const lw=ctx.measureText(large).width;
+      ctx.fillText(large,x+(sw-lw)/2,y+size*1.62);
+      posterHits.push({key,x:Math.min(x,x+(sw-lw)/2),y,w:Math.max(sw,lw),h:size*1.8});
+      continue;
+    }
+    ctx.font=(key==='title'?'800 ':key==='intro'?'700 ':'600 ')+size+'px '+(key==='intro'?posterSerif:posterSans);
+    ctx.fillStyle=key==='title'?'#c20b0b':key==='intro'?'#f5d67b':'#fff8ef';
+    const max=Math.max(50,Math.min(key==='title'?1120:key==='intro'?1020:1110,w-x-24));
+    const lines=key==='intro'?posterWrap(ctx,posterText(key),max):[posterText(key)];
+    let lineY=y,hitW=0;
+    for(const line of lines){
+      const m=ctx.measureText(line),ascent=m.actualBoundingBoxAscent||size*.83,baseline=lineY+ascent;
+      if(key==='title'){ctx.strokeStyle='#fff2dc';ctx.lineWidth=Math.max(3,size*.06);ctx.strokeText(line,x,baseline,max)}
+      ctx.fillText(line,x,baseline,max);
+      hitW=Math.max(hitW,Math.min(max,m.width));
+      lineY+=size*(key==='intro'?1.35:1.12);
+    }
+    posterHits.push({key,x,y,w:Math.max(hitW,24),h:Math.max(size,lineY-y)});
+  }
+  ctx.restore();
+  if(posterEditing){
+    const p=posterHits.find(v=>v.key===posterSelected);
+    if(p){
+      ctx.save();ctx.strokeStyle='#fff3aa';ctx.lineWidth=3;ctx.setLineDash([12,8]);
+      ctx.strokeRect(p.x-8,p.y-8,p.w+16,p.h+16);ctx.restore();
+    }
+  }
+}
+function posterControls(){
+  if(!data)return;
+  const p=posterLayout()[posterSelected];
+  $('posterLayer').value=posterSelected;
+  for(const k of ['x','y','size'])$('poster-'+k).value=p[k];
+  $('posterTextFields').innerHTML=posterFields[posterSelected].map(key=>{
+    const label=details.find(v=>v[0]===key)?.[1]||key;
+    const val=esc(data.info[key]);
+    return '<label>'+label+(key==='intro'?'<textarea data-poster-field="'+key+'" rows="2">'+val+'</textarea>':'<input data-poster-field="'+key+'" type="'+(key==='fee'?'number':'text')+'" '+(key==='fee'?'min="0"':'')+' value="'+val+'">')+'</label>';
+  }).join('');
+}
+function posterSetEditing(edit){
+  posterEditing=edit;posterDrag=null;
+  $('posterEditor').hidden=!edit;$('posterEdit').textContent=edit?'完成排版':'編輯 EDM';
+  $('posterEdit').setAttribute('aria-expanded',String(edit));
+  $('poster').classList.toggle('poster-editing',edit);
+  if(edit)posterControls();
+  drawPoster();
+}
+$('posterEdit').onclick=()=>{if(data)posterSetEditing(!posterEditing)};
+$('posterLayer').onchange=e=>{posterSelected=e.target.value;posterControls();drawPoster()};
+for(const k of ['x','y','size'])$('poster-'+k).oninput=e=>{
+  if(!data||e.target.value==='')return;
+  const p=posterLayout()[posterSelected];p[k]=posterNumber(e.target.value,p[k],k==='size'?16:0,k==='x'?1919:k==='y'?1079:200);
+  changed();drawPoster();
+};
+for(const k of ['x','y','size'])$('poster-'+k).onchange=()=>{if(data)posterControls()};
+$('posterTextFields').oninput=e=>{
+  const key=e.target.dataset.posterField;
+  if(!data||!posterFields[posterSelected].includes(key))return;
+  data.info[key]=key==='fee'?Math.max(0,Number(e.target.value)||0):e.target.value;
+  const field=$('details').querySelector('[data-field="'+key+'"]');
+  if(field)field.value=data.info[key];
+  changed();renderStats();syncLetterValues();drawPoster();
+};
+$('posterReset').onclick=()=>{
+  if(!data||!confirm('將 EDM 的所有文字位置及大小恢復預設？文字內容不會更動。'))return;
+  data.edmLayout=normalizePosterLayout();changed();posterControls();drawPoster();
+};
+function posterPoint(e){const r=$('poster').getBoundingClientRect();return {x:(e.clientX-r.left)*1920/r.width,y:(e.clientY-r.top)*1080/r.height}}
+$('poster').addEventListener('pointerdown',e=>{
+  if(!data||!posterEditing||posterDrag||e.button!==0)return;
+  const pos=posterPoint(e),hit=[...posterHits].reverse().find(v=>pos.x>=v.x-12&&pos.x<=v.x+v.w+12&&pos.y>=v.y-12&&pos.y<=v.y+v.h+12);
+  if(!hit)return;
+  e.preventDefault();posterSelected=hit.key;const p=posterLayout()[hit.key];
+  posterDrag={id:e.pointerId,start:pos,x:p.x,y:p.y};
+  $('poster').setPointerCapture(e.pointerId);posterControls();drawPoster();
+});
+$('poster').addEventListener('pointermove',e=>{
+  if(!posterDrag||posterDrag.id!==e.pointerId||!data)return;
+  const pos=posterPoint(e),p=posterLayout()[posterSelected];
+  p.x=posterNumber(posterDrag.x+pos.x-posterDrag.start.x,p.x,0,1919);
+  p.y=posterNumber(posterDrag.y+pos.y-posterDrag.start.y,p.y,0,1079);
+  $('poster-x').value=p.x;$('poster-y').value=p.y;drawPoster();
+});
+function endPosterDrag(e){
+  if(!posterDrag||posterDrag.id!==e.pointerId)return;
+  const start=posterDrag;posterDrag=null;
+  if(data){
+    const p=posterLayout()[posterSelected];
+    if(e.type==='pointercancel'){p.x=start.x;p.y=start.y;posterControls()}
+    else if(p.x!==start.x||p.y!==start.y)changed();
+    drawPoster();
+  }
+}
+$('poster').addEventListener('pointerup',endPosterDrag);
+$('poster').addEventListener('pointercancel',endPosterDrag);
+$('poster').addEventListener('lostpointercapture',endPosterDrag);
+// Redraw after the CJK fonts finish loading, so the preview and download match.
+const posterFonts=document.fonts?Promise.allSettled([
+  document.fonts.load('800 142px '+posterSans,'除夕圍爐慶團圓'),
+  document.fonts.load('700 55px '+posterSerif,'除夕，是團圓的日子。'),
+  document.fonts.load('600 51px '+posterSans,'◎時間地點報名截止日費用')
+]).then(()=>drawPoster()):Promise.resolve();
+$('download').onclick=async()=>{if(!data)return;await posterFonts;if(!data)return;if(document.fonts){await Promise.allSettled([document.fonts.load('800 142px '+posterSans,posterText('title')),document.fonts.load('700 55px '+posterSerif,posterText('intro')),document.fonts.load('600 51px '+posterSans,['time','place','address','contact','deadline','fee'].map(posterText).join(''))]);if(!data)return;}const editing=posterEditing;posterEditing=false;try{drawPoster();$('poster').toBlob(blob=>{if(blob)download(blob,'2027-除夕圍爐-EDM.png')},'image/png')}finally{posterEditing=editing;drawPoster()}};
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 
 function normalizeRow(r,i){
@@ -265,6 +439,7 @@ function normalize(raw){
   if(raw.version!==undefined&&raw.version!==1)throw Error('不支援的 JSON 版本：'+raw.version);
   if(!raw.years||typeof raw.years!=='object')throw Error('缺少 years 欄位（需包含 2025/2026/2027）');
   const d=clone(template);
+  d.edmLayout=normalizePosterLayout(raw.edmLayout);
   const errors=[];
   let importedCount=0;
   for(const k of ['info','budget','venue','notes','copies']){
@@ -329,6 +504,7 @@ $('import').onchange=async e=>{
     for(const k of ['info','budget','venue','copies']){
       if(raw[k]&&typeof raw[k]==='object')merged[k]={...merged[k],...result.data[k]};
     }
+    if(raw.edmLayout&&typeof raw.edmLayout==='object')merged.edmLayout=result.data.edmLayout;
     if(typeof raw.menu==='string')merged.menu=result.data.menu;
     data=merged;
     render();
